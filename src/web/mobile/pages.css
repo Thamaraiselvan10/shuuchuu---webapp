@@ -1,0 +1,138 @@
+/* WEB-ONLY mobile layer: pages. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer". */
+
+/* ==========================================================================
+   Focus
+   ========================================================================== */
+@media (max-width: 639px) {
+  .layout .fx-type { min-height: 44px; }
+  .layout .tk-chip { min-height: 40px; }
+  .layout .fx-music-toggle { min-height: 40px; }
+  .layout .fx-page { padding-inline: 16px; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  .layout .fx-page .tk-eyebrow { font-size: 12px; }
+}
+/* Session-end overlay: keep clear of the notch and home bar */
+@media (max-width: 719px) {
+  .layout .fx-end-card.is-overlay { margin-bottom: env(safe-area-inset-bottom); max-height: 92dvh; overflow-y: auto; }
+  .layout .fx-end-mini-btn { min-height: 40px; }
+}
+
+/* ==========================================================================
+   Diary: entry list stays reachable (the 300px side column used to vanish)
+   ========================================================================== */
+@media (max-width: 719px) {
+  .layout .dy-page.gl-page:not(.is-locked) { display: flex; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .layout .dy-page .dy-side { display: flex; flex: none; gap: 10px; padding: 14px 14px 10px; border-right: none; border-bottom: 1px solid var(--gl-line); overflow: visible; min-height: auto; }
+  .layout .dy-page .dy-side-head { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .layout .dy-title { font-size: 22px; }
+  .layout .dy-new { height: 44px; }
+  .layout .dy-cal { display: none; }
+  .layout .dy-mood-filter button { width: 44px; height: 40px; }
+  /* Entries become a swipeable strip */
+  .layout .dy-timeline { flex-direction: row; gap: 14px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .layout .dy-timeline::-webkit-scrollbar { display: none; }
+  .layout .dy-timeline > div { flex: 0 0 auto; }
+  .layout .dy-timeline ul { flex-direction: row; gap: 8px; }
+  .layout .dy-tl-item { width: 220px; min-height: 56px; border: 1px solid var(--gl-line); }
+  .layout .dy-empty-list { margin: 4px 2px; }
+
+  .layout .dy-page.gl-page { border-radius: 0; }
+  .layout .dy-page .dy-main { flex: none; min-height: auto; }
+  .layout .dy-main-head { flex-wrap: wrap; padding: 12px 14px 8px; }
+  .layout .dy-head-actions { flex-wrap: wrap; }
+  .layout .dy-protect { margin: 0 14px 10px; flex-wrap: wrap; }
+  .layout .dy-protect { justify-content: flex-end; }
+  .layout .dy-protect > span { flex: 1 1 calc(100% - 36px); }
+  .layout .dy-scroll { overflow: visible; padding: 4px 14px 30px; }
+  .layout .dy-entry { display: flex; flex-direction: column; overflow: visible; padding: 0 14px; }
+  .layout .dy-entry > .dy-today { position: static; margin-right: 0; }
+  .layout .dy-welcome { padding: 16px 0; }
+  .layout .dy-formats { grid-template-columns: minmax(0, 1fr); }
+  .layout .dy-editor .nt-toolbar { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .layout .dy-editor .nt-prose { min-height: 280px; }
+}
+@media (max-width: 639px) {
+  .layout .dy-tl-meta,
+  .layout .dy-tl-date,
+  .layout .dy-today li em,
+  .layout .dy-today-note,
+  .layout .dy-new-text em { font-size: 12px; }
+}
+
+/* ==========================================================================
+   Wellness: check-in, today stats, toolkit
+   ========================================================================== */
+@media (max-width: 719px) {
+  .layout .wl-checkin { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; }
+  .layout .wl-checkin > * { min-width: 0; }
+  .layout .wl-choice { flex-wrap: wrap; }
+  .layout .wl-choice button { flex: 1 1 0; width: auto; min-width: 72px; min-height: 64px; }
+  .layout .wl-suggest { flex-wrap: wrap; }
+  .layout .wl-today { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .layout .wl-today-note { grid-column: 1 / -1; }
+  .layout .wl-tools { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
+}
+@media (max-width: 639px) {
+  .layout .wl-tool-time,
+  .layout .wl-card-cat,
+  .layout .wl-page .tk-eyebrow { font-size: 12px; }
+}
+
+/* ==========================================================================
+   Settings: the section list is one scrolling row, not five wrapped lines
+   ========================================================================== */
+@media (max-width: 980px) {
+  .layout .st-nav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .layout .st-nav::-webkit-scrollbar { display: none; }
+  .layout .st-groups { flex-wrap: nowrap; gap: 4px; }
+  .layout .st-group { width: auto; flex: 0 0 auto; white-space: nowrap; min-height: 40px; padding-inline: 14px; }
+}
+@media (max-width: 639px) {
+  .layout .st-main { padding: 18px 16px calc(40px + env(safe-area-inset-bottom)); }
+  .layout .st-row-more { min-width: 28px; min-height: 28px; }
+  .layout .st-page .gl-input { min-height: 40px; }
+  .layout .st-theme-vibe { font-size: 12px; }
+}
+
+/* ==========================================================================
+   Profile: year ribbon labels were colliding
+   ========================================================================== */
+@media (max-width: 639px) {
+  .layout .pf-ribbon { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .layout .pf-ribbon-labels,
+  .layout .pf-months,
+  .layout .pf-ribbon-tip em { font-size: 12px; }
+  /* Twelve months do not fit in ~250px: label every other month */
+  .layout .pf-months span:nth-child(even),
+  .layout .pf-months span:last-child { display: none; }
+  .layout .pf-ribbon-tip { min-width: 160px; max-width: calc(100vw - 48px); }
+  .layout .pf-count { font-size: 12px; }
+  .layout .pf-hero { padding: 20px; }
+}
+
+/* ==========================================================================
+   Extensions
+   ========================================================================== */
+@media (max-width: 639px) {
+  .layout .ex-page { padding-inline: 14px; }
+  .layout .ex-use { min-height: 40px; }
+  .layout .ex-see { min-height: 40px; }
+  .layout .ex-badge { font-size: 12px; }
+}
+
+/* ==========================================================================
+   Account sheet, Welcome, Tour, Arrival: safe areas, 44px actions, 16px inputs
+   ========================================================================== */
+@media (max-width: 719px) {
+  .layout .acc-btn { min-height: 44px; }
+  .layout .acc-row-actions { flex-wrap: wrap; }
+  .layout .acc-settings-email { max-width: 100%; }
+}
+@media (max-width: 639px) {
+  .ob-btn { min-height: 44px; }
+  .ob-seg-btn { min-height: 44px; }
+  .ob-input { font-size: 16px; }
+  .ob-link { min-height: 40px; padding-inline: 8px; }
+  .ob-preview { font-size: 12px; }
+  .ob-card { max-width: calc(100vw - 24px); margin-bottom: env(safe-area-inset-bottom); }
+  .ob-card-foot .ob-btn { min-height: 44px; }
+}

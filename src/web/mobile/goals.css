@@ -1,0 +1,68 @@
+/* WEB-ONLY mobile layer: goals. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer". */
+
+/* ---------- Goals home: tabs, chips, checks ---------- */
+@media (max-width: 719px) {
+  /* The tab row scrolls instead of clipping "Achieved" */
+  .layout .gl-tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .layout .gl-tabs::-webkit-scrollbar { display: none; }
+  .layout .gl-tab { flex: 0 0 auto; min-height: 40px; }
+  .layout .gl-chip { min-height: 40px; }
+  .layout .gl-next-chip-text { min-height: 40px; }
+  /* Round check circles keep their size; the hit area grows around them */
+  .layout .gl-check { position: relative; }
+  .layout .gl-check::after { content: ''; position: absolute; inset: -10px; }
+
+  /* Milestone header: title gets the full width, actions sit under it */
+  .layout .gl-ms-head { flex-direction: column; gap: 10px; }
+  .layout .gl-ms-actions { width: 100%; }
+  .layout .gl-ms-actions .tk-btn:first-child { flex: 1; justify-content: center; }
+
+  /* Step rows: due date and assignee were hidden at 720; the row is the touch target now */
+  .layout .gl-step-grip { width: 40px; height: 40px; align-items: center; justify-content: center; padding: 0; margin-left: -6px; }
+  .layout .gl-step-del { width: 40px; height: 40px; }
+  .layout .gl-step-title,
+  .layout .gl-step-edit { min-height: 40px; }
+  /* Send-to-Tasks becomes an icon button so the step title keeps its width */
+  .layout .gl-send { min-height: 40px; min-width: 40px; padding: 0; font-size: 0; gap: 0; justify-content: center; }
+  .layout .gl-step-assignee { display: none; }
+  .layout .gl-back,
+  .layout .gl-hero-why,
+  .layout .gl-horizon { min-height: 40px; }
+  .layout .gl-invite { min-height: 40px; }
+  .layout .gl-step-add input { min-height: 40px; }
+}
+@media (max-width: 639px) {
+  .layout .gl-tab { padding: 0 12px; }
+  /* Type: nothing under 12px */
+  .layout .tk-eyebrow,
+  .layout .tk-pill,
+  .layout .gl-soon,
+  .layout .gl-avatar,
+  .layout .gl-hero-area,
+  .layout .gl-jp-meta,
+  .layout .gl-jp-here,
+  .layout .gl-next-label,
+  .layout .gl-next-chip-goal,
+  .layout .gl-last,
+  .layout .gl-people-role,
+  .layout .gl-hb dt,
+  .layout .gl-page dt { font-size: 12px; }
+}
+
+/* ---------- Habits ---------- */
+@media (max-width: 719px) {
+  .layout .hb-ideas-head,
+  .layout .hb-row-main { min-height: 40px; }
+  .layout .hb-act { min-height: 44px; }
+  .layout .hb-heat-wrap { -webkit-overflow-scrolling: touch; }
+  /* Pager dots stay tiny; hit area grows */
+  .layout .hb-idea-dots [role='tab'] { position: relative; }
+  .layout .hb-idea-dots [role='tab']::after { content: ''; position: absolute; inset: -16px -6px; }
+}
+@media (max-width: 639px) {
+  .layout .hb-legend,
+  .layout .hb-idea-text .tk-eyebrow,
+  .layout .hb-act-sub,
+  .layout .hb-heat-days,
+  .layout .hb-heat-months { font-size: 12px; }
+}

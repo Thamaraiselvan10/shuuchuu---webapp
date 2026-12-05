@@ -1,0 +1,60 @@
+/* WEB-ONLY mobile layer: momentum. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer". */
+
+/* Page width: grid/flex tracks must be allowed to shrink (page was 1228px wide). */
+@media (max-width: 1050px) {
+  .layout .mo-page { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+  .layout .mo-page > *, .layout .mo-hero > *, .layout .mo-grid > *, .layout .mo-places-grid > *, .layout .mo-hero-side > * { min-width: 0; max-width: 100%; }
+  .layout .mo-places-grid, .layout .mo-grid, .layout .mo-hero-side { grid-template-columns: minmax(0, 1fr); }
+  .layout .mo-place-art { max-width: 100%; }
+}
+
+/* ---------- Momentum phones ---------- */
+@media (max-width: 639px) {
+  .layout .mo-page { padding-inline: 14px; }
+  .layout .mo-link { min-height: 40px; margin-block: 0; padding-block: 0; }
+  .layout .mo-x { width: 40px; height: 40px; }
+  .layout .mo-page .tk-btn { min-height: 40px; }
+  .layout .mo-level { padding: 20px 18px; gap: 14px; }
+  .layout .mo-card { padding: 16px; }
+  .layout .mo-place-art { height: 140px; }
+  /* Type: nothing under 12px */
+  .layout .mo-page .mo-muted,
+  .layout .mo-page em,
+  .layout .mo-day-total,
+  .layout .mo-node-where,
+  .layout .mo-node-when,
+  .layout .mo-badge-rarity,
+  .layout .mo-badge-new,
+  .layout .mo-badge-date { font-size: 12px; }
+}
+
+/* ---------- Room / Garden (shared game shell) ---------- */
+@media (max-width: 719px) {
+  .layout .gm-page { padding-inline: 12px; min-width: 0; box-sizing: border-box; }
+  /* Back button + wallet on one row, the title takes the line below */
+  .layout .gm-head { flex-wrap: wrap; gap: 10px; }
+  .layout .gm-back { order: 1; min-height: 40px; }
+  .layout .gm-wallet { order: 2; margin-left: auto; height: 40px; }
+  .layout .gm-title { order: 3; flex: 1 1 100%; }
+  .layout .gm-title h1 { font-size: 22px; }
+  .layout .gm-stage { min-height: 360px; height: 56dvh; }
+  .layout .gm-toolbar { bottom: 10px; max-width: calc(100% - 16px); }
+  .layout .gm-toolbar button,
+  .layout .gm-tabs button { min-height: 40px; }
+  .layout .gm-buy { min-height: 40px; }
+  .layout .gm-coach-skip { min-height: 40px; padding-inline: 10px; }
+  .layout .gm-toolbar kbd,
+  .layout .gm-coach kbd { display: none; }
+  .layout .gm-side { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 639px) {
+  .layout .gm-row-text em,
+  .layout .gm-coach-step,
+  .layout .gm-dot,
+  .layout .gd-tools .gd-count,
+  .layout .gd-gift-text em,
+  .layout .gd-sun p,
+  .layout .gd-page-text em,
+  .layout .gd-soon,
+  .layout .gd-tier { font-size: 12px; }
+}

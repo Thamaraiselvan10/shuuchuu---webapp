@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, X, Check, RotateCcw, User } from 'lucide-react';
+import { Search, X, RotateCcw, User } from 'lucide-react';
+import ActionMenu from '../components/ActionMenu';
+import { SavedTick } from '../components/settings/controls';
 import { useSettings, DEFAULT_SETTINGS } from '../context/SettingsContext';
 import { useProfile } from '../context/ProfileContext';
 import { useTheme } from '../context/ThemeContext';
@@ -34,18 +36,22 @@ const Settings = () => {
     const [group, setGroup] = useState(() => (GROUPS.some(g => g.id === params.get('group')) ? params.get('group') : 'general'));
     const [query, setQuery] = useState('');
     const [launch, setLaunch] = useState({ supported: false, enabled: false });
-    const [savedAt, setSavedAt] = useState(0);
+    const [savedRow, setSavedRow] = useState(null);
     const first = useRef(true);
     const searchRef = useRef(null);
 
     useEffect(() => { if (params.get('group')) setParams({}, { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { getLaunchAtLogin().then(setLaunch); }, []);
 
-    // A quiet "Saved" mark whenever anything changes.
+    // SET-9: a small "Saved" tick beside the row the user just touched (auto-save stays; ~1.5 s).
+    const touched = useRef({ id: null, at: 0 });
+    const touch = (id) => { touched.current = { id, at: Date.now() }; };
     useEffect(() => {
         if (first.current) { first.current = false; return undefined; }
-        setSavedAt(Date.now());
-        const t = setTimeout(() => setSavedAt(0), 1800);
+        const { id, at } = touched.current;
+        if (!id || Date.now() - at > 2500) return undefined;
+        setSavedRow(id);
+        const t = setTimeout(() => setSavedRow(null), 1500);
         return () => clearTimeout(t);
     }, [settings, theme, accent, customAccent]);
 
@@ -127,11 +133,20 @@ const Settings = () => {
     const totalChanged = Object.values(changedBy).reduce((a, b) => a + b, 0);
 
     const renderRow = (r) => (
-        <li key={r.id} id={`st-${r.id}`} className={`st-row ${r.full ? 'is-full' : ''}`}>
+        <li
+            key={r.id} id={`st-${r.id}`} className={`st-row ${r.full ? 'is-full' : ''}`}
+            onPointerDownCapture={() => touch(r.id)} onKeyDownCapture={() => touch(r.id)} onFocusCapture={() => touch(r.id)}
+        >
             <div className="st-row-text">
                 <span className="st-row-title">
                     {r.title}
-                    {r.changed && <i className="st-dot" title="Changed from the default" aria-label="Changed from the default" />}
+                    {savedRow === r.id && <SavedTick />}
+                    {r.reset && (
+                        <ActionMenu
+                            label={`More for ${r.title}`} triggerClassName="st-row-more"
+                            items={[{ label: 'Reset to default', icon: <RotateCcw size={15} />, onSelect: () => { touch(r.id); r.reset(); } }]}
+                        />
+                    )}
                 </span>
                 {r.desc && <span className="st-row-desc">{r.desc}</span>}
             </div>
@@ -157,21 +172,12 @@ const Settings = () => {
                                 <button type="button" className={`st-group ${group === g.id && !q ? 'is-on' : ''}`} onClick={() => { setQuery(''); setGroup(g.id); }} aria-current={group === g.id && !q ? 'page' : undefined}>
                                     <Icon size={16} />
                                     <span>{g.label}</span>
-                                    {changedBy[g.id] > 0 && <i className="st-dot" title={`${changedBy[g.id]} changed`} aria-label={`${changedBy[g.id]} changed`} />}
                                 </button>
                             </li>
                         );
                     })}
                 </ul>
 
-                <div className="st-nav-foot">
-                    <button type="button" className="st-resetall" onClick={resetAll} disabled={totalChanged === 0}>
-                        <RotateCcw size={13} /> Reset all settings
-                    </button>
-                    <span className="st-saved-wrap" aria-live="polite">
-                        {savedAt > 0 && <span className="st-saved"><Check size={12} strokeWidth={3} /> Saved</span>}
-                    </span>
-                </div>
             </aside>
 
             <main className="st-main">
@@ -190,7 +196,10 @@ const Settings = () => {
                 {!q && (current.resetKeys.length > 0 || current.resetTheme) && changedBy[group] > 0 && (
                     <div className="st-sectionbar">
                         <span>{changedBy[group]} setting{changedBy[group] === 1 ? '' : 's'} changed from the default.</span>
-                        <button type="button" className="tk-btn tk-btn-ghost" onClick={() => resetGroup(current)}><RotateCcw size={13} /> Reset this section</button>
+                        <span className="st-sectionbar-actions">
+                            <button type="button" className="tk-btn tk-btn-ghost" onClick={() => resetGroup(current)}><RotateCcw size={13} /> Reset this section</button>
+                            {totalChanged > changedBy[group] && <button type="button" className="tk-btn tk-btn-ghost" onClick={resetAll}>Reset all settings</button>}
+                        </span>
                     </div>
                 )}
 

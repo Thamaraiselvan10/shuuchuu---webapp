@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format, differenceInCalendarDays } from 'date-fns';
-import { Wand2, GripVertical, CalendarCheck, X, ChevronDown } from 'lucide-react';
+import { Wand2, GripVertical, CalendarCheck, X, ChevronDown, Target } from 'lucide-react';
 import { fmtDuration, fmtRange, taskMinutes } from '../../utils/calendarInsights';
 
 const DRAG_TYPE = 'application/x-shuuchuu';
@@ -25,6 +25,19 @@ const PlanItem = ({ payload, title, meta, color, emoji, late, minutes, onFindTim
         </button>
     </li>
 );
+
+/** A collapsible group inside "To plan": "Needs a new date · 1". */
+const Sub = ({ title, count, late = false, children }) => {
+    const [open, setOpen] = useState(true);
+    return (
+        <div className="cl-sub">
+            <button type="button" className={`cl-side-sub ${late ? 'is-late' : ''}`} onClick={() => setOpen(o => !o)} aria-expanded={open}>
+                <ChevronDown size={12} className={open ? 'is-open' : ''} /> {title} · {count}
+            </button>
+            {open && children}
+        </div>
+    );
+};
 
 const Section = ({ title, count, children, defaultOpen = true }) => {
     const [open, setOpen] = useState(defaultOpen);
@@ -58,7 +71,7 @@ const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, showP
             </div>
         )}
 
-        <Section title="Next up">
+        <Section title="Next up" count={nextUp.length}>
             <ul className="cl-next">
                 {nextUp.length === 0 ? (
                     <li className="cl-next-empty">Nothing else timed today.</li>
@@ -73,7 +86,7 @@ const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, showP
             </ul>
             {nearestGoal && (
                 <p className="cl-countdown">
-                    {nearestGoal.emoji || '🎯'} <strong>{nearestGoal.title}</strong>:{' '}
+                    <Target size={13} className="cl-countdown-ic" /> <strong>{nearestGoal.title}</strong>:{' '}
                     {(() => {
                         const n = differenceInCalendarDays(new Date(nearestGoal.deadline), new Date());
                         return n === 0 ? 'target is today' : `${n} day${n === 1 ? '' : 's'} to the target (${format(new Date(nearestGoal.deadline), 'MMM d')})`;
@@ -85,19 +98,17 @@ const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, showP
         <Section title="To plan" count={lateTasks.length + openTasks.length + openSteps.length}>
             <p className="cl-side-hint">Drag onto a time, or let Find a time pick the next free slot.</p>
             {lateTasks.length > 0 && (
-                <>
-                    <span className="cl-side-sub is-late">Needs a new date</span>
+                <Sub title="Needs a new date" count={lateTasks.length} late>
                     <ul className="cl-plan">
                         {lateTasks.map(t => (
                             <PlanItem key={t.id} payload={{ type: 'task', id: t.id }} title={t.title} late
                                 meta={`Was due ${format(new Date(t.due_at), 'MMM d')}`} minutes={taskMinutes(t)} color="amber" onFindTime={onFindTime} />
                         ))}
                     </ul>
-                </>
+                </Sub>
             )}
             {openTasks.length > 0 && (
-                <>
-                    <span className="cl-side-sub">Tasks</span>
+                <Sub title="Tasks" count={openTasks.length}>
                     <ul className="cl-plan">
                         {openTasks.map(t => (
                             <PlanItem key={t.id} payload={{ type: 'task', id: t.id }} title={t.title}
@@ -105,18 +116,17 @@ const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, showP
                                 minutes={taskMinutes(t)} color="blue" onFindTime={onFindTime} />
                         ))}
                     </ul>
-                </>
+                </Sub>
             )}
             {openSteps.length > 0 && (
-                <>
-                    <span className="cl-side-sub">Goal steps</span>
+                <Sub title="Goal steps" count={openSteps.length}>
                     <ul className="cl-plan">
                         {openSteps.map(s => (
                             <PlanItem key={s.id} payload={{ type: 'step', id: s.id }} title={s.title} emoji={s.goal_emoji}
                                 meta={s.goal_title} minutes={s.estimate_minutes || 0} color={s.goal_color || 'violet'} onFindTime={onFindTime} />
                         ))}
                     </ul>
-                </>
+                </Sub>
             )}
             {lateTasks.length + openTasks.length + openSteps.length === 0 && (
                 <p className="cl-side-hint">Everything open has a time. Nice.</p>

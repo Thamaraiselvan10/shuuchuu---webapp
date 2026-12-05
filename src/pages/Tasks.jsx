@@ -13,18 +13,24 @@ import Modal from '../components/Modal';
 import ActionMenu from '../components/ActionMenu';
 import { moveFocusToTomorrow } from '../services/dayRitual';
 import TaskWindow from '../components/TaskWindow';
-import IconPicker from '../components/IconPicker';
+import CategoryIcon from '../components/CategoryIcon';
+import CategoryIconPicker from '../components/CategoryIconPicker';
+import { DEFAULT_CATEGORY_ICON, iconForName } from '../data/categoryIcons';
 import TodayFocusPanel from '../components/tasks/TodayFocusPanel';
 import ProgressPanel from '../components/tasks/ProgressPanel';
 import FocusPicker from '../components/tasks/FocusPicker';
 import RescheduleModal from '../components/tasks/RescheduleModal';
 import CategoryCard from '../components/tasks/CategoryCard';
 import NewTaskModal from '../components/tasks/NewTaskModal';
+import TaskDock from '../components/tasks/TaskDock';
+
+const FOCUS_WINDOW_NAME = "Today's Focus";
 import {
     dayKey, isInTodayFocus, getCarryOverCandidates, getFocusProgress, buildNudges,
     computeProgress, categoryStats, completionsOnDay, truncate, MAX_VISIBLE_NUDGES,
     LEGACY_DEFAULT_CATEGORIES, rescheduleDueDate,
 } from '../utils/taskInsights';
+import { syncedStore } from '../services/syncedStore';
 import '../components/tasks/tasks.css';
 
 // Per-viewer UI memory. Storage can be unavailable; the page works without it.
@@ -44,6 +50,15 @@ const writeStore = (key, value) => {
     }
 };
 
+// SYNC-2: the category list and the hidden-category list follow the person (syncedStore, app_meta state:*).
+const parseCategories = (raw) => {
+    try {
+        const parsed = raw ? JSON.parse(raw) : null;
+        // Filter out Today's Focus if it exists (cleanup)
+        return Array.isArray(parsed) ? parsed.filter(c => c.name !== "Today's Focus") : null;
+    } catch { return null; }
+};
+
 const Tasks = () => {
     const {
         tasks, completions, loading, addTask, deleteTaskWithUndo, toggleTaskStatus, updateTask,
@@ -57,14 +72,8 @@ const Tasks = () => {
     // Categories with icons
     const [categories, setCategories] = useState(() => {
         try {
-            const saved = localStorage.getItem('task_categories_v2');
-            if (saved) {
-                const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed)) {
-                    // Filter out Today's Focus if it exists (cleanup)
-                    return parsed.filter(c => c.name !== "Today's Focus");
-                }
-            }
+            const parsed = parseCategories(syncedStore.getRaw('task_categories_v2'));
+            if (parsed) return parsed;
 
             // Migrate from old format
             const oldCategories = localStorage.getItem('task_categories');
@@ -90,13 +99,15 @@ const Tasks = () => {
         const saved = sessionStorage.getItem('desktop_open_windows');
         return saved ? JSON.parse(saved) : [];
     });
+    const [restoreFrom, setRestoreFrom] = useState(null); // TASK-7: chip centre the restored window grows from
     const [minimizedWindows, setMinimizedWindows] = useState(() => {
         const saved = sessionStorage.getItem('desktop_minimized_windows');
         return saved ? JSON.parse(saved) : [];
     });
+    // TASK-8: positions are per launch (sessionStorage), never kept across restarts; the old localStorage copy is dropped.
     const [windowPositions, setWindowPositions] = useState(() => {
-        const saved = localStorage.getItem('desktop_window_positions');
-        return saved ? JSON.parse(saved) : {};
+        try { localStorage.removeItem('desktop_window_positions'); } catch { /* storage unavailable */ }
+        try { const saved = sessionStorage.getItem('desktop_window_positions'); return saved ? JSON.parse(saved) : {}; } catch { return {}; }
     });
     const [windowSizes, setWindowSizes] = useState(() => {
         const saved = sessionStorage.getItem('desktop_window_sizes');
@@ -107,7 +118,6 @@ const Tasks = () => {
     // Modal states
     const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState(false);
     const [isNewCategoryModalOpen, setIsNewCategoryModalOpen] = useState(false);
-    const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
     const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
     // One task sent to the reschedule dialog from its menu (UI-2). Null means the overdue list.
@@ -140,7 +150,7 @@ const Tasks = () => {
     const [pendingTaskAfterCategory, setPendingTaskAfterCategory] = useState(null);
 
     // New category form
-    const [newCategory, setNewCategory] = useState({ name: '', icon: '📁' });
+    const [newCategory, setNewCategory] = useState({ name: '', icon: DEFAULT_CATEGORY_ICON, hue: null });
 
     // Context menu
     const [contextMenu, setContextMenu] = useState(null);
@@ -178,19 +188,30 @@ const Tasks = () => {
         writeStore('tasks_nudges_dismissed', { day: today, ids: dismissedNudges });
     }, [dismissedNudges, today]);
 
-    // Save categories to localStorage
+    // Save categories (synced). Writing the untouched empty default is not an edit, so it never beats the cloud.
     useEffect(() => {
-        localStorage.setItem('task_categories_v2', JSON.stringify(categories));
+        const next = JSON.stringify(categories);
+        if (next !== (syncedStore.getRaw('task_categories_v2') ?? '[]')) syncedStore.setRaw('task_categories_v2', next);
     }, [categories]);
+    useEffect(() => syncedStore.subscribe('task_categories_v2', ({ remote, raw }) => {
+        const list = remote && parseCategories(raw);
+        if (list) setCategories(list);
+    }), []);
 
     // Categories the person deleted while tasks still used the name. The "add categories
     // from existing tasks" rule below must not bring them back.
-    const [hiddenCategories, setHiddenCategories] = useState(() => readStore('task_categories_hidden_v1', []));
-    useEffect(() => { writeStore('task_categories_hidden_v1', hiddenCategories); }, [hiddenCategories]);
+    const [hiddenCategories, setHiddenCategories] = useState(() => syncedStore.get('task_categories_hidden_v1', []));
+    useEffect(() => {
+        const next = JSON.stringify(hiddenCategories);
+        if (next !== (syncedStore.getRaw('task_categories_hidden_v1') ?? '[]')) syncedStore.setRaw('task_categories_hidden_v1', next);
+    }, [hiddenCategories]);
+    useEffect(() => syncedStore.subscribe('task_categories_hidden_v1', ({ remote }) => {
+        if (remote) setHiddenCategories(syncedStore.get('task_categories_hidden_v1', []));
+    }), []);
 
     // Save window positions
     useEffect(() => {
-        localStorage.setItem('desktop_window_positions', JSON.stringify(windowPositions));
+        sessionStorage.setItem('desktop_window_positions', JSON.stringify(windowPositions));
     }, [windowPositions]);
 
     // Save open windows to sessionStorage
@@ -234,18 +255,7 @@ const Tasks = () => {
 
     // Helper to get default icon for category name
     function getDefaultIcon(name) {
-        const iconMap = {
-            'General': '📝',
-            'Work': '💼',
-            'Personal': '👤',
-            'Study': '📚',
-            'Goal': '🎯',
-            'Events': '📅',
-            'Shopping': '🛒',
-            'Health': '💪',
-            'Finance': '💰'
-        };
-        return iconMap[name] || '📁';
+        return iconForName(name);
     }
 
     // ---------- Derived data ----------
@@ -294,10 +304,12 @@ const Tasks = () => {
     };
 
     const closeWindow = (name) => {
+        setRestoreFrom(null); // kept while open so the grow animation is not re-run; cleared on close
         setOpenWindows(prev => prev.filter(w => w.name !== name));
     };
 
     const minimizeWindow = (name) => {
+        setRestoreFrom(null);
         setOpenWindows(prev => prev.filter(w => w.name !== name));
         if (!minimizedWindows.includes(name)) {
             setMinimizedWindows(prev => [...prev, name]);
@@ -318,13 +330,52 @@ const Tasks = () => {
         ));
     };
 
+    // TASK-8: keep a window grabbable. The title bar stays below the app header (top of the scrolling page area,
+    // measured, not hard-coded), at least 120 px stays visible sideways, and it never goes under the bottom edge.
+    const sizesRef = useRef(windowSizes);
+    sizesRef.current = windowSizes;
+    const clampPosition = useCallback((name, pos, sizeOverride) => {
+        if (!pos) return pos;
+        let top = 0;
+        // The page area under the header: the nearest scrolling ancestor, else the container itself.
+        let el = containerRef.current;
+        for (let n = el && el.parentElement; n && n !== document.body; n = n.parentElement) {
+            const oy = getComputedStyle(n).overflowY;
+            if (oy === 'auto' || oy === 'scroll') { el = n; break; }
+        }
+        const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        if (r) top = Math.max(0, r.top);
+        const w = (sizeOverride || sizesRef.current[name] || { width: 700 }).width;
+        const x = Math.min(Math.max(pos.x, 120 - w), window.innerWidth - 120);
+        const y = Math.min(Math.max(pos.y, top), window.innerHeight - 48);
+        return { x, y };
+    }, []);
+
     const handlePositionChange = (name, position) => {
-        setWindowPositions(prev => ({ ...prev, [name]: position }));
+        setWindowPositions(prev => ({ ...prev, [name]: clampPosition(name, position) }));
     };
 
     const handleSizeChange = (name, size) => {
         setWindowSizes(prev => ({ ...prev, [name]: size }));
+        setWindowPositions(prev => (prev[name] ? { ...prev, [name]: clampPosition(name, prev[name], size) } : prev));
     };
+
+    // Repair on mount and when the app window is resized: an off-screen window comes back.
+    useEffect(() => {
+        const repair = () => setWindowPositions(prev => {
+            let changed = false;
+            const next = {};
+            for (const [k, v] of Object.entries(prev)) {
+                const c = clampPosition(k, v);
+                if (c.x !== v.x || c.y !== v.y) changed = true;
+                next[k] = c;
+            }
+            return changed ? next : prev;
+        });
+        repair();
+        window.addEventListener('resize', repair);
+        return () => window.removeEventListener('resize', repair);
+    }, [clampPosition]);
 
     // Open Today's Focus as a board window
     const openFocusWindow = () => {
@@ -338,7 +389,7 @@ const Tasks = () => {
         if (!openWindows.find(w => w.name === focusWindowName)) {
             setOpenWindows(prev => [...prev, {
                 name: focusWindowName,
-                icon: '📌',
+                icon: 'lucide:Target',
                 type: 'focus', // Special identifier
                 zIndex: Math.max(...prev.map(w => w.zIndex || 0), 0) + 1
             }]);
@@ -479,12 +530,13 @@ const Tasks = () => {
 
         const category = {
             name: newCategory.name.trim(),
-            icon: newCategory.icon || '📁'
+            icon: newCategory.icon || DEFAULT_CATEGORY_ICON,
+            ...(Number.isFinite(newCategory.hue) ? { hue: newCategory.hue } : {}),
         };
 
         setHiddenCategories(prev => prev.filter(n => n !== category.name));
         setCategories(prev => [...prev, category]);
-        setNewCategory({ name: '', icon: '📁' });
+        setNewCategory({ name: '', icon: DEFAULT_CATEGORY_ICON, hue: null });
         setIsNewCategoryModalOpen(false);
         showToast('Category created!', 'success');
 
@@ -557,7 +609,7 @@ const Tasks = () => {
             cancelLabel: 'Keep it',
             alternative: others.length ? {
                 label: 'Move tasks and delete',
-                choices: others.map(c => ({ value: c.name, label: `${c.icon || ''} ${c.name}`.trim() })),
+                choices: others.map(c => ({ value: c.name, label: c.name })),
                 choiceLabel: 'Move tasks to',
                 choicePlaceholder: 'Choose a category',
                 onSelect: async (target) => {
@@ -729,10 +781,12 @@ const Tasks = () => {
                         id={window.name}
                         title={window.name}
                         icon={window.icon}
+                        hue={window.hue}
                         tasks={windowTasks}
                         allowAddTask={!isFocusWindow}
                         showCategory={isFocusWindow}
                         isMinimized={false}
+                        originFrom={restoreFrom?.name === window.name ? restoreFrom : null}
                         isMaximized={window.isMaximized || false}
                         position={windowPositions[window.name] || { x: 150, y: 80 }}
                         size={windowSizes[window.name] || { width: 700, height: 500 }}
@@ -756,24 +810,23 @@ const Tasks = () => {
             })}
 
             {/* Minimized Windows Dock */}
-            {minimizedWindows.length > 0 && (
-                <div className={`minimized-dock ${isContentBlurred ? 'blurred' : ''}`}>
-                    {minimizedWindows.map(name => {
-                        const category = categories.find(c => c.name === name);
-                        return (
-                            <button
-                                key={name}
-                                className="dock-item"
-                                onClick={() => openCategoryWindow(category || { name, icon: '📁' })}
-                                title={name}
-                            >
-                                <span className="dock-icon">{category?.icon || '📁'}</span>
-                                <span className="dock-label">{name}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
+            <TaskDock
+                blurred={isContentBlurred}
+                items={minimizedWindows.map((name) => {
+                    const category = categories.find(c => c.name === name);
+                    const list = name === FOCUS_WINDOW_NAME ? tasks.filter(t => isInTodayFocus(t, now)) : getTasksForCategory(name);
+                    const open = list
+                        .filter(t => t.status !== 'completed')
+                        .sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0));
+                    return { name, icon: category?.icon || (name === FOCUS_WINDOW_NAME ? 'lucide:Target' : DEFAULT_CATEGORY_ICON), hue: category?.hue, open };
+                })}
+                onRestore={(item, from) => {
+                    setRestoreFrom({ name: item.name, ...from });
+                    if (item.name === FOCUS_WINDOW_NAME) openFocusWindow();
+                    else openCategoryWindow(categories.find(c => c.name === item.name) || { name: item.name, icon: item.icon, hue: item.hue });
+                }}
+                onClose={(name) => setMinimizedWindows(prev => prev.filter(n => n !== name))}
+            />
 
             {/* Action menu (UI-2) */}
             {contextMenu && (
@@ -843,32 +896,23 @@ const Tasks = () => {
                     />
                 </div>
                 <div className="tk-newcat-field">
-                    <span className="tk-newcat-label">Icon</span>
-                    <div className="icon-selector">
-                        <button
-                            type="button"
-                            className="selected-icon-btn"
-                            onClick={() => setIsIconPickerOpen(true)}
-                        >
-                            <span className="icon-preview">{newCategory.icon}</span>
-                            <span className="change-text">Change</span>
-                        </button>
+                    <span className="tk-newcat-label">Icon and colour</span>
+                    <div className="ci-preview">
+                        <CategoryIcon value={newCategory.icon} name={newCategory.name || 'New'} hue={newCategory.hue ?? undefined} size={40} />
+                        <span className="ci-preview-name">{newCategory.name.trim() || 'Your category'}</span>
                     </div>
+                    <CategoryIconPicker
+                        value={newCategory.icon}
+                        hue={newCategory.hue}
+                        onChange={(icon) => setNewCategory(c => ({ ...c, icon }))}
+                        onHueChange={(hue) => setNewCategory(c => ({ ...c, hue }))}
+                    />
                 </div>
                 <div className="tk-newcat-foot">
                     <button type="button" className="tk-btn tk-btn-ghost" onClick={closeCategoryModal}>Cancel</button>
                     <button type="button" className="tk-btn tk-btn-primary" onClick={handleCreateCategory} disabled={!newCategory.name.trim()}>Add category</button>
                 </div>
             </Modal>
-
-            {/* Icon Picker */}
-            {isIconPickerOpen && (
-                <IconPicker
-                    selectedIcon={newCategory.icon}
-                    onSelect={(icon) => setNewCategory({ ...newCategory, icon })}
-                    onClose={() => setIsIconPickerOpen(false)}
-                />
-            )}
 
             <style>{`
                 .desktop-container {
@@ -882,15 +926,13 @@ const Tasks = () => {
                     flex-direction: column;
                 }
 
-                .tk-scroll.blurred,
-                .minimized-dock.blurred {
+                .tk-scroll.blurred {
                     filter: blur(8px);
                     pointer-events: none;
                     transition: filter 0.3s ease;
                 }
 
-                .tk-scroll,
-                .minimized-dock {
+                .tk-scroll {
                     transition: filter 0.3s ease;
                 }
 
@@ -904,50 +946,6 @@ const Tasks = () => {
                         radial-gradient(circle at 20% 30%, rgba(73, 136, 196, 0.04) 0%, transparent 50%),
                         radial-gradient(circle at 80% 70%, rgba(73, 136, 196, 0.04) 0%, transparent 50%);
                     pointer-events: none;
-                }
-
-                .minimized-dock {
-                    position: absolute;
-                    bottom: 20px;
-                    left: 50%;
-                    transform: translateX(-50%);
-                    display: flex;
-                    gap: 8px;
-                    padding: 8px 16px;
-                    background: var(--card-bg);
-                    backdrop-filter: blur(20px);
-                    -webkit-backdrop-filter: blur(20px);
-                    border-radius: 16px;
-                    border: 1px solid var(--border-color);
-                    box-shadow: var(--glass-shadow);
-                    z-index: 5;
-                }
-
-                .dock-item {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 8px 12px;
-                    background: var(--card-elevated);
-                    border: none;
-                    border-radius: 10px;
-                    color: var(--text-color);
-                    cursor: pointer;
-                    transition: all 0.2s;
-                    font-size: 13px;
-                }
-
-                .dock-item:hover {
-                    background: rgba(255, 255, 255, 0.15);
-                    transform: translateY(-2px);
-                }
-
-                .dock-icon {
-                    font-size: 18px;
-                }
-
-                .dock-label {
-                    font-weight: 500;
                 }
 
                 .icon-selector {

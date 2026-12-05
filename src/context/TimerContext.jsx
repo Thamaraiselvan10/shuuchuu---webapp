@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { format, subDays, isSameDay, parseISO } from 'date-fns';
 import { sessionService } from '../services/sessionService';
 import { elapsedMinutes } from '../utils/focusMath';
+import { syncedStore } from '../services/syncedStore';
 
 const TimerContext = createContext();
 
@@ -35,7 +36,7 @@ const writeJSON = (key, value) => {
 export const TimerProvider = ({ children }) => {
     // Persistent state
     const [duration, setDuration] = useState(() => {
-        const saved = localStorage.getItem('focus_duration');
+        const saved = syncedStore.getRaw('focus_duration'); // SYNC-2: the chosen length follows the person
         return saved ? parseInt(saved, 10) : 25;
     });
 
@@ -55,7 +56,7 @@ export const TimerProvider = ({ children }) => {
     // Focus Time redesign: what kind of session, which task, stray thoughts, last result.
     const [sessionType, setSessionType] = useState(() => localStorage.getItem('focus_session_type') || 'focus');
     const [linkedTask, setLinkedTask] = useState(() => readJSON('focus_linked_task', null));
-    const [parked, setParked] = useState(() => readJSON('focus_parking_lot', []));
+    const [parked, setParked] = useState(() => syncedStore.get('focus_parking_lot', []));
     const [lastSession, setLastSession] = useState(() => readJSON('focus_last_session', null));
 
     const endTimeRef = useRef(null);
@@ -68,12 +69,12 @@ export const TimerProvider = ({ children }) => {
 
     // Focus History Tracking
     const [focusHistory, setFocusHistory] = useState(() => {
-        const saved = localStorage.getItem('focus_history');
-        return saved ? JSON.parse(saved) : [];
+        const saved = syncedStore.getRaw('focus_history');
+        try { return saved ? JSON.parse(saved) : []; } catch { return []; }
     });
 
     const [dailyGoalHours, setDailyGoalHours] = useState(() => {
-        const saved = localStorage.getItem('focus_daily_goal');
+        const saved = syncedStore.getRaw('focus_daily_goal');
         return saved ? parseFloat(saved) : 1.5;
     });
 
@@ -101,17 +102,44 @@ export const TimerProvider = ({ children }) => {
     }, []);
 
     // Persist history and goal
+    // SYNC-2: history, daily goal, chosen length and the parking lot sync; the running state below stays on this PC.
     useEffect(() => {
-        localStorage.setItem('focus_history', JSON.stringify(focusHistory));
+        syncedStore.setRaw('focus_history', JSON.stringify(focusHistory), '[]');
     }, [focusHistory]);
 
     useEffect(() => {
-        localStorage.setItem('focus_daily_goal', dailyGoalHours);
+        syncedStore.setRaw('focus_daily_goal', String(dailyGoalHours), '1.5');
     }, [dailyGoalHours]);
+
+    // Changes that arrive from another device. The length is ignored while a session is running or paused.
+    useEffect(() => {
+        const offs = [
+            syncedStore.subscribe('focus_history', ({ remote, raw }) => {
+                if (!remote) return;
+                try { setFocusHistory(JSON.parse(raw) || []); } catch { /* keep ours */ }
+            }),
+            syncedStore.subscribe('focus_daily_goal', ({ remote, raw }) => {
+                const n = parseFloat(raw);
+                if (remote && Number.isFinite(n)) setDailyGoalHours(n);
+            }),
+            syncedStore.subscribe('focus_duration', ({ remote, raw }) => {
+                const n = parseInt(raw, 10);
+                const m = latest.current.mode;
+                if (remote && Number.isFinite(n) && n > 0 && latest.current.sessionType === 'focus' && m !== 'running' && m !== 'paused') {
+                    setDuration(n);
+                    if (m === 'setup') setTimeLeft(n * 60);
+                }
+            }),
+            syncedStore.subscribe('focus_parking_lot', ({ remote }) => {
+                if (remote) setParked(syncedStore.get('focus_parking_lot', []));
+            }),
+        ];
+        return () => offs.forEach(o => o());
+    }, []);
 
     useEffect(() => { localStorage.setItem('focus_session_type', sessionType); }, [sessionType]);
     useEffect(() => { writeJSON('focus_linked_task', linkedTask); }, [linkedTask]);
-    useEffect(() => { writeJSON('focus_parking_lot', parked); }, [parked]);
+    useEffect(() => { syncedStore.setRaw('focus_parking_lot', JSON.stringify(parked), '[]'); }, [parked]);
     useEffect(() => { writeJSON('focus_last_session', lastSession); }, [lastSession]);
 
     // Computed Properties
@@ -155,9 +183,13 @@ export const TimerProvider = ({ children }) => {
         return streak;
     };
 
+    // SYNC-2: the chosen focus length syncs. A break's length (5, 15) is only a moment of this session, so it is not stored.
+    useEffect(() => {
+        if (latest.current.sessionType === 'focus') syncedStore.setRaw('focus_duration', String(duration), '25');
+    }, [duration]);
+
     // Save state to localStorage whenever it changes
     useEffect(() => {
-        localStorage.setItem('focus_duration', duration);
         localStorage.setItem('focus_mode', mode);
         localStorage.setItem('focus_timeLeft', timeLeft);
         localStorage.setItem('focus_isActive', isActive);

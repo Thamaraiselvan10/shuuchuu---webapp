@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { CheckCircle2 } from 'lucide-react';
 import Modal from '../Modal';
 import { rescheduleDueDate } from '../../utils/taskInsights';
+import CategoryIcon from '../CategoryIcon';
 
 /**
  * "Needs a new date": one-tap reschedule for overdue tasks.
@@ -38,7 +39,7 @@ const RescheduleModal = ({ isOpen, onClose, tasks, categoriesByName, now, onSetD
                                     <div className="tk-resched-info">
                                         <div className="tk-row-title">{task.title}</div>
                                         <div className="tk-row-meta">
-                                            {cat && <span className="tk-meta"><span aria-hidden="true">{cat.icon}</span> {cat.name}</span>}
+                                            {cat && <span className="tk-meta"><CategoryIcon value={cat.icon} category={cat} size={18} /> {cat.name}</span>}
                                             <span className="tk-meta tk-due-past">Was due {format(new Date(task.due_at), 'MMM d, h:mm a')}</span>
                                         </div>
                                     </div>

@@ -1,0 +1,36 @@
+/* WEB-ONLY mobile layer: dashboard. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer". */
+
+/* Page width: cards must be able to shrink inside the flex column (page was 588px wide). */
+@media (max-width: 900px) {
+  .layout .db-grid > *, .layout .db-slot, .layout .db-card, .layout .db-three, .layout .db-capture, .layout .db-capture-form, .layout .db-suggest-btn { min-width: 0; max-width: 100%; }
+}
+
+/* ---------- Phones: gutters, tap targets, type ---------- */
+@media (max-width: 639px) {
+  .layout .db-page { padding-inline: 14px; }
+
+  /* Text links and inline buttons: 40px hit area without changing the card layout */
+  .layout .db-link,
+  .layout .db-else,
+  .layout .db-goal-head { min-height: 40px; }
+  .layout .db-link { padding-block: 0; margin-block: 0; }
+  .layout .db-suggest-btn { min-height: 44px; }
+  .layout .db-choice button,
+  .layout .db-capture [role='radio'] { min-height: 40px; }
+  .layout .db-icon-btn,
+  .layout .db-tools button { width: 40px; height: 40px; }
+  .layout .db-habit-check { width: 40px; height: 40px; }
+  .layout .db-card .tk-btn,
+  .layout .db-sheet .tk-btn { min-height: 40px; }
+  /* Free-time chips live on the day strip: grow the hit area, not the bar */
+  .layout .db-free { position: absolute; }
+  .layout .db-free::after { content: ''; position: absolute; inset: -9px 0; }
+
+  /* Type: nothing under 12px (hour ticks stay a chart label) */
+  .layout .db-wd,
+  .layout .db-free,
+  .layout .db-page em,
+  .layout .db-block span,
+  .layout .db-card span.db-muted,
+  .layout .db-chip { font-size: 12px; }
+}

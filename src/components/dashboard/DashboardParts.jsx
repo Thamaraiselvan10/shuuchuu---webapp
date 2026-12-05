@@ -47,15 +47,15 @@ export const NowCard = ({ phase, greeting, name, mission, date, candidates, inde
                 <div className="db-hello">
                     <span className="db-hello-line"><Icon size={16} /> {greeting}{name ? `, ${name}` : ''}</span>
                     <span className="db-date">{date}</span>
-                    {mission && <p className="db-mission">{mission}</p>}
+                    {mission && <p className="db-mission" title={mission}>{mission}</p>}
                 </div>
                 <SunPath phase={phase} progress={progress} />
             </div>
 
             <div className="db-now-body" aria-live="polite">
                 <span className="db-eyebrow">{c.eyebrow}</span>
-                <h1 className="db-now-title">{c.title}</h1>
-                <p className="db-now-detail">{c.detail}</p>
+                <h1 className="db-now-title" title={c.title}>{c.title}</h1>
+                <p className="db-now-detail" title={c.detail}>{c.detail}</p>
                 <div className="db-now-actions">
                     {c.action && (
                         <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => onAction(c)} disabled={editing}>

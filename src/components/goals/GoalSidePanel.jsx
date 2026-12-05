@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { UserPlus } from 'lucide-react';
 import { Avatar } from './people';
 import { describeActivity, gradientCopy, timeAgo } from '../../utils/goalInsights';
+import { HabitGlyph } from '../SproutIcon';
 
 const PACE_COPY = {
     ahead: { tone: 'good', line: 'ahead of your target' },
@@ -52,7 +53,7 @@ const GoalSidePanel = ({ progress, milestonesDone, milestonesTotal, stepsDone, s
                         {habits.map(h => (
                             <li key={h.id}>
                                 <button type="button" onClick={() => onOpenHabit?.(h)}>
-                                    <span className="gl-habit-emoji">{h.emoji || '🌱'}</span>
+                                    <span className="gl-habit-emoji"><HabitGlyph emoji={h.emoji} size={16} /></span>
                                     <span className="gl-habit-title">{h.title}</span>
                                     <span className={`gl-habit-state ${h.completedToday ? 'is-done' : ''}`}>
                                         {h.completedToday ? 'Done today' : h.stats?.streak ? `🔥 ${h.stats.streak}` : 'Today'}

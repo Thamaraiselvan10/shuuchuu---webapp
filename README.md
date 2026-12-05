@@ -72,6 +72,28 @@ Deploy `dist/` to any static host served over **HTTPS** (needed for the diary en
 - Keep the app open in one tab at a time; a second tab shows "Shuuchuu is open in another tab."
 - Browser data can be cleared by the user or the browser. Use Settings → Back up, or sign in to sync.
 
+## Mobile layer (web only)
+
+All phone/tablet-specific styling lives in `src/web/mobile/*.css`, imported once from `src/main.jsx`
+(after `./index.css`). Files are per feature area and use the same class prefixes as desktop
+(tk-, cl-, nt-, db-, gl-, hb-, mo-, ...). Every rule is inside an @media query (<=719 phone shell,
+<=639 phone content, (hover:none)/(pointer:coarse) touch). Desktop CSS is never edited.
+Desktop-ported JS files carrying `// WEB-MOBILE:` markers (re-apply after a desktop port):
+
+```
+src/components/TaskWindow.jsx          touch sensor (long-press drag)
+src/components/calendar/TimeGrid.jsx   touch gestures / pointercancel
+src/pages/Calendar.jsx                 default Day view on phones
+src/pages/Notes.jsx                    back button for single-pane notes
+(+ any added later: grep -rn "WEB-MOBILE" src)
+```
+
+When porting a desktop change: merge as usual, then `grep -rn WEB-MOBILE src` to confirm markers survived,
+and run the mobile audit (`node scripts/mobile-audit.mjs`, with the dev server running; needs `playwright-core`,
+set `PLAYWRIGHT_CORE=<path>` if it is not at the default location; output goes to the OS temp folder or `--out`;
+`--desktop` runs a 1440x900 non-mobile context for regression screenshots; `scripts/mobile-extra.mjs` captures
+interaction states). If a desktop class is renamed, update the matching selector in `src/web/mobile/`.
+
 ## License
 
 This project is licensed under the MIT License.

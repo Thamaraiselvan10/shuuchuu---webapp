@@ -5,6 +5,7 @@ import { useCelebration } from './CelebrationContext';
 import { useSettings } from './SettingsContext';
 import { dayKey, isInTodayFocus } from '../utils/taskInsights';
 import { deleteWithUndo } from '../utils/undo';
+import { syncedStore } from '../services/syncedStore';
 
 const TasksContext = createContext();
 
@@ -94,11 +95,11 @@ export const TasksProvider = ({ children }) => {
     useEffect(() => {
         if (loading || localStorage.getItem('calendar_event_lists_cleaned')) return;
         try {
-            const raw = localStorage.getItem('task_categories_v2');
+            const raw = syncedStore.getRaw('task_categories_v2');
             const list = raw ? JSON.parse(raw) : [];
             if (Array.isArray(list)) {
                 const keep = list.filter(c => !['Event', 'Meeting'].includes(c.name) || tasks.some(t => t.category === c.name));
-                if (keep.length !== list.length) localStorage.setItem('task_categories_v2', JSON.stringify(keep));
+                if (keep.length !== list.length) syncedStore.setRaw('task_categories_v2', JSON.stringify(keep));
             }
             localStorage.setItem('calendar_event_lists_cleaned', '1');
         } catch {

@@ -123,7 +123,14 @@
 .mo-integrity { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
 .mo-integrity.is-ok { color: var(--tk-success); }
 .mo-integrity.is-bad { color: var(--tk-amber); }
-.mo-day h3 { margin: 4px 0 6px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.mo-log-scroll { max-height: 520px; overflow-y: auto; padding-right: 4px; }
+.mo-day h3 {
+    position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 0 6px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    font-size: 12px; font-weight: 700; color: var(--text-muted);
+    background: var(--card-bg);
+}
+.mo-day-total { font-weight: 600; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .mo-day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .mo-log { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--mo-line); }
 .mo-day li:last-child { border-bottom: none; }

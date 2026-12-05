@@ -1,0 +1,82 @@
+/* UI-4: CategoryIcon tile and the category icon picker. Prefix: ci- */
+
+.ci-tile {
+    --ci-c: hsl(var(--ci-hue, 210) 62% 62%);
+    flex-shrink: 0;
+    display: inline-grid;
+    place-items: center;
+    width: var(--ci-size, 28px);
+    height: var(--ci-size, 28px);
+    border-radius: max(7px, calc(var(--ci-size, 28px) * 0.3));
+    background: hsl(var(--ci-hue, 210) 70% 55% / 0.16);
+    color: var(--ci-c);
+    line-height: 1;
+}
+.ci-tile.is-bare { background: transparent; width: auto; height: auto; }
+[data-theme='light'] .ci-tile { --ci-c: hsl(var(--ci-hue, 210) 58% 40%); background: hsl(var(--ci-hue, 210) 70% 50% / 0.14); }
+.ci-emoji { line-height: 1; }
+.is-selected > .ci-tile, .is-selected > .ci-tile.ci-tile { background: rgba(255, 255, 255, 0.24); color: #fff; }
+
+/* ---------- Picker (icon grid with search + colour row) ---------- */
+
+.ci-picker { display: flex; flex-direction: column; gap: 12px; }
+.ci-search { position: relative; display: flex; align-items: center; }
+.ci-search svg { position: absolute; left: 11px; color: var(--text-muted); pointer-events: none; }
+.ci-search input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px 0 33px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+    background: var(--input-bg, transparent);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 13.5px;
+    box-sizing: border-box;
+}
+.ci-search input:focus { outline: none; border-color: var(--primary-color); }
+.ci-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 6px;
+    max-height: 168px;
+    overflow-y: auto;
+    padding: 3px;
+    margin: -3px;
+}
+.ci-opt {
+    --ci-c: hsl(var(--ci-hue, 210) 62% 62%);
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--tk-hover, rgba(255, 255, 255, 0.05));
+    color: var(--text-color);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+.ci-opt:hover { background: hsl(var(--ci-hue, 210) 70% 55% / 0.18); color: var(--ci-c); }
+.ci-opt:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.ci-opt.is-on { border-color: var(--ci-c); box-shadow: 0 0 0 2px hsl(var(--ci-hue, 210) 70% 55% / 0.35); background: hsl(var(--ci-hue, 210) 70% 55% / 0.2); color: var(--ci-c); }
+.ci-none { margin: 6px 2px; font-size: 13px; color: var(--text-muted); }
+.ci-colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ci-swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: hsl(var(--ci-hue) 62% 58%);
+    cursor: pointer;
+    padding: 0;
+    box-shadow: inset 0 0 0 2px var(--card-bg, #222);
+}
+.ci-swatch.is-on { border-color: hsl(var(--ci-hue) 62% 58%); }
+.ci-swatch.is-auto { background: conic-gradient(from 0deg, #e86, #ec6, #8c6, #6cc, #68e, #c6e, #e86); }
+.ci-swatch:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.ci-preview { display: flex; align-items: center; gap: 12px; }
+.ci-preview-name { font-size: 15px; font-weight: 700; color: var(--text-color); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+    .ci-opt { transition: none; }
+}

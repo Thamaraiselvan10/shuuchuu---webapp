@@ -14,6 +14,8 @@ import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/wellness/wellness.css';
 import '../components/habits/habits.css';
+import { readPref, writePref } from '../services/syncedStore';
+import SproutIcon, { HabitGlyph } from '../components/SproutIcon';
 
 /*
  * Habits (brief: docs/phase-one/briefs/habits.md).
@@ -21,12 +23,9 @@ import '../components/habits/habits.css';
  * fresh starts and a weekly review that suggests making hard habits easier.
  */
 
-const read = (key, fallback) => {
-    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
-};
-const write = (key, value) => {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ }
-};
+// SYNC-2: habits_intro_seen, habits_ideas_collapsed and habits_cards_hidden follow the person (syncedStore); open lists stay local.
+const read = readPref;
+const write = (key, value) => writePref(key, value, key === 'habits_cards_hidden' ? {} : undefined);
 
 /** Short, soft "pop" for a check-in (respects the sound setting). */
 const playPop = (settings) => {
@@ -234,7 +233,7 @@ const Habits = () => {
 
                 {!loading && habits.length === 0 && paused.length === 0 ? (
                     <div className="gl-empty">
-                        <span className="gl-empty-icon">🌱</span>
+                        <span className="gl-empty-icon"><SproutIcon size={36} /></span>
                         <h3>Start with one tiny habit</h3>
                         <p>Pick something you can do in two minutes, and tie it to something you already do every day. That's the whole trick.</p>
                         <div className="gl-empty-actions">
@@ -286,7 +285,7 @@ const Habits = () => {
                                         <ul className="hb-review-items">
                                             {struggling.slice(0, 3).map(h => (
                                                 <li key={h.id}>
-                                                    <span>{h.emoji || '🌱'} <strong>{h.title}</strong> · {Math.round(h.stats.rate30 * 100)}% of scheduled days</span>
+                                                    <span><HabitGlyph emoji={h.emoji} size={15} /> <strong>{h.title}</strong> · {Math.round(h.stats.rate30 * 100)}% of scheduled days</span>
                                                     <button type="button" className="tk-btn tk-btn-soft" onClick={() => setBuilder({ open: true, data: h })}>Make it easier</button>
                                                 </li>
                                             ))}
@@ -336,7 +335,7 @@ const Habits = () => {
                                 {notToday.map(h => (
                                     <li key={h.id} className={`hb-mini gl-c-${h.color || 'teal'}`}>
                                         <button type="button" onClick={() => open(h)}>
-                                            <span>{h.emoji || '🌱'}</span> {h.title}
+                                            <span><HabitGlyph emoji={h.emoji} size={15} /></span> {h.title}
                                             <em>{h.stats.unit === 'week' ? `${h.stats.week.done}/${h.stats.week.target} this week ✓` : scheduleLabel(h)}</em>
                                         </button>
                                     </li>
@@ -348,7 +347,7 @@ const Habits = () => {
                             <Collapsible title="Paused" count={paused.length} open={openLists.paused} onToggle={() => toggleList('paused')}>
                                 {paused.map(h => (
                                     <li key={h.id} className={`hb-mini gl-c-${h.color || 'teal'}`}>
-                                        <button type="button" onClick={() => open(h)}><span>{h.emoji || '🌱'}</span> {h.title}<em>Paused, history kept</em></button>
+                                        <button type="button" onClick={() => open(h)}><span><HabitGlyph emoji={h.emoji} size={15} /></span> {h.title}<em>Paused, history kept</em></button>
                                         <button type="button" className="tk-btn tk-btn-soft" onClick={() => resumeHabit(h)}><Play size={13} /> Resume</button>
                                     </li>
                                 ))}
@@ -359,7 +358,7 @@ const Habits = () => {
                             <Collapsible title="Archived" count={archived.length} open={openLists.archived} onToggle={() => toggleList('archived')}>
                                 {archived.map(h => (
                                     <li key={h.id} className={`hb-mini gl-c-${h.color || 'teal'}`}>
-                                        <button type="button" onClick={() => open(h)}><span>{h.emoji || '🌱'}</span> {h.title}<em>{h.stats.totalDone} check-ins</em></button>
+                                        <button type="button" onClick={() => open(h)}><span><HabitGlyph emoji={h.emoji} size={15} /></span> {h.title}<em>{h.stats.totalDone} check-ins</em></button>
                                         <button type="button" className="tk-btn tk-btn-ghost" onClick={() => unarchiveHabit(h.id)}><RotateCcw size={13} /> Restore</button>
                                     </li>
                                 ))}

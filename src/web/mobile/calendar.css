@@ -1,0 +1,138 @@
+/* WEB-ONLY mobile layer: calendar. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer". */
+
+/* ---------- Phone layout (<=719): header, grid height, week scroller, month dots, side panel ---------- */
+@media (max-width: 719px) {
+  /* Header: row 1 title + nav, row 2 view switch, row 3 Show / Plan week / New. Quick add is the New button's job here. */
+  .layout .cl-frame { flex: none; padding: 8px 14px 12px; gap: 10px; }
+  .layout .cl-body { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .layout .cl-main { min-height: auto; }
+  .layout .cl-head { gap: 8px; }
+  .layout .cl-head-left { flex: 1 1 100%; flex-direction: row-reverse; justify-content: space-between; gap: 8px; }
+  .layout .cl-title { flex: 1 1 auto; min-width: 0; font-size: 18px; line-height: 20px; white-space: normal; overflow: hidden; }
+  .layout .cl-nav { flex-shrink: 0; gap: 2px; }
+  .layout .cl-quick { display: none; }
+  .layout .cl-head-right { flex: 1 1 100%; margin-left: 0; gap: 8px; flex-wrap: wrap; }
+  .layout .cl-head-right > .gl-seg { flex: 1 1 100%; display: flex; }
+  .layout .cl-head-right > .gl-seg .gl-seg-btn { flex: 1 1 0; }
+  .layout .cl-head .tk-btn, .layout .cl-head .tk-icon-btn { height: 40px; }
+  .layout .cl-head .tk-icon-btn { width: 40px; }
+  .layout .cl-head .gl-seg { height: 40px; }
+  .layout .cl-head .gl-seg-btn { height: 34px; font-size: 14px; }
+  .layout .cl-head-right > .cl-layers-wrap, .layout .cl-head-right > .tk-btn { flex: 1 1 auto; }
+  .layout .cl-head-right > .cl-layers-wrap > .tk-btn { width: 100%; justify-content: center; }
+  .layout .cl-head-right > .tk-btn-primary { flex: 0 0 auto; min-width: 92px; padding-inline: 16px; justify-content: center; }
+  .layout .cl-layers { left: 0; right: auto; width: min(280px, calc(100vw - 28px)); }
+  .layout .cl-layers .gl-input { font-size: 16px; }
+
+  /* Time grid gets a real height; the hour rows scroll inside it (the page no longer collapses it to 1.5 rows). */
+  .layout .cl-tg { flex: none; height: max(560px, calc(100dvh - 220px)); border-radius: 14px; }
+  .layout .cl-tg-allday-cell { max-height: 76px; }
+
+  /* Week: 7 columns of 88px scroll sideways. The hour gutter sticks; header + all-day strips follow via TimeGrid's onScroll. */
+  .layout .cl-tg-head,
+  .layout .cl-tg-allday { grid-template-columns: 48px repeat(var(--cl-days), minmax(88px, 1fr)); overflow: hidden; flex-shrink: 0; }
+  .layout .cl-tg-scroll { overflow-x: auto; }
+  .layout .cl-tg-body { grid-template-columns: 48px minmax(0, 1fr); min-width: calc(48px + var(--cl-days) * 88px); }
+  .layout .cl-tg-gutter { position: sticky; left: 0; z-index: 6; background: var(--card-bg); }
+  .layout .cl-tg-hours span { right: 6px; font-size: 11px; }
+  .layout .cl-tg-allday-label { font-size: 11px; padding-right: 6px; }
+  .layout .cl-tg-dow { font-size: 12px; }
+  .layout .cl-tg-date { min-width: 44px; min-height: 44px; justify-content: center; }
+  .layout .cl-tg-day { padding-top: 6px; }
+  .layout .cl-tg-daymenu { width: 36px; height: 36px; top: 0; right: 0; font-size: 16px; }
+  .layout .cl-tg-daymenu::after { content: ''; position: absolute; inset: -2px; }
+  .layout .cl-load { font-size: 12px; }
+  .layout .cl-fresh { font-size: 12px; }
+  /* In week view the load bar would crowd an 88px column: keep the numbers only. */
+  .layout .cl-tg:not([style*="--cl-days: 1;"]) .cl-load-bar { display: none; }
+  .layout .cl-chip { height: 28px; font-size: 12px; }
+  .layout .cl-tg-allday-cell { gap: 4px; }
+
+  /* Month: a day is one tap target; events become dots. A tap on a day opens that day. */
+  .layout .cl-month { flex: none; border-radius: 14px; }
+  .layout .cl-month-grid { grid-template-rows: none !important; grid-auto-rows: minmax(64px, auto); overflow: visible; }
+  .layout .cl-month-head span { padding: 8px 0; text-align: center; font-size: 12px; }
+  .layout .cl-mcell { padding: 4px 2px; gap: 2px; align-items: center; min-height: 64px; }
+  .layout .cl-mcell-top { justify-content: center; }
+  .layout .cl-mcell-num { width: 28px; height: 28px; font-size: 14px; }
+  .layout .cl-mcell-mark { display: none; }
+  .layout .cl-mcell-items { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 3px; max-width: 100%; }
+  .layout .cl-mcell .cl-mitem,
+  .layout .cl-mcell .cl-mitem.is-allday { width: 8px; height: 8px; min-height: 0; min-width: 0; padding: 0; gap: 0; border-radius: 50%; background: var(--gl-c); font-size: 0; overflow: hidden; pointer-events: none; }
+  .layout .cl-mcell .cl-mitem::before { display: none; }
+  .layout .cl-mcell .cl-mitem > * { display: none; }
+  .layout .cl-mcell .cl-mitem.cl-k-due.is-allday { background: currentColor; }
+  .layout .cl-mcell .cl-mitem.is-late.is-allday { background: var(--gl-amber); }
+  .layout .cl-mcell .cl-mitem.is-done { opacity: 0.45; }
+  .layout .cl-mcell .cl-more { display: none; }
+  .layout .cl-mcell-foot { min-height: 4px; width: 100%; }
+  .layout .cl-month-legend { font-size: 12px; padding: 8px 12px; }
+
+  /* Agenda */
+  .layout .cl-agenda { padding-right: 0; }
+  .layout .cl-ag-item { min-height: 44px; }
+  .layout .cl-ag-time { width: 96px; }
+
+  /* Side panel sits under the grid at full width; Find a time is the touch replacement for drag-to-plan. */
+  .layout .cl-side { max-height: none; overflow: visible; padding-right: 0; }
+  .layout .cl-side-head { min-height: 40px; }
+  .layout .cl-side-sub { min-height: 40px; font-size: 12px; }
+  .layout .cl-plan-grip { display: none; }
+  .layout .cl-plan-item { cursor: default; padding: 8px 8px 8px 10px; }
+  .layout .cl-plan-title { font-size: 14px; }
+  .layout .cl-plan-meta { font-size: 12px; }
+  .layout .cl-find { height: 40px; min-width: 40px; padding: 0 12px; font-size: 13px; opacity: 1; justify-content: center; }
+  .layout .cl-next-item { min-height: 44px; }
+  .layout .cl-next-time { font-size: 12px; }
+  .layout .cl-prompt .tk-btn { min-height: 40px; }
+  .layout .cl-prompt .tk-icon-btn { width: 40px; height: 40px; }
+  .layout .cl-tg-legend { font-size: 12px; }
+}
+
+/* ---------- Tablet touch (720-1180): the page scrolls, so the grid needs its own height ---------- */
+@media (min-width: 720px) and (max-width: 1180px) and (pointer: coarse) {
+  .layout .cl-frame { flex: none; }
+  .layout .cl-body { flex: none; }
+  .layout .cl-main { min-height: auto; }
+  .layout .cl-tg { flex: none; height: max(560px, calc(100dvh - 260px)); }
+  .layout .cl-month { flex: none; }
+  .layout .cl-side { max-height: none; overflow: visible; }
+}
+
+/* ---------- Touch behaviour (any coarse pointer) ---------- */
+@media (pointer: coarse) {
+  /* Scrolling wins on the grid. Creating is New / Find a time; moving a block is a long press (TimeGrid.jsx). */
+  .layout .cl-tg-cols,
+  .layout .cl-block { touch-action: manipulation; }
+  .layout .cl-tg-cols { cursor: default; }
+  .layout .cl-tg-col { cursor: default; }
+  .layout .cl-block-resize { height: 20px; touch-action: none; }
+  .layout .cl-block.is-short .cl-block-resize { height: 10px; }
+  .layout .cl-block-resize::after { opacity: 0.6; }
+  .layout .cl-block { -webkit-touch-callout: none; }
+  .layout .cl-block.is-dragging { opacity: 0.5; }
+}
+
+/* ---------- Popovers become a bottom sheet (phones) ---------- */
+@media (max-width: 719px) {
+  .layout .cl-pop,
+  .cl-pop,
+  .cl-more-pop {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    top: auto !important;
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-height: 70dvh;
+    overflow-y: auto;
+    padding-bottom: 14px;
+  }
+  .cl-pop { font-size: 14px; }
+  .cl-pop-head strong { font-size: 16px; }
+  .cl-pop-head .tk-icon-btn, .cl-more-head .tk-icon-btn { width: 40px; height: 40px; }
+  .cl-pop-line { font-size: 14px; }
+  .cl-pop-actions .tk-btn { min-height: 44px; font-size: 14px; flex: 1 1 auto; justify-content: center; }
+  .cl-more-pop .cl-mitem { min-height: 44px; font-size: 14px; }
+  .cl-more-pop .cl-mitem-time { font-size: 12px; }
+}

@@ -7,6 +7,7 @@ import { isMiniTimerWindow, isCaptureWindow, claimSingleTab } from './platform'
 // Fonts are bundled so the app looks the same offline (BRAND-1).
 import './fonts.css'
 import './index.css'
+import './web/mobile/index.css' // WEB-MOBILE: phone/tablet layer, must stay after index.css
 
 // Extra windows load the same bundle with ?view=...:
 // - mini: the floating timer; it mirrors the main window's timer over IPC.

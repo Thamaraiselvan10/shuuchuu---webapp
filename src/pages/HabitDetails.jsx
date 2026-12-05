@@ -15,6 +15,7 @@ import {
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/habits/habits.css';
+import { HabitGlyph } from '../components/SproutIcon';
 
 const STATE_LABEL = { done: 'Done', more: 'Did more', skip: 'Rest day', miss: 'Missed', off: 'Not scheduled', before: '', future: '' };
 const NEXT_KIND = { off: 'done', miss: 'done', done: 'more', more: 'skip', skip: null };
@@ -92,7 +93,7 @@ const HabitDetails = () => {
                 </button>
 
                 <header className="gl-hero">
-                    <span className="gl-hero-emoji" aria-hidden="true">{habit.emoji || '🌱'}</span>
+                    <span className="gl-hero-emoji" aria-hidden="true"><HabitGlyph emoji={habit.emoji} size={30} /></span>
                     <div className="gl-hero-main">
                         <div className="gl-hero-top">
                             <span className="gl-hero-area">{scheduleLabel(habit)} · {TIME_OF_DAY.find(t => t.id === (habit.time_of_day || 'anytime'))?.label}</span>

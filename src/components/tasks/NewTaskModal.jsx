@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import Modal from '../Modal';
 import EstimatePicker, { resolveEstimate } from './EstimatePicker';
 import { dayKey, defaultDueFor, toLocalInputValue, PRIORITY_LABEL } from '../../utils/taskInsights';
+import CategoryIcon from '../CategoryIcon';
 
 const DUE_OPTIONS = [
     { key: 'none', label: 'No date' },
@@ -141,7 +142,7 @@ const NewTaskModal = ({ isOpen, onClose, categories, initialCategory, initialToT
                                 className={`tk-chip tk-chip-cat ${category === c.name ? 'is-selected' : ''}`}
                                 onClick={() => setCategory(c.name)}
                             >
-                                <span aria-hidden="true">{c.icon}</span> {c.name}
+                                <CategoryIcon value={c.icon} category={c} size={20} /> {c.name}
                             </button>
                         ))}
                         {onNewCategory && (

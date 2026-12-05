@@ -22,6 +22,7 @@ import EveningRoutine from '../components/wellness/EveningRoutine';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/wellness/wellness.css';
+import { readPref, writePref } from '../services/syncedStore';
 
 /*
  * Wellness (brief: docs/phase-one/briefs/wellness.md).
@@ -31,8 +32,9 @@ import '../components/wellness/wellness.css';
 
 const ENERGY = [{ id: 'low', label: 'Low', emoji: '🪫' }, { id: 'ok', label: 'Okay', emoji: '🔋' }, { id: 'high', label: 'High', emoji: '⚡' }];
 const STRESS = [{ id: 'calm', label: 'Calm', emoji: '🌤️' }, { id: 'tense', label: 'Tense', emoji: '🌥️' }, { id: 'over', label: 'Overwhelmed', emoji: '⛈️' }];
-const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+// SYNC-2: wellness_checkin and wellness_tried follow the person (syncedStore). Writing the empty start value is not an edit.
+const read = readPref;
+const write = (k, v) => writePref(k, v, k === 'wellness_checkin' ? null : k === 'wellness_tried' ? [] : undefined);
 const dayKey = (d = new Date()) => format(d, 'yyyy-MM-dd');
 
 const greeting = () => {

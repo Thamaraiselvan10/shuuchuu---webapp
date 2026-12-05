@@ -1,0 +1,117 @@
+/* WEB-ONLY mobile layer: notes. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer". */
+
+/* The "back to notes" button only exists for the single-pane layout. */
+@media (min-width: 720px) {
+  .layout .nt-back-m { display: none; }
+}
+
+/* ---------- Phone: one pane at a time (list, then editor) ---------- */
+@media (max-width: 719px) {
+  .layout .nt-page.gl-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .layout .nt-page.has-sel.gl-page { grid-template-rows: minmax(0, 1fr); }
+
+  /* Folders and labels become a scrolling chip row above the list. */
+  .layout .nt-nav {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    grid-column: 1 / -1;
+    padding: 4px 12px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--nt-line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .layout .nt-nav::-webkit-scrollbar { display: none; }
+  .layout .nt-nav > *,
+  .layout .nt-label-row { flex: 0 0 auto; }
+  .layout .nt-nav-item { width: auto; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nt-line); font-size: 14px; white-space: nowrap; }
+  .layout .nt-nav-item.is-on { border-color: rgba(var(--primary-rgb), 0.5); }
+  .layout .nt-nav-label { flex: 0 1 auto; }
+  .layout .nt-nav-count { font-size: 12px; }
+  .layout .nt-nav-sort { padding: 2px 8px; font-size: 12px; }
+  .layout .nt-nav-head { display: flex; flex: 0 0 auto; margin: 0; gap: 4px; }
+  .layout .nt-nav-head .tk-eyebrow { display: none; }
+  .layout .nt-nav-head .tk-icon-btn { width: 40px; height: 40px; }
+  .layout .nt-nav-hint,
+  .layout .nt-nav-sep,
+  .layout .nt-nav-bottom { display: none; }
+  .layout .nt-label-input { width: 150px; font-size: 16px; margin: 0; }
+  .layout .nt-label-row:hover .nt-nav-count { visibility: visible; }
+  /* Rename / delete a label: touch has no row hover, so the two buttons sit inline after the chip. */
+  .layout .nt-label-row { display: flex; align-items: center; gap: 2px; }
+  .layout .nt-label-row .nt-label-actions { position: static; transform: none; gap: 0; }
+  .layout .nt-label-actions button { width: 36px; height: 36px; border-radius: 999px; background: transparent; }
+  .layout .nt-page.has-sel .nt-nav { display: none; }
+
+  /* List pane */
+  .layout .nt-list { grid-column: 1 / -1; border-right: 0; }
+  .layout .nt-page.layout-board:not(.has-sel) .nt-list { grid-column: 1 / -1; }
+  .layout .nt-page.has-sel .nt-list { display: none; }
+  .layout .nt-page:not(.has-sel):not(.layout-board) .nt-detail { display: none; }
+  .layout .nt-page:not(.has-sel) .nt-detail { display: none; }
+  .layout .nt-list-head { padding: 12px 12px 8px; }
+  .layout .nt-list-tools { gap: 8px; }
+  .layout .nt-list-tools .gl-seg-btn { padding: 0 12px; }
+  .layout .nt-list-body { padding: 2px 10px calc(20px + env(safe-area-inset-bottom)); }
+  .layout .nt-search { min-height: 44px; }
+  .layout .nt-search input { font-size: 16px; padding: 10px 0; }
+  .layout .nt-search select { font-size: 14px; min-height: 40px; }
+  .layout .nt-search > button { min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
+  .layout .nt-capture { min-height: 44px; }
+  .layout .nt-capture input { font-size: 16px; padding: 10px 0; }
+  .layout .nt-page kbd { display: none; }
+  .layout .nt-row { min-height: 56px; padding: 12px; }
+  .layout .nt-row-title { font-size: 15px; }
+  .layout .nt-row-snip { font-size: 13px; }
+  .layout .nt-row-date { font-size: 12px; }
+  .layout .nt-row-labels span, .layout .nt-card-label { font-size: 12px; }
+  .layout .nt-card-date { font-size: 12px; }
+  .layout .nt-board { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .layout .nt-card:hover { transform: none; }
+  .layout .nt-banner { flex-wrap: wrap; font-size: 13px; }
+  .layout .nt-banner .tk-btn { height: 40px; }
+  .layout .nt-resurface-x { width: 40px; height: 40px; top: 2px; right: 2px; }
+  .layout .nt-pop { max-width: calc(100vw - 24px); }
+  .layout .nt-pop > button { min-height: 44px; font-size: 14px; }
+  .layout .nt-pop-sub { font-size: 12px; }
+  .layout .nt-pop .gl-input { font-size: 16px; }
+
+  /* Editor pane */
+  .layout .nt-page.has-sel .nt-detail,
+  .layout .nt-page.layout-board.has-sel .nt-detail { grid-column: 1 / -1; display: flex; }
+  .layout .nt-detail-head { flex-wrap: wrap; gap: 4px 6px; padding: 8px 12px 4px; }
+  .layout .nt-back-m { display: inline-flex; order: 0; }
+  .layout .nt-detail-head .nt-saved { order: 1; margin-left: auto; font-size: 12px; }
+  .layout .nt-detail-head .nt-actions { order: 1; }
+  .layout .nt-detail-head > .tk-btn { order: 1; }
+  .layout .nt-title { order: 2; flex: 1 1 100%; font-size: 22px; }
+  .layout .nt-page .nt-title { font-size: 22px !important; min-height: 40px; } /* beats the global 16px input rule in touch.css */
+  .layout .nt-chips { padding: 0 12px 8px; }
+  .layout .nt-chip { font-size: 13px; padding-top: 5px; padding-bottom: 5px; }
+  .layout .nt-toolbar { margin: 0 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .layout .nt-toolbar::-webkit-scrollbar { display: none; }
+  .layout .nt-tb { width: 40px; height: 40px; }
+  .layout .nt-tb-sep { height: 22px; }
+  .layout .nt-tb-select { height: 40px; font-size: 16px; }
+  .layout .nt-tb-task { height: 40px; font-size: 13px; }
+  .layout .nt-page-scroll { padding: 10px 10px calc(28px + env(safe-area-inset-bottom)); }
+  .layout .nt-sheet { padding: 18px 14px 40px; border-radius: 10px; }
+  .layout .nt-prose { font-size: 16px; min-height: 240px; }
+  .layout .nt-prose h1 { font-size: 24px; }
+  .layout .nt-prose pre { overflow-x: auto; }
+  .layout .nt-editor-foot { padding: 6px 14px 10px; font-size: 12px; flex-wrap: wrap; }
+  .layout .nt-hint { display: none; }
+  .layout .nt-backlinks { padding: 10px 14px 14px; }
+  .layout .nt-linkpop { max-width: calc(100vw - 24px); }
+  .layout .nt-linkpop input { font-size: 16px; }
+  .layout .nt-sketch-tools { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .layout .nt-tool, .layout .nt-size { min-width: 40px; min-height: 40px; }
+  .layout .nt-color { width: 28px; height: 28px; }
+}

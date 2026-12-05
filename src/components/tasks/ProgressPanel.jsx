@@ -1,6 +1,8 @@
 import React from 'react';
 import { ArrowUp, CalendarClock, CheckCircle2, ChevronDown, Timer } from 'lucide-react';
 import { formatMinutes } from '../../utils/taskInsights';
+import { useAttention } from '../../hooks/useAttention';
+import AttentionBadge from './AttentionBadge';
 
 const todayMessage = (n) => {
     if (n === 0) return 'The first one is the hardest. Start small.';
@@ -26,6 +28,7 @@ const WeekDelta = ({ thisWeek, lastWeekSoFar, delta }) => {
 };
 
 const ProgressPanel = ({ stats, focusMinutesToday, dailyGoalHours, onReschedule }) => {
+    const { quiet, snooze } = useAttention();
     const { doneToday, thisWeek, lastWeekSoFar, delta, activeDays, activeCount, needNewDate } = stats;
     const goalMinutes = Math.max(0, Number(dailyGoalHours) || 0) * 60;
     const focusPct = goalMinutes ? Math.min(100, Math.round((focusMinutesToday / goalMinutes) * 100)) : 0;
@@ -84,13 +87,22 @@ const ProgressPanel = ({ stats, focusMinutesToday, dailyGoalHours, onReschedule 
             </div>
 
             {needNewDate.length > 0 ? (
-                <button type="button" className="tk-needdate" onClick={onReschedule}>
-                    <CalendarClock size={16} />
-                    <span>
-                        {needNewDate.length === 1 ? '1 task needs a new date' : `${needNewDate.length} tasks need a new date`}
-                    </span>
-                    <ChevronDown size={15} className="tk-needdate-chevron" />
-                </button>
+                <div className={`tk-needdate-wrap ${quiet ? 'is-quiet' : ''}`}>
+                    <button type="button" className="tk-needdate" onClick={onReschedule}>
+                        <CalendarClock size={16} />
+                        <span>
+                            {needNewDate.length === 1 ? '1 task needs a new date' : `${needNewDate.length} tasks need a new date`}
+                        </span>
+                        <ChevronDown size={15} className="tk-needdate-chevron" />
+                    </button>
+                    {!quiet && (
+                        <AttentionBadge
+                            onReschedule={onReschedule}
+                            onSnooze={snooze}
+                            label={`${needNewDate.length === 1 ? '1 task needs' : `${needNewDate.length} tasks need`} a new date. Pick new dates`}
+                        />
+                    )}
+                </div>
             ) : (
                 <div className="tk-ontrack">
                     <CheckCircle2 size={16} /> All deadlines on track

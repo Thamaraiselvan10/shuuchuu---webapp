@@ -1,0 +1,107 @@
+/* WEB-ONLY mobile layer: shell. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer".
+   Layout, header, drawer, modal sheet, toast, safe areas, action menu. Overrides are prefixed
+   (.layout / html body) because pages and their CSS are lazy-loaded and must never win. */
+
+/* ---------- Safe areas, viewport height, scroll containment (phones + touch tablets) ---------- */
+@media (max-width: 719px), (pointer: coarse) {
+  :root {
+    --sa-t: env(safe-area-inset-top, 0px);
+    --sa-r: env(safe-area-inset-right, 0px);
+    --sa-b: env(safe-area-inset-bottom, 0px);
+    --sa-l: env(safe-area-inset-left, 0px);
+  }
+  html, body { overscroll-behavior: none; }
+  html body .layout { height: 100dvh; width: 100%; }
+}
+
+/* ---------- Phone shell ---------- */
+@media (max-width: 719px) {
+  /* Header: 56px bar below the notch, 40px targets. */
+  html body .layout .header.hd-bar {
+    box-sizing: border-box;
+    height: calc(56px + var(--sa-t));
+    padding: var(--sa-t) calc(12px + var(--sa-r)) 0 calc(12px + var(--sa-l));
+    gap: 4px;
+  }
+  html body .layout .hd-left { gap: 4px; }
+  html body .layout .hd-bar .hd-cluster { gap: 4px; }
+  html body .layout .sb-open-btn { width: 40px; height: 40px; flex: 0 0 40px; }
+  html body .layout .hd-mid { flex: 0 0 40px; }
+  html body .layout .hd-search { width: 40px; height: 40px; }
+  html body .layout .hd-bell,
+  html body .layout .hd-me { width: 40px; height: 40px; }
+  html body .layout .hd-coins { height: 40px; min-width: 44px; justify-content: center; }
+  html body .layout .hd-timer { height: 40px; }
+  html body .layout .hd-title { font-size: 16px; }
+  /* Breadcrumb link: never squashed to a letter by a long title; 40px tall hit area without moving the text. */
+  html body .layout .hd-trail-link {
+    flex: 0 0 auto;
+    max-width: 6.5em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-block: 9px;
+    margin-block: -9px;
+  }
+
+  /* Header panels (notifications, account) stay inside the screen. */
+  html body .layout .hd-panel { max-width: calc(100vw - 16px - var(--sa-l) - var(--sa-r)); box-sizing: border-box; }
+  html body .layout .hd-profile { width: min(290px, calc(100vw - 24px)); }
+  html body .layout button.hd-row { min-height: 44px; }
+  html body .layout .hd-item { min-height: 44px; }
+  html body .layout .hd-x { position: relative; }
+  html body .layout .hd-x::after { content: ''; position: absolute; inset: -7px; }
+
+  /* Page scroller: the page's own padding provides the side gutter. */
+  html body .layout .page-content,
+  html body .layout .sb-slot.is-auto ~ .content .page-content {
+    padding: 12px var(--sa-r) calc(24px + var(--sa-b)) var(--sa-l);
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Drawer: inset aware, 44px rows, 40px close. */
+  html body .sb {
+    --sb-row: 44px;
+    padding-top: var(--sa-t);
+    padding-bottom: var(--sa-b);
+    padding-left: var(--sa-l);
+    box-sizing: border-box;
+    overscroll-behavior: contain;
+  }
+  html body .sb .sb-pin { width: 40px; height: 40px; top: 8px; right: 6px; }
+  html body .sb .sb-scroll { overscroll-behavior: contain; }
+  html body .sb .sb-word { padding-block: 8px; }
+  html body .sb .sb-group-name { font-size: 12px; }
+  html body .sb .sb-soon { font-size: 12px; }
+}
+
+/* ---------- Phone content: sheets, toast, action menu ---------- */
+@media (max-width: 639px) {
+  html body .modal-overlay .modal-content {
+    max-height: 92dvh;
+    padding-bottom: var(--sa-b);
+    box-sizing: border-box;
+  }
+  html body .modal-overlay .modal-close { width: 40px; height: 40px; }
+
+  html body .toast-container {
+    bottom: calc(24px + var(--sa-b));
+    max-width: calc(100vw - 32px - var(--sa-l) - var(--sa-r));
+  }
+  html body .toast-container .toast { min-width: 0; }
+
+  /* Action menu becomes a bottom sheet (inline top/left force !important). */
+  html body .am-menu {
+    position: fixed !important;
+    top: auto !important;
+    left: calc(8px + var(--sa-l)) !important;
+    right: calc(8px + var(--sa-r)) !important;
+    bottom: calc(8px + var(--sa-b)) !important;
+    width: auto;
+    max-width: none;
+    max-height: 70dvh;
+    transform-origin: bottom center !important;
+  }
+  html body .am-menu .am-item { min-height: 48px; font-size: 15px; }
+  html body .am-menu .am-caption { font-size: 12px; }
+}

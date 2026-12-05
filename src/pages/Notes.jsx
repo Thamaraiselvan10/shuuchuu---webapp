@@ -652,6 +652,10 @@ const Notes = () => {
                 {editing ? (
                     <>
                         <header className="nt-detail-head">
+                            {/* WEB-MOBILE: back to the list on phones (single-pane); hidden on desktop by src/web/mobile/notes.css */}
+                            {layout !== 'board' && !focusMode && (
+                                <button type="button" className="tk-icon-btn nt-back-m" onClick={() => select(null)} aria-label="Back to notes"><ArrowLeft size={17} /></button>
+                            )}
                             {layout === 'board' && !focusMode && (
                                 <button type="button" className="tk-icon-btn" onClick={() => select(null)} aria-label="Back to board"><ArrowLeft size={17} /></button>
                             )}

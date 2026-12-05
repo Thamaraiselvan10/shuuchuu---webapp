@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Search, Check, Hourglass, Clock, Layers, Plus } from 'lucide-react';
 import Modal from '../Modal';
+import CategoryIcon from '../CategoryIcon';
 import {
     describeDue, formatMinutes, isCompleted, isInTodayFocus, pickerLoadMessage, sortFocusTasks,
 } from '../../utils/taskInsights';
@@ -33,7 +34,7 @@ const FocusPicker = ({ isOpen, onClose, tasks, categories, carryOverIds, openFoc
             : available;
         const known = categories.map((c) => c.name);
         const extra = [...new Set(matches.map((t) => t.category).filter((n) => n && !known.includes(n)))];
-        const order = [...categories, ...extra.map((name) => ({ name, icon: '📁' }))];
+        const order = [...categories, ...extra.map((name) => ({ name, icon: 'lucide:Folder' }))];
         return order
             .map((cat) => ({ cat, items: sortFocusTasks(matches.filter((t) => (t.category || 'General') === cat.name)) }))
             .filter((g) => g.items.length > 0);
@@ -85,7 +86,7 @@ const FocusPicker = ({ isOpen, onClose, tasks, categories, carryOverIds, openFoc
                     {groups.map(({ cat, items }) => (
                         <div key={cat.name} className="tk-picker-group">
                             <div className="tk-picker-group-head">
-                                <span aria-hidden="true">{cat.icon}</span> {cat.name}
+                                <CategoryIcon value={cat.icon} category={cat} size={20} /> {cat.name}
                                 <span className="tk-picker-group-count">{items.length}</span>
                             </div>
                             {items.map((t) => {

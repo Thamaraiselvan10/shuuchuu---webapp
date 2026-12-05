@@ -1085,7 +1085,7 @@ button.gl-horizon { cursor: pointer; }
     cursor: pointer;
 }
 .gl-habits button:hover { background: var(--gl-hover); }
-.gl-habit-emoji { font-size: 17px; }
+.gl-habit-emoji { display: inline-flex; font-size: 17px; }
 .gl-habit-title { flex: 1; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gl-habit-state { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
 .gl-habit-state.is-done { color: var(--gl-good); }

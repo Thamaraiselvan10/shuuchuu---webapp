@@ -29,7 +29,6 @@ const NO_SETTINGS = {};
 const TIP_DELAY = 350;   // ms before a rail tooltip appears on hover
 
 const fmtShortcut = (s) => (s ? [s.ctrl && 'Ctrl', s.alt && 'Alt', s.shift && 'Shift', s.key.length === 1 ? s.key.toUpperCase() : s.key].filter(Boolean).join('+') : '');
-const isTyping = (t) => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
 
 const useNarrow = () => {
     const query = '(max-width: 719px)';
@@ -166,7 +165,7 @@ const Sidebar = ({ drawerOpen = false, onDrawerChange = () => {} }) => {
 
     useEffect(() => {
         const onKey = (e) => {
-            if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !/^[1-9]$/.test(e.key) || isTyping(e.target)) return;
+            if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || !/^[1-9]$/.test(e.key)) return; // Ctrl+digit never types text, so it works even from a text field (Notes focuses its capture box)
             const item = items.find(i => i.shortcut === Number(e.key));
             if (!item) return;
             e.preventDefault();

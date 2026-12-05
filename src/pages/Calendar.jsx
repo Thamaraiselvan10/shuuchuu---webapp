@@ -13,6 +13,7 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { deleteWithUndo } from '../utils/undo';
 import { calendarService } from '../services/calendarService';
+import { readPref, writePref } from '../services/syncedStore';
 import { sessionService } from '../services/sessionService';
 import { useSendStepToTasks } from '../components/goals/useSendStepToTasks';
 import TimeGrid from '../components/calendar/TimeGrid';
@@ -29,7 +30,7 @@ import { goalStatus } from '../utils/goalInsights';
 import { isScheduledOn, logMap } from '../utils/habitInsights';
 import {
     REPEATS, WEEK, applyCalendarPrefs, dayKey, dayLoad, describeParsed, expandEvents, findSlot, fmtDuration, fmtRange, freshStartLabel,
-    parseQuickAdd, restForDay, taskBlock, taskMinutes, toDate, weekRange,
+    parseQuickAdd, plural, restForDay, taskBlock, taskMinutes, toDate, weekRange,
 } from '../utils/calendarInsights';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
@@ -56,8 +57,9 @@ const LAYERS = [
 ];
 const ALLDAY_ORDER = { target: 0, milestone: 1, due: 2, step: 3, event: 4, habits: 5 };
 
-const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+// SYNC-2: calendar_create_kind, calendar_quick_kind and calendar_plan_dismissed follow the person; calendar_view stays on this PC.
+const read = readPref;
+const write = writePref;
 const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 const pushTo = (map, key, item) => { if (!map.has(key)) map.set(key, []); map.get(key).push(item); };
 
@@ -75,7 +77,7 @@ const Calendar = () => {
     const { habits } = useHabits();
     const sendStep = useSendStepToTasks();
 
-    const [view, setView] = useState(() => read('calendar_view', 'week'));
+    const [view, setView] = useState(() => read('calendar_view', (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 719px)').matches) ? 'day' : 'week')); // WEB-MOBILE: Day view by default on phones (a saved view still wins)
     // Deep link: /calendar?day=2026-03-14 opens that day (used by the Profile year ribbon).
     const [params, setParams] = useSearchParams();
     const [anchor, setAnchor] = useState(() => {
@@ -172,9 +174,9 @@ const Calendar = () => {
                 if (due && inRange(due) && t.status !== 'completed' && !(b && isSameDay(b.start, due))) {
                     const late = due < today0;
                     pushTo(allDayByDay, dayKey(due), {
-                        id: `d-${t.id}`, kind: 'due', title: t.title, label: `Due: ${t.title}`, color: late ? 'amber' : 'coral',
+                        id: `d-${t.id}`, kind: 'due', title: t.title, label: t.title, color: late ? 'amber' : 'coral',
                         late, allDay: true, start: due, end: due, ref: t,
-                        tooltip: late ? `${t.title}: needs a new date. Drag it onto a time.` : `${t.title} is due`,
+                        tooltip: late ? `Needs a new date: ${t.title}. Drag it onto a time.` : `Due: ${t.title}`,
                     });
                 }
             }
@@ -204,7 +206,7 @@ const Calendar = () => {
                 const d = toDate(g.deadline);
                 if (!d || !inRange(d) || goalStatus(g) !== 'active') continue;
                 pushTo(allDayByDay, dayKey(d), {
-                    id: `g-${g.id}`, kind: 'target', title: g.title, label: `Target: ${g.title}`, emoji: g.emoji || '🎯',
+                    id: `g-${g.id}`, kind: 'target', title: g.title, label: g.title, tooltip: `Target: ${g.title}`, emoji: g.emoji || '🎯',
                     color: g.color || 'blue', allDay: true, start: d, end: d, ref: { goal: g },
                 });
             }
@@ -249,8 +251,10 @@ const Calendar = () => {
                     const done = dots.filter(x => x.done).length;
                     const past = d <= today0;
                     pushTo(allDayByDay, k, {
-                        id: `h-${k}`, kind: 'habits', title: 'Habits', label: past ? `${done}/${dots.length} habits` : `${dots.length} habits`,
-                        emoji: '🌱', color: 'teal', allDay: true, done: past && done === dots.length, start: d, end: d, ref: { dots, day: d },
+                        id: `h-${k}`, kind: 'habits', title: 'Habits', short: `${done}/${dots.length}`,
+                        label: past ? `${done} of ${plural(dots.length, 'habit')}` : plural(dots.length, 'habit'),
+                        tooltip: past ? `Habits: ${done} of ${dots.length} done` : `${plural(dots.length, 'habit')} scheduled`,
+                        color: 'teal', allDay: true, done: past && done === dots.length, start: d, end: d, ref: { dots, day: d },
                     });
                 }
             }
@@ -676,7 +680,7 @@ const Calendar = () => {
                 };
             case 'habits':
                 return {
-                    title: `Habits · ${format(it.start, 'EEE MMM d')}`, color: 'teal', emoji: '🌱',
+                    title: `Habits · ${format(it.start, 'EEE MMM d')}`, color: 'teal', glyph: 'sprout',
                     lines: it.ref.dots.map(d => `${d.done ? '✓' : '○'} ${d.title}`),
                     actions: [{ label: 'Open Habits', icon: <ExternalLink size={13} />, primary: true, onClick: () => navigate('/habits') }],
                 };
@@ -729,13 +733,32 @@ const Calendar = () => {
             <div className="cl-frame">
                 <header className="cl-head">
                     <div className="cl-head-left">
-                        <h1 className="tk-title cl-title">{title}</h1>
                         <div className="cl-nav">
+                            <button type="button" className="tk-btn tk-btn-ghost cl-today" onClick={() => setAnchor(new Date())} title="Today (T)">Today</button>
                             <button type="button" className="tk-icon-btn" onClick={() => step(-1)} aria-label="Previous" title="Previous (←)"><ChevronLeft size={18} /></button>
-                            <button type="button" className="tk-btn tk-btn-ghost" onClick={() => setAnchor(new Date())} title="Today (T)">Today</button>
                             <button type="button" className="tk-icon-btn" onClick={() => step(1)} aria-label="Next" title="Next (→)"><ChevronRight size={18} /></button>
                         </div>
+                        <h1 className="tk-title cl-title">{title}</h1>
                     </div>
+
+                    <div className="cl-quick">
+                        <div className="gl-seg cl-quick-seg" role="radiogroup" aria-label="Quick add type">
+                            <button type="button" role="radio" aria-checked={quickKind === 'event'} className={`gl-seg-btn ${quickKind === 'event' ? 'is-on' : ''}`} onClick={() => setQuickKind('event')}>Event</button>
+                            <button type="button" role="radio" aria-checked={quickKind === 'task'} className={`gl-seg-btn ${quickKind === 'task' ? 'is-on' : ''}`} onClick={() => setQuickKind('task')}>Task</button>
+                        </div>
+                        <input
+                            ref={quickRef}
+                            className="cl-quick-input"
+                            value={quick}
+                            onChange={(e) => setQuick(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') submitQuick(); if (e.key === 'Escape') { setQuick(''); e.currentTarget.blur(); } }}
+                            placeholder={quickKind === 'event' ? 'Quick add: "Call mom Fri 7:30pm"' : 'Quick add: "Write report tomorrow 10am for 1h"'}
+                            aria-label="Quick add"
+                        />
+                        {quick.trim() ? <CornerDownLeft size={15} className="cl-quick-enter" aria-hidden="true" /> : <span className="cl-kbd" title="Keyboard: N quick add · T today · ← → move · D W M A views">N</span>}
+                        {parsed && parsed.title && <span className="cl-quick-preview"><strong>{parsed.title}</strong> · {describeParsed(parsed)}</span>}
+                    </div>
+
                     <div className="cl-head-right">
                         <div className="gl-seg" role="radiogroup" aria-label="View">
                             {VIEWS.map(v => (
@@ -769,25 +792,6 @@ const Calendar = () => {
                         </button>
                     </div>
                 </header>
-
-                <div className="cl-quick">
-                    <div className="gl-seg" role="radiogroup" aria-label="Quick add type">
-                        <button type="button" role="radio" aria-checked={quickKind === 'event'} className={`gl-seg-btn ${quickKind === 'event' ? 'is-on' : ''}`} onClick={() => setQuickKind('event')}>Event</button>
-                        <button type="button" role="radio" aria-checked={quickKind === 'task'} className={`gl-seg-btn ${quickKind === 'task' ? 'is-on' : ''}`} onClick={() => setQuickKind('task')}>Task</button>
-                    </div>
-                    <input
-                        ref={quickRef}
-                        className="cl-quick-input"
-                        value={quick}
-                        onChange={(e) => setQuick(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') submitQuick(); if (e.key === 'Escape') { setQuick(''); e.currentTarget.blur(); } }}
-                        placeholder={quickKind === 'event' ? 'Add an event: "Call mom Fri 7:30pm", "Team sync every Monday 10am"' : 'Add a task: "Write report tomorrow 10am for 1h"'}
-                        aria-label="Quick add"
-                    />
-                    {parsed && parsed.title && <span className="cl-quick-preview"><strong>{parsed.title}</strong> · {describeParsed(parsed)}</span>}
-                    {quick.trim() && <CornerDownLeft size={15} className="cl-quick-enter" aria-hidden="true" />}
-                    <span className="cl-kbd" title="Keyboard: N quick add · T today · ← → move · D W M A views">N</span>
-                </div>
 
                 <div className={`cl-body ${view === 'month' ? 'is-month' : ''}`}>
                     <main className="cl-main">

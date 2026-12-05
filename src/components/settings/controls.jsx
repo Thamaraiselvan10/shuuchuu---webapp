@@ -4,6 +4,11 @@ import { ACCENTS, readable, isHex } from '../../data/themes';
 
 /* Small, reusable setting controls (Settings page). Prefix: st-. */
 
+/** SET-9: the one "Saved" tick, shown next to a row for ~1.5 s after a change. Fades; instant under reduced motion (CSS). */
+export const SavedTick = () => (
+    <span className="st-tick" role="status"><Check size={12} strokeWidth={3} aria-hidden="true" /> Saved</span>
+);
+
 export const Switch = ({ checked, onChange, label, disabled }) => (
     <label className={`st-switch ${disabled ? 'is-disabled' : ''}`}>
         <input type="checkbox" checked={Boolean(checked)} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />

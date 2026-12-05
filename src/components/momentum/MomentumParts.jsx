@@ -341,17 +341,30 @@ const SOURCE = {
 const dayLabel = (k) => { const d = parseISO(k); return isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : format(d, 'EEEE, MMM d'); };
 
 export const ActivityLog = ({ ledger, integrity }) => {
-    const [limit, setLimit] = useState(30);
-    const rows = useMemo(() => [...ledger].reverse(), [ledger]);
-    const groups = useMemo(() => {
-        const out = [];
-        for (const r of rows.slice(0, limit)) {
-            let g = out[out.length - 1];
-            if (!g || g.day !== r.day) { g = { day: r.day, rows: [] }; out.push(g); }
-            g.rows.push(r);
+    // MOM-5: group by day with a map (ledger order can interleave days), newest day and newest row first.
+    const [dayLimit, setDayLimit] = useState(7);
+    const allGroups = useMemo(() => {
+        const byDay = new Map();
+        for (const r of ledger) {
+            if (!byDay.has(r.day)) byDay.set(r.day, []);
+            byDay.get(r.day).push(r);
         }
-        return out;
-    }, [rows, limit]);
+        const cmp = (a, b) => {
+            const ta = String(a.created_at ?? ''), tb = String(b.created_at ?? '');
+            if (ta !== tb) return ta < tb ? 1 : -1;
+            return Number(b.id) - Number(a.id) || 0;
+        };
+        return [...byDay.entries()]
+            .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+            .map(([day, list]) => ({
+                day,
+                rows: [...list].sort(cmp),
+                coins: list.reduce((s, r) => s + (Number(r.coins) || 0), 0),
+                xp: list.reduce((s, r) => s + (Number(r.xp) || 0), 0),
+            }));
+    }, [ledger]);
+    const groups = useMemo(() => allGroups.slice(0, dayLimit), [allGroups, dayLimit]);
+    const signed = (n) => `${n > 0 ? '+' : ''}${n}`;
 
     return (
         <section className="mo-card" aria-label="Activity log">
@@ -364,9 +377,12 @@ export const ActivityLog = ({ ledger, integrity }) => {
                     </span>
                 )}
             </header>
-            {groups.length === 0 ? <p className="mo-muted">Finish a task, focus for 10 minutes or check in a habit, and it shows up here.</p> : groups.map(g => (
+            {groups.length === 0 ? <p className="mo-muted">Finish a task, focus for 10 minutes or check in a habit, and it shows up here.</p> : <div className="mo-log-scroll">{groups.map(g => (
                 <div key={g.day} className="mo-day">
-                    <h3>{dayLabel(g.day)}</h3>
+                    <h3>
+                        <span>{dayLabel(g.day)}</span>
+                        <span className="mo-day-total">{signed(g.coins)} coins · {signed(g.xp)} XP</span>
+                    </h3>
                     <ul>
                         {g.rows.map(r => {
                             const s = SOURCE[r.source] || { icon: Check, text: () => r.note };
@@ -389,8 +405,8 @@ export const ActivityLog = ({ ledger, integrity }) => {
                         })}
                     </ul>
                 </div>
-            ))}
-            {rows.length > limit && <button type="button" className="mo-link" onClick={() => setLimit(l => l + 40)}><ChevronDown size={14} /> Show older</button>}
+            ))}</div>}
+            {allGroups.length > dayLimit && <button type="button" className="mo-link" onClick={() => setDayLimit(l => l + 7)}><ChevronDown size={14} /> Show older</button>}
         </section>
     );
 };

@@ -1,0 +1,81 @@
+/* WEB-ONLY mobile layer: touch. Every rule inside @media. See MOBILE_PLAN / README "Mobile layer".
+   Hover-only controls are shown on touch, tap targets grow, inputs stop triggering iOS zoom.
+   `!important` on the reveals: the hiding rules are state selectors (:not(:hover), .x:hover .y) that a
+   plain override cannot out-rank. */
+
+/* ---------- Hover-only controls become visible when there is no hover ---------- */
+@media (hover: none) {
+  html body .tw-more,
+  html body .gl-step-grip,
+  html body .gl-step-del,
+  html body .gl-step .gl-mini-date:not(.has-value),
+  html body .cl-tg-daymenu,
+  html body .cl-plan-grip,
+  html body .db-task .db-icon-btn,
+  html body .st-row-more,
+  html body .hd-x,
+  html body .tk-dock-x { opacity: 1 !important; }
+  html body .cl-block-resize::after { opacity: 0.6 !important; }
+
+  html body .nt-label-row .nt-label-actions,
+  html body .dy-tray-photo .dy-tray-del { display: inline-flex !important; }
+  html body .nt-sketch-block .nt-sketch-actions { opacity: 1 !important; }
+
+  /* The dock peek is a hover preview; there is no hover to open it. */
+  html body .tk-dock-peek { display: none; }
+}
+
+/* ---------- Tap targets and input zoom (any coarse pointer: phones and tablets) ---------- */
+@media (pointer: coarse) {
+  html body button,
+  html body [role='button'],
+  html body a,
+  html body select,
+  html body label,
+  html body summary { touch-action: manipulation; }
+  html body { -webkit-tap-highlight-color: transparent; }
+
+  /* iOS zooms the page on focus when an input is under 16px. */
+  html body input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+  html body select,
+  html body textarea { font-size: 16px; }
+
+  /* Touch tablets keep the rail but get 44px rows and a 40px wordmark target. */
+  html body .sb { --sb-row: 44px; }
+  html body .sb .sb-word { padding-block: 8px; }
+
+  html body .layout .hd-trail-link { padding-block: 9px; margin-block: -9px; }
+
+  /* Header controls on touch tablets (phones get the same from shell.css). */
+  html body .layout .hd-search,
+  html body .layout .hd-bell,
+  html body .layout .hd-me,
+  html body .layout .hd-coins,
+  html body .layout .hd-timer { height: 40px; }
+  html body .layout .hd-bell,
+  html body .layout .hd-me { width: 40px; }
+  html body .layout .page-content {
+    padding-bottom: calc(20px + var(--sa-b));
+    overscroll-behavior-y: contain;
+  }
+
+  html body .tk-btn,
+  html body .tk-icon-btn { min-height: 40px; min-width: 40px; }
+  html body .gl-seg-btn { min-height: 36px; padding-inline: 12px; }
+
+  /* Visually small controls keep their look; the hit area grows without moving layout. */
+  html body .tw-more,
+  html body .gl-step-del,
+  html body .gl-step-grip,
+  html body .db-task .db-icon-btn,
+  html body .st-row-more,
+  html body .gl-seg-btn,
+  html body .tk-attn-badge { position: relative; }
+  html body .tw-more::after,
+  html body .gl-step-del::after,
+  html body .gl-step-grip::after,
+  html body .db-task .db-icon-btn::after,
+  html body .st-row-more::after,
+  html body .tk-attn-badge::after { content: ''; position: absolute; inset: -8px; }
+  html body .gl-seg-btn::after { content: ''; position: absolute; inset: -4px 0; }
+}

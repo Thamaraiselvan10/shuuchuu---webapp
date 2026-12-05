@@ -1,4 +1,6 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
+import { syncedStore } from '../services/syncedStore';
+import { downscaleAvatar, needsDownscale } from '../utils/avatar';
 
 const ProfileContext = createContext();
 
@@ -14,27 +16,43 @@ export const EMPTY_PROFILE = {
     values: [],    // up to 3 short values
 };
 
-export const ProfileProvider = ({ children }) => {
-    const [profile, setProfile] = useState(EMPTY_PROFILE);
+const KEY = 'user-profile'; // SYNC-2: follows the person to every device (app_meta state:user-profile)
 
-    useEffect(() => {
-        const savedProfile = localStorage.getItem('user-profile');
-        if (savedProfile) {
-            try {
-                setProfile({ ...EMPTY_PROFILE, ...JSON.parse(savedProfile) });
-            } catch {
-                // keep the empty profile
-            }
-        }
-    }, []);
+const readProfile = () => {
+    const raw = syncedStore.getRaw(KEY);
+    if (!raw) return EMPTY_PROFILE;
+    try { return { ...EMPTY_PROFILE, ...JSON.parse(raw) }; } catch { return EMPTY_PROFILE; }
+};
+
+export const ProfileProvider = ({ children }) => {
+    const [profile, setProfile] = useState(readProfile);
+    const latest = useRef(profile);
+    latest.current = profile;
+
+    // Follow changes that arrive from another device.
+    useEffect(() => syncedStore.subscribe(KEY, ({ remote }) => { if (remote) setProfile(readProfile()); }), []);
+
+    const save = (updated) => syncedStore.set(KEY, updated);
 
     const updateProfile = (newProfile) => {
-        setProfile(prev => {
-            const updated = { ...prev, ...newProfile };
-            localStorage.setItem('user-profile', JSON.stringify(updated));
-            return updated;
+        const updated = { ...latest.current, ...newProfile };
+        latest.current = updated;
+        setProfile(updated);
+        if (!needsDownscale(updated.photo)) { save(updated); return; }
+        // A big photo is shrunk to 256 px before it is stored and synced.
+        downscaleAvatar(updated.photo).then((small) => {
+            if (latest.current.photo !== updated.photo) return; // the person changed it again meanwhile
+            const next = { ...latest.current, photo: small };
+            latest.current = next;
+            setProfile(next);
+            save(next);
         });
     };
+
+    // An old big photo already stored on this PC is shrunk once.
+    useEffect(() => {
+        if (needsDownscale(readProfile().photo)) updateProfile({});
+    }, []);
 
     return (
         <ProfileContext.Provider value={{ profile, updateProfile }}>

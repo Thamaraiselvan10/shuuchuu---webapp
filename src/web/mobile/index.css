@@ -1,0 +1,11 @@
+/* WEB-ONLY mobile layer entry. Imported once from src/main.jsx after ./index.css.
+   Desktop CSS is never edited; phone/tablet overrides live in these files. */
+@import './shell.css';
+@import './touch.css';
+@import './tasks.css';
+@import './calendar.css';
+@import './notes.css';
+@import './dashboard.css';
+@import './goals.css';
+@import './momentum.css';
+@import './pages.css';

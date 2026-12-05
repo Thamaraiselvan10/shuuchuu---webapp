@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
-    DndContext, DragOverlay, PointerSensor, closestCorners, useSensor, useSensors, useDroppable, useDraggable,
+    DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, useDroppable, useDraggable,
 } from '@dnd-kit/core';
+import { createPortal } from 'react-dom';
 import {
     Kanban, LayoutGrid, List, Search, SlidersHorizontal, ArrowUp, ArrowDown, Plus, Check, Clock,
     Hourglass, Trash2, Eye, EyeOff, MoreHorizontal, X, Inbox,
@@ -11,6 +12,7 @@ import {
     sortTasks, filterTasks, totalEstimate, describeDue, formatMinutes, SORT_OPTIONS, PRIORITY_LABEL,
 } from '../utils/taskInsights';
 import './tasks/taskWindow.css';
+import CategoryIcon from './CategoryIcon';
 
 /* ---------- Preferences (per window, per viewer) ---------- */
 
@@ -104,12 +106,20 @@ const StatusPill = ({ task, onToggle }) => {
 
 const PriorityChip = ({ task, onPriorityChange, compact = false }) => {
     const p = Number(task.priority) || 0;
+    // TASK-5 follow-up: the press bubbles to the card, so 4 px of movement starts a drag (the card's PointerSensor);
+    // a plain click still changes the priority. A press that moved (a drag) never counts as a click.
+    const down = useRef(null);
     return (
         <button
             type="button"
             className={`tw-prio p${p} ${compact ? 'is-compact' : ''}`}
-            onClick={(e) => { e.stopPropagation(); onPriorityChange?.(task.id, (p + 1) % 3); }}
-            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+                e.stopPropagation();
+                const d = down.current;
+                if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+                onPriorityChange?.(task.id, (p + 1) % 3);
+            }}
+            onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
             title="Change priority"
         >
             <span className="tw-prio-dot" aria-hidden="true" /> {PRIORITY_LABEL[p]}
@@ -170,6 +180,12 @@ const BoardCard = (props) => {
             <BoardCardBody {...props} />
         </div>
     );
+};
+
+/* TASK-5: the column under the pointer wins; rect overlap is only the fallback. */
+const boardCollision = (args) => {
+    const hits = pointerWithin(args);
+    return hits.length ? hits : rectIntersection(args);
 };
 
 const BoardColumn = ({ id, title, tasks, children, footer }) => {
@@ -247,7 +263,7 @@ const ListView = ({ tasks, now, showCategory, prefs, onSort, onToggle, onStatusC
                 <div
                     key={task.id}
                     role="row"
-                    className={`tw-list-row p${Number(task.priority) || 0} ${task.status === 'completed' ? 'is-done' : ''}`}
+                    className={`tw-list-row p${Number(task.priority) || 0} ${task.status === 'completed' ? 'is-done' : ''} `}
                     onContextMenu={(e) => onContextMenu?.(e, task)}
                 >
                     <span className="tw-col-check"><CheckButton task={task} onStatusChange={onStatusChange} /></span>
@@ -282,9 +298,11 @@ const ListView = ({ tasks, now, showCategory, prefs, onSort, onToggle, onStatusC
 const TaskWindow = ({
     id,
     title,
-    icon = '📁',
+    icon = 'lucide:Folder',
+    hue,
     tasks = [],
     isMinimized,
+    originFrom = null,
     isMaximized,
     position = { x: 100, y: 100 },
     size = { width: 760, height: 520 },
@@ -338,7 +356,11 @@ const TaskWindow = ({
     // Clicking the active column again flips the direction (list headers).
     const sortBy = (key) => setPrefs((p) => (p.sort === key ? { ...p, reversed: !p.reversed } : { ...p, sort: key, reversed: false }));
 
-    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+    // WEB-MOBILE: mouse keeps the instant 4px drag; touch needs a 300ms long-press so a swipe scrolls the board
+    const sensors = useSensors(
+        useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+        useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+    );
 
     /* Window drag and resize */
     const handleMouseDown = (e) => {
@@ -412,8 +434,14 @@ const TaskWindow = ({
     if (isMinimized) return null;
 
     const windowStyle = isMaximized
-        ? { top: 80, left: 20, width: 'calc(100vw - 40px)', height: 'calc(100vh - 160px)', zIndex }
-        : { top: position.y, left: position.x, width: size.width, height: size.height, zIndex };
+        ? { top: 80, left: 20, width: 'calc(100vw - 40px)', height: 'calc(100vh - 160px)', zIndex: 110 + zIndex }
+        : { top: position.y, left: position.x, width: size.width, height: size.height, zIndex: 110 + zIndex }; // TASK-8: above the app header (z 100), below the sidebar (200)
+    if (originFrom) {
+        // TASK-7: grow out of the dock chip the window was restored from.
+        const left = isMaximized ? 20 : position.x;
+        const top = isMaximized ? 80 : position.y;
+        windowStyle.transformOrigin = `${originFrom.x - left}px ${originFrom.y - top}px`;
+    }
 
     const shared = {
         now,
@@ -429,7 +457,7 @@ const TaskWindow = ({
     return (
         <div
             ref={windowRef}
-            className={`tw ${isMaximized ? 'is-max' : ''} ${isDragging ? 'is-dragging' : ''}`}
+            className={`tw ${isMaximized ? 'is-max' : ''} ${isDragging ? 'is-dragging' : ''} ${originFrom ? 'is-restoring' : ''}`}
             style={windowStyle}
             onMouseDown={() => onFocus?.()}
             role="dialog"
@@ -443,7 +471,7 @@ const TaskWindow = ({
                     <button type="button" className="tw-dot max" onClick={() => onMaximize?.(id)} aria-label={isMaximized ? 'Restore' : 'Maximize'} title={isMaximized ? 'Restore' : 'Maximize'} />
                 </div>
                 <div className="tw-title">
-                    <span className="tw-title-icon" aria-hidden="true">{icon}</span>
+                    <CategoryIcon className="tw-title-icon" value={icon} name={title} hue={hue} size={30} />
                     <span className="tw-title-text">{title}</span>
                     <span className="tw-count">{openCount} open</span>
                 </div>
@@ -576,7 +604,7 @@ const TaskWindow = ({
                         {prefs.view === 'board' && (
                             <DndContext
                                 sensors={sensors}
-                                collisionDetection={closestCorners}
+                                collisionDetection={boardCollision}
                                 onDragStart={({ active }) => setActiveId(active.id)}
                                 onDragCancel={() => setActiveId(null)}
                                 onDragEnd={handleDragEnd}
@@ -600,13 +628,16 @@ const TaskWindow = ({
                                         </BoardColumn>
                                     ))}
                                 </div>
-                                <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
-                                    {activeTask ? (
-                                        <div className={`tw-bcard is-overlay p${Number(activeTask.priority) || 0}`}>
-                                            <BoardCardBody task={activeTask} {...shared} />
-                                        </div>
-                                    ) : null}
-                                </DragOverlay>
+                                {createPortal(
+                                    <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }} zIndex={10000}>
+                                        {activeTask ? (
+                                            <div className={`tw-bcard is-overlay p${Number(activeTask.priority) || 0}`}>
+                                                <BoardCardBody task={activeTask} {...shared} />
+                                            </div>
+                                        ) : null}
+                                    </DragOverlay>,
+                                    document.body,
+                                )}
                             </DndContext>
                         )}
 

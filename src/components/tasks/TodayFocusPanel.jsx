@@ -3,6 +3,7 @@ import {
     Plus, Play, X, Check, Clock, Hourglass, ChevronDown, Maximize2, Zap, CalendarClock,
     Sunrise, Layers, Target, PartyPopper, RotateCcw,
 } from 'lucide-react';
+import CategoryIcon from '../CategoryIcon';
 import {
     describeDue, formatMinutes, formatClock, PRIORITY_LABEL,
 } from '../../utils/taskInsights';
@@ -66,7 +67,7 @@ const FocusRow = ({ task, now, category, isLeaving, onComplete, onStartFocus, on
                     {priority === 2 && <span className="tk-meta tk-meta-high">{PRIORITY_LABEL[2]} priority</span>}
                     {category && (
                         <span className="tk-meta">
-                            <span aria-hidden="true">{category.icon}</span> {category.name}
+                            <CategoryIcon value={category.icon} category={category} size={18} /> {category.name}
                         </span>
                     )}
                     {est > 0 && (
@@ -269,7 +270,7 @@ const TodayFocusPanel = ({
                                     <li key={c.id}>
                                         <span className="tk-done-check"><Check size={11} strokeWidth={3} /></span>
                                         <span className="tk-done-title">{c.title}</span>
-                                        {cat && <span className="tk-done-cat" aria-hidden="true">{cat.icon}</span>}
+                                        {cat && <CategoryIcon className="tk-done-cat" value={cat.icon} category={cat} size={18} />}
                                         <time className="tk-done-time" dateTime={c.completed_at}>{formatClock(new Date(c.completed_at))}</time>
                                     </li>
                                 );

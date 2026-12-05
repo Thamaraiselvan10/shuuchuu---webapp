@@ -115,27 +115,39 @@ export const expandEvents = (events, from, to) => {
 
 /* ---------- Layout overlapping blocks in a day column ---------- */
 
-/** Adds { col, cols } so overlapping blocks sit side by side. Input: [{ start, end }]. */
-export const layoutDay = (items) => {
-    const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end);
+/** "1 habit", "2 habits" (UI-4). */
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Adds { col, cols } so overlapping blocks sit side by side. Input: [{ start, end }].
+ * minMinutes: the shortest height a block is drawn at, so a 5-minute block that is drawn
+ * 22px tall also counts as overlapping the block that starts 10 minutes later.
+ */
+export const layoutDay = (items, minMinutes = 0) => {
+    const endOf = (it) => (minMinutes && it.end - it.start < minMinutes * 60000 ? new Date(it.start.getTime() + minMinutes * 60000) : it.end);
+    const sorted = [...items].sort((a, b) => a.start - b.start || endOf(b) - endOf(a));
     const out = [];
     let cluster = [];
     let clusterEnd = null;
+    let clusterNo = 0;
     const flush = () => {
         const colsEnd = [];
         cluster.forEach(it => {
             let c = colsEnd.findIndex(e => e <= it.start);
-            if (c === -1) { c = colsEnd.length; colsEnd.push(it.end); } else colsEnd[c] = it.end;
+            const e = endOf(it);
+            if (c === -1) { c = colsEnd.length; colsEnd.push(e); } else colsEnd[c] = e;
             it.col = c;
         });
-        cluster.forEach(it => { it.cols = colsEnd.length; out.push(it); });
+        cluster.forEach(it => { it.cols = colsEnd.length; it.cluster = clusterNo; out.push(it); });
+        clusterNo += 1;
         cluster = [];
     };
     sorted.forEach(raw => {
         const it = { ...raw };
         if (clusterEnd && it.start >= clusterEnd) { flush(); clusterEnd = null; }
         cluster.push(it);
-        clusterEnd = !clusterEnd || it.end > clusterEnd ? it.end : clusterEnd;
+        const e = endOf(it);
+        clusterEnd = !clusterEnd || e > clusterEnd ? e : clusterEnd;
     });
     if (cluster.length) flush();
     return out;

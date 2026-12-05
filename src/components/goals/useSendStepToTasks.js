@@ -1,13 +1,14 @@
 import { useTasks } from '../../context/TasksContext';
 import { useGoals } from '../../context/GoalsContext';
+import { syncedStore } from '../../services/syncedStore';
 
 /** Register the goal as a list in Tasks (with its emoji) so sent steps land in a named folder. */
 export const ensureTaskCategory = (name, icon) => {
     try {
-        const raw = localStorage.getItem('task_categories_v2');
+        const raw = syncedStore.getRaw('task_categories_v2');
         const list = raw ? JSON.parse(raw) : [];
         if (Array.isArray(list) && !list.some(c => c.name === name)) {
-            localStorage.setItem('task_categories_v2', JSON.stringify([...list, { name, icon: icon || '🎯' }]));
+            syncedStore.setRaw('task_categories_v2', JSON.stringify([...list, { name, icon: icon || 'lucide:Target' }])); // SYNC-2
         }
     } catch {
         // Tasks still picks the category up from the task itself.

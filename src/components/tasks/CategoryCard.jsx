@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, MoreHorizontal } from 'lucide-react';
 import { categoryHue } from '../../utils/taskInsights';
+import CategoryIcon, { hueOfCategory } from '../CategoryIcon';
 
 /**
  * Category card: replaces the desktop icon. Shows what is open, what is in
@@ -9,7 +10,7 @@ import { categoryHue } from '../../utils/taskInsights';
  */
 const CategoryCard = ({ category, stats, onOpen, onAddTask, onMore }) => {
     const { open, inProgress, needDate, doneThisWeek, ratio } = stats;
-    const hue = categoryHue(category.name);
+    const hue = hueOfCategory(category);
 
     const handleKey = (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -30,7 +31,7 @@ const CategoryCard = ({ category, stats, onOpen, onAddTask, onMore }) => {
             onContextMenu={(e) => onMore(e, category)}
         >
             <div className="tk-cat-top">
-                <span className="tk-cat-icon" aria-hidden="true">{category.icon}</span>
+                <CategoryIcon className="tk-cat-icon" value={category.icon} category={category} size={42} />
                 <div className="tk-cat-actions">
                     <button
                         type="button"

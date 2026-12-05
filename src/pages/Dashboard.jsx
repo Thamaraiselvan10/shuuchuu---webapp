@@ -11,6 +11,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
 import { noteService, captureToNote } from '../services/noteService';
 import { calendarService } from '../services/calendarService';
+import { readPref, writePref } from '../services/syncedStore';
 import { CLOSED_KEY, markDayClosed, moveFocusToTomorrow } from '../services/dayRitual';
 import { useSendStepToTasks } from '../components/goals/useSendStepToTasks';
 import { articles } from '../data/articles';
@@ -34,8 +35,8 @@ import '../components/dashboard/dashboard.css';
  * Brief: docs/phase-one/briefs/dashboard.md
  */
 
-const readJSON = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
-const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+const readJSON = readPref; // SYNC-2: wellness_checkin goes through syncedStore
+const writeJSON = (k, v) => writePref(k, v, k === 'wellness_checkin' ? null : undefined);
 
 const Dashboard = () => {
     const navigate = useNavigate();

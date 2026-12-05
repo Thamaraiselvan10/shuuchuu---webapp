@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, ChevronsUp, Moon, Undo2, Pause } from 'lucide-react';
 import Menu from '../goals/Menu';
 import { cueSentence, strengthLabel, scheduleOf } from '../../utils/habitInsights';
+import { HabitGlyph } from '../SproutIcon';
 
 /** Small strength meter: grows toward "Automatic" (~66 days). */
 export const StrengthMeter = ({ strength, compact = false }) => (
@@ -33,7 +34,7 @@ const HabitRow = ({ habit, onCheck, onMore, onLess, onSkip, onClear, onOpen, onP
                 aria-label={done ? `Undo ${habit.title}` : `Check in ${habit.title}`}
                 aria-pressed={done}
             >
-                {done ? <Check size={18} strokeWidth={3} /> : <span className="hb-check-emoji">{habit.emoji || '🌱'}</span>}
+                {done ? <Check size={18} strokeWidth={3} /> : <span className="hb-check-emoji"><HabitGlyph emoji={habit.emoji} size={22} /></span>}
             </button>
 
             <button type="button" className="hb-row-main" onClick={() => onOpen(habit)}>
