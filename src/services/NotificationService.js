@@ -1,36 +1,47 @@
+import { capabilities, sendNativeNotification } from "../platform";
+import { isInTodayFocus } from "../utils/taskInsights";
+import { isQuietNow } from "../utils/quietHours";
+
 /**
- * NotificationService - Handles periodic motivational notifications
+ * NotificationService - Handles periodic gentle nudges
  * for habits, focus tasks, and goals
  */
 
-// Motivational messages for different types
+// Gentle nudges (FOCUS-5): calm, specific, no emoji, no exclamation marks. Real counts and names.
+// Brief: docs/phase-one/briefs/focus-words.md
+const plural = (n, one, many) => (n === 1 ? one : many);
+
 const HABIT_MESSAGES = [
-    "Your habits are waiting for you! 🌟 Building consistency is key.",
-    "Time to check your habits! 💪 Small steps lead to big changes.",
-    "Don't forget your habits today! 🎯 You're building something great.",
-    "Your future self will thank you! ✨ Check those habits.",
-    "Habit check time! 🚀 Consistency beats intensity."
+    (n) => `${n} ${plural(n, 'habit', 'habits')} left today. The tiny version counts.`,
+    (n) => `${n} ${plural(n, 'habit is', 'habits are')} still open today. Two minutes is enough.`,
+    (n) => `${n} ${plural(n, 'habit', 'habits')} to go. Pick the easiest one first.`,
+    (n) => `A small step on ${plural(n, 'your open habit', `any of your ${n} open habits`)} keeps the chain alive.`,
+    (n) => `${n} left today. Showing up matters more than doing it perfectly.`,
 ];
 
 const GOAL_MESSAGES = [
-    "Take a moment to review your goals! 🎯 Keep your vision clear.",
-    "Your goals need attention! 🌟 A quick review keeps you on track.",
-    "Check in with your goals! 💪 Progress happens one step at a time.",
-    "Goal reminder! 🏆 Are you moving closer to your dreams?",
-    "Time to reflect on your goals! ✨ Stay focused on what matters."
+    (t) => `A quick look at ${t} keeps it close.`,
+    (t) => `${t} is still active. One small next step is plenty.`,
+    (t) => `When you have a minute, check in on ${t}.`,
+    (t) => `What is the next small step for ${t}?`,
+    (t) => `${t} could use a moment of your attention today.`,
 ];
 
 const FOCUS_TASK_MESSAGES = [
-    "is waiting for your focus! 💪 You've got this!",
-    "needs your attention! 🎯 Make progress today.",
-    "is on your focus list! 🚀 Time to tackle it.",
-    "is ready for you! ✨ Let's make it happen.",
-    "is calling! 🌟 Show it who's boss."
+    (t) => `${t} is still on today's list. Ten minutes on it?`,
+    (t) => `${t} is waiting when you're ready. A short session is enough.`,
+    (t) => `One calm session on ${t} would move today forward.`,
+    (t) => `${t} is next on your focus list. Start small.`,
+    (t) => `Whenever you have a quiet moment, ${t} is ready for you.`,
 ];
 
-// Get a random message from an array
-const getRandomMessage = (messages) => {
-    return messages[Math.floor(Math.random() * messages.length)];
+// Rotates habit, focus task, goal: one nudge per interval
+let rotation = 0;
+let messageCounter = 0;
+
+const nextMessage = (messages) => {
+    messageCounter += 1;
+    return messages[messageCounter % messages.length];
 };
 
 // Request notification permission
@@ -65,11 +76,17 @@ export const sendNotification = (title, body, icon = '🔔') => {
     }
 
     try {
-        // Use web Notification API
+        // For Electron apps, use Electron's notification
+        if (capabilities.nativeNotifications) {
+            sendNativeNotification({ title, body });
+            return null;
+        }
+
+        // For browser, use web Notification API
         const notification = new Notification(title, {
             body,
-            icon: '/icon.png', // Fallback icon
-            badge: '/icon.png',
+            icon: './favicon.svg', // Fallback icon
+            badge: './favicon.svg',
             tag: 'shuuchuu-motivation',
             renotify: true,
             silent: false
@@ -122,58 +139,46 @@ export const stopNotificationService = () => {
     }
 };
 
-// Send a motivational notification based on rotation
+// Send one gentle nudge per call, rotating habit -> focus task -> goal.
 export const sendMotivationalNotification = (settings, data, onNotification = null) => {
+    // Quiet during wind-down (WELL-4), quiet hours and while a focus session is running.
+    if (document.documentElement.dataset.winddown === 'on') return false;
+    if (localStorage.getItem('focus_mode') === 'running') return false;
+    if (isQuietNow(settings.notifications?.quiet)) return false;
     const { habits = [], tasks = [], goals = [] } = data;
 
-    // Get pending items
-    // Fix: completedToday is camelCase from habitService
-    const pendingHabits = habits.filter(h => !h.completedToday && !h.completed_today); // Check both just in case
-    const focusTasks = tasks.filter(t => t.is_today_focus && t.status !== 'completed');
+    const pendingHabits = habits.filter(h => !h.completedToday && !h.completed_today);
+    const focusTasks = tasks.filter(t => isInTodayFocus(t) && t.status !== 'completed');
     const activeGoals = goals.filter(g => g.status === 'active');
 
-    let notificationSent = false;
-    let delay = 0;
-    const delayStep = 5000; // 5 seconds between notifications
+    const kinds = [
+        {
+            kind: 'habit', title: 'Habits', on: settings.notifyAboutHabits && pendingHabits.length > 0,
+            text: () => nextMessage(HABIT_MESSAGES)(pendingHabits.length),
+        },
+        {
+            kind: 'focus', title: "Today's focus", on: settings.notifyAboutFocusTasks && focusTasks.length > 0,
+            text: () => nextMessage(FOCUS_TASK_MESSAGES)(`“${focusTasks[0].title}”`),
+        },
+        {
+            kind: 'goal', title: 'Goals', on: settings.notifyAboutGoals && activeGoals.length > 0,
+            text: () => {
+                const g = activeGoals[messageCounter % activeGoals.length];
+                return nextMessage(GOAL_MESSAGES)(`“${g.title}”`);
+            },
+        },
+    ];
 
-    // 1. Habits
-    if (settings.notifyAboutHabits && pendingHabits.length > 0) {
-        setTimeout(() => {
-            const title = 'Habit Reminder 🌟';
-            const message = getRandomMessage(HABIT_MESSAGES);
-            sendNotification(title, message);
-            if (onNotification) onNotification({ title, message, type: 'system', subType: 'habit', timestamp: new Date() });
-        }, delay);
-        delay += delayStep;
-        notificationSent = true;
+    for (let i = 0; i < kinds.length; i += 1) {
+        const pick = kinds[(rotation + i) % kinds.length];
+        if (!pick.on) continue;
+        rotation = (rotation + i + 1) % kinds.length;
+        const message = pick.text();
+        sendNotification(pick.title, message);
+        if (onNotification) onNotification({ title: pick.title, message, type: 'system', subType: pick.kind, timestamp: new Date() });
+        return true;
     }
-
-    // 2. Focus Tasks
-    if (settings.notifyAboutFocusTasks && focusTasks.length > 0) {
-        setTimeout(() => {
-            const task = focusTasks[0];
-            const title = 'Focus Task Reminder 💪';
-            const message = `"${task.title}" ${getRandomMessage(FOCUS_TASK_MESSAGES)}`;
-            sendNotification(title, message);
-            if (onNotification) onNotification({ title, message, type: 'system', subType: 'focus', timestamp: new Date() });
-        }, delay);
-        delay += delayStep;
-        notificationSent = true;
-    }
-
-    // 3. Goals
-    if (settings.notifyAboutGoals && activeGoals.length > 0) {
-        setTimeout(() => {
-            const title = 'Goal Check-in 🎯';
-            const message = getRandomMessage(GOAL_MESSAGES);
-            sendNotification(title, message);
-            if (onNotification) onNotification({ title, message, type: 'system', subType: 'goal', timestamp: new Date() });
-        }, delay);
-        delay += delayStep;
-        notificationSent = true;
-    }
-
-    return notificationSent;
+    return false;
 };
 
 export default {

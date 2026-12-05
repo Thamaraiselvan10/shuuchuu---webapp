@@ -1,426 +1,384 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { addDays, format } from 'date-fns';
+import { Bookmark, BookmarkCheck, Check, Search, X, Moon, Coffee, Play } from 'lucide-react';
+import { useSettings } from '../context/SettingsContext';
+import { useTasks } from '../context/TasksContext';
+import { useHabits } from '../context/HabitsContext';
+import { useToast } from '../context/ToastContext';
 import { articles } from '../data/articles';
+import { extrasFor, readMinutes } from '../data/articleExtras';
+import ArticleCover from '../components/wellness/ArticleCover';
+import { PRACTICES, TOOLKIT, suggestFor } from '../data/practices';
+import { moodOf } from '../data/diaryData';
+import { wellnessService } from '../services/wellnessService';
+import { diaryService } from '../services/diaryService';
+import { isUnlocked } from '../services/diaryVault';
+import { windDownState, windDownStart } from '../utils/wellnessRules';
+import PracticePlayer from '../components/wellness/PracticePlayer';
+import PracticeArt from '../components/wellness/PracticeArt';
+import ArticleReader from '../components/wellness/ArticleReader';
+import EveningRoutine from '../components/wellness/EveningRoutine';
+import '../components/tasks/tasks.css';
+import '../components/goals/goals.css';
+import '../components/wellness/wellness.css';
 
+/*
+ * Wellness (brief: docs/phase-one/briefs/wellness.md).
+ * Notice how you feel, do one tiny thing about it, take breaks on time,
+ * end the day calmly, and turn reading into one small action.
+ */
+
+const ENERGY = [{ id: 'low', label: 'Low', emoji: '🪫' }, { id: 'ok', label: 'Okay', emoji: '🔋' }, { id: 'high', label: 'High', emoji: '⚡' }];
+const STRESS = [{ id: 'calm', label: 'Calm', emoji: '🌤️' }, { id: 'tense', label: 'Tense', emoji: '🌥️' }, { id: 'over', label: 'Overwhelmed', emoji: '⛈️' }];
+const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+const dayKey = (d = new Date()) => format(d, 'yyyy-MM-dd');
+
+const greeting = () => {
+    const h = new Date().getHours();
+    return h < 5 ? 'Still up?' : h < 12 ? 'Good morning.' : h < 17 ? 'Good afternoon.' : 'Good evening.';
+};
 
 const Wellness = () => {
-    const [selectedArticle, setSelectedArticle] = useState(null);
-    const location = useLocation();
+    const navigate = useNavigate();
+    const [params, setParams] = useSearchParams();
+    const { settings, updateSettings } = useSettings();
+    const { addTask } = useTasks();
+    const { createHabit } = useHabits();
+    const { showToast } = useToast();
+    const cfg = settings.wellness;
 
+    const [checkin, setCheckin] = useState(() => {
+        const saved = read('wellness_checkin', null);
+        return saved?.day === dayKey() ? saved : { day: dayKey(), energy: null, stress: null };
+    });
+    const [today, setToday] = useState({ breaks: 0, practices: 0, focusMinutes: 0, by: {} });
+    const [diaryMood, setDiaryMood] = useState(null);
+    const [diaryLocked, setDiaryLocked] = useState(true);
+    const [player, setPlayer] = useState(null);
+    const [routineOpen, setRoutineOpen] = useState(false);
+    const [states, setStates] = useState({});
+    const [articleId, setArticleId] = useState(null);
+    const [shelf, setShelf] = useState('all');
+    const [cat, setCat] = useState('All');
+    const [q, setQ] = useState('');
+    const [tried, setTried] = useState(() => read('wellness_tried', []));
+    const [, tick] = useState(0);
+
+    const load = useCallback(async () => {
+        setToday(await wellnessService.today());
+        setStates(await wellnessService.articleStates());
+        setDiaryLocked(Boolean(await diaryService.getVault()));
+        const entries = await diaryService.getAll();
+        const moods = entries.filter(e => e.entry_date === dayKey() && e.mood_score).map(e => e.mood_score);
+        setDiaryMood(moods.length ? moodOf(moods.reduce((a, b) => a + b, 0) / moods.length) : null);
+    }, []);
+    useEffect(() => { load(); }, [load]);
+    useEffect(() => write('wellness_checkin', checkin), [checkin]);
+    useEffect(() => { const t = setInterval(() => tick(x => x + 1), 30000); return () => clearInterval(t); }, []);
+
+    // Deep links: ?practice=eyes, ?winddown=1, ?articleId=3 (Dashboard)
     useEffect(() => {
-        const searchParams = new URLSearchParams(location.search);
-        const articleId = searchParams.get('articleId');
-        if (articleId) {
-            const article = articles.find(a => a.id === parseInt(articleId));
-            if (article) {
-                setSelectedArticle(article);
-            }
-        }
-    }, [location]);
+        const p = params.get('practice');
+        const a = params.get('articleId');
+        if (p && PRACTICES[p]) setPlayer(PRACTICES[p]);
+        if (params.get('winddown')) setRoutineOpen(true);
+        if (a && articles.some(x => x.id === Number(a))) setArticleId(Number(a));
+        if (p || a || params.get('winddown')) setParams({}, { replace: true });
+    }, [params, setParams]);
 
-    // Articles imported from ../data/articles
+    const wind = windDownState(cfg.windDown);
+    const suggestion = checkin.energy && checkin.stress ? suggestFor(checkin.energy, checkin.stress) : null;
+    // Never write plain text into a protected diary: only when there's no lock, or it's unlocked right now.
+    const canSaveGratitude = !diaryLocked || isUnlocked();
+
+    const setBreaks = (patch) => updateSettings({ wellness: { ...cfg, breaks: { ...cfg.breaks, ...patch } } });
+    const setWind = (patch) => updateSettings({ wellness: { ...cfg, windDown: { ...cfg.windDown, ...patch } } });
+
+    /* ---------- Practices ---------- */
+
+    const finishPractice = async (p, seconds, extra) => {
+        await wellnessService.log(p.id, seconds);
+        window.dispatchEvent(new Event('shuuchuu:break-taken'));
+        if (p.type === 'gratitude' && extra?.line && extra.saveToDiary) {
+            try {
+                const vault = await diaryService.getVault();
+                if (!vault || isUnlocked()) {
+                    await diaryService.save({ entry_type: 'gratitude', entry_date: dayKey(), content: `<p>${extra.line.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>`, title: 'One good thing' }, { vault: Boolean(vault) });
+                    showToast('Saved to your Diary', 'success');
+                }
+            } catch { /* diary locked meanwhile */ }
+        }
+        setPlayer(null);
+        await load();
+    };
+
+    /* ---------- Library ---------- */
+
+    const categories = useMemo(() => ['All', ...new Set(articles.map(a => a.category))], []);
+    const list = useMemo(() => {
+        const ql = q.trim().toLowerCase();
+        return articles.filter(a => {
+            const st = states[a.id];
+            if (shelf === 'continue' && !(st?.progress > 0.05 && !st?.read_at)) return false;
+            if (shelf === 'saved' && !st?.bookmarked) return false;
+            if (shelf === 'read' && !st?.read_at) return false;
+            if (cat !== 'All' && a.category !== cat) return false;
+            return !ql || a.title.toLowerCase().includes(ql) || a.summary.toLowerCase().includes(ql);
+        });
+    }, [states, shelf, cat, q]);
+    const continueCount = articles.filter(a => states[a.id]?.progress > 0.05 && !states[a.id]?.read_at).length;
+    const savedCount = articles.filter(a => states[a.id]?.bookmarked).length;
+
+    const bookmark = async (a) => {
+        const next = await wellnessService.setArticleState(a.id, { bookmarked: states[a.id]?.bookmarked ? 0 : 1 });
+        setStates(s => ({ ...s, [a.id]: next }));
+    };
+    const saveProgress = useMemo(() => {
+        let t = null;
+        return (id, p) => {
+            clearTimeout(t);
+            t = setTimeout(async () => {
+                const cur = states[id] || {};
+                const patch = { progress: Math.max(p, cur.progress || 0) };
+                if (p >= 0.9 && !cur.read_at) patch.read_at = new Date().toISOString();
+                const next = await wellnessService.setArticleState(id, patch);
+                setStates(s => ({ ...s, [id]: next }));
+            }, 600);
+        };
+    }, [states]);
+
+    const tryAction = async (a, action) => {
+        const x = extrasFor(a.id);
+        if (action.kind === 'habit') {
+            await createHabit({ title: action.title, tiny_version: action.tiny || action.title, cue_type: 'after', cue: action.cue || null, schedule_type: 'daily', time_of_day: 'anytime', emoji: x.emoji, color: 'teal' });
+            showToast(`New habit: ${action.title}`, 'success', { action: { label: 'Open', onClick: () => navigate('/habits') } });
+        } else {
+            await addTask({ title: action.title, category: 'Inbox', priority: 1, estimated_minutes: 15, focus_date: dayKey(), description: `From the article "${a.title}".` });
+            showToast('Added to Today\'s Focus', 'success', { action: { label: 'Open', onClick: () => navigate('/tasks') } });
+        }
+        const next = [...new Set([...tried, a.id])];
+        setTried(next);
+        write('wellness_tried', next);
+    };
+
+    const planTomorrow = async (titles) => {
+        const tomorrow = dayKey(addDays(new Date(), 1));
+        for (const t of titles) await addTask({ title: t, category: 'Inbox', priority: 1, focus_date: tomorrow });
+        showToast(`${titles.length} thing${titles.length === 1 ? '' : 's'} saved for tomorrow`, 'success');
+    };
+
+    /* ---------- Render ---------- */
+
+    const article = articleId ? articles.find(a => a.id === articleId) : null;
 
     return (
-        <div className="wellness-container">
-            <div className="wellness-hero">
-                <div className="hero-content">
-                    <h1>Wellness & Productivity</h1>
-                    <p>Curated insights to help you stay balanced, focused, and healthy.</p>
-                </div>
-            </div>
-
-            <div className="wellness-grid">
-                {articles.map((article, index) => (
-                    <div
-                        key={article.id}
-                        className="anime-article-card"
-                        onClick={() => setSelectedArticle(article)}
-                        style={{ animationDelay: `${index * 0.1}s` }}
-                    >
-                        <div className="card-image-wrapper">
-                            <div className="card-image" style={{ backgroundImage: `url(${article.image})` }}></div>
-                            <div className="card-category">{article.category}</div>
+        <div className="gl-page wl-page">
+            {article ? (
+                <ArticleReader
+                    key={article.id}
+                    article={article}
+                    state={states[article.id]}
+                    tried={tried.includes(article.id)}
+                    onBack={() => { setArticleId(null); load(); }}
+                    onBookmark={() => bookmark(article)}
+                    onProgress={(p) => saveProgress(article.id, p)}
+                    onTry={(action) => tryAction(article, action)}
+                />
+            ) : (
+                <div className="gl-scroll">
+                    <header className="tk-header">
+                        <div>
+                            <h1 className="tk-title">Wellness</h1>
+                            <p className="tk-date">{greeting()} How are you right now?</p>
                         </div>
-                        <div className="card-content">
-                            <h3>{article.title}</h3>
-                            <p>{article.summary}</p>
-                            <div className="card-footer">
-                                <span className="read-time">⏱ {article.readTime}</span>
-                                <span className="read-more">Read Article →</span>
+                    </header>
+
+                    {wind !== 'off' && (
+                        <div className="wl-wind-banner">
+                            <Moon size={18} />
+                            <span>{wind === 'bedtime' ? 'It\'s past your bedtime. The screen can wait until tomorrow.' : 'Wind-down time. The app is quiet now.'}</span>
+                            {wind === 'winding' && <button type="button" className="tk-btn tk-btn-primary" onClick={() => setRoutineOpen(true)}>Evening routine</button>}
+                        </div>
+                    )}
+
+                    <section className="wl-checkin">
+                        <div className="wl-checkin-q">
+                            <span className="tk-eyebrow">Energy</span>
+                            <div className="wl-choice">
+                                {ENERGY.map(o => (
+                                    <button key={o.id} type="button" className={checkin.energy === o.id ? 'is-on' : ''} onClick={() => setCheckin(c => ({ ...c, energy: o.id }))}>
+                                        <span>{o.emoji}</span>{o.label}
+                                    </button>
+                                ))}
                             </div>
                         </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* Full Screen Reader Overlay */}
-            {selectedArticle && (
-                <div className="reader-overlay">
-                    <div className="reader-backdrop" onClick={() => setSelectedArticle(null)}></div>
-                    <div className="reader-modal glass-panel">
-                        <button className="close-reader-btn" onClick={() => setSelectedArticle(null)}>×</button>
-
-                        <div className="reader-header" style={{ backgroundImage: `url(${selectedArticle.image})` }}>
-                            <div className="reader-header-content">
-                                <div>
-                                    <span className="reader-category">{selectedArticle.category}</span>
-                                    <h1>{selectedArticle.title}</h1>
-                                </div>
-                                <div className="reader-meta">
-                                    <span>⏱ {selectedArticle.readTime}</span>
-                                </div>
+                        <div className="wl-checkin-q">
+                            <span className="tk-eyebrow">Stress</span>
+                            <div className="wl-choice">
+                                {STRESS.map(o => (
+                                    <button key={o.id} type="button" className={checkin.stress === o.id ? 'is-on' : ''} onClick={() => setCheckin(c => ({ ...c, stress: o.id }))}>
+                                        <span>{o.emoji}</span>{o.label}
+                                    </button>
+                                ))}
                             </div>
                         </div>
-
-                        <div className="reader-body">
-                            <div
-                                className="reader-text"
-                                dangerouslySetInnerHTML={{ __html: selectedArticle.content }}
-                            />
+                        <div className={`wl-suggest ${suggestion ? `gl-c-${PRACTICES[suggestion.id].color}` : ''}`}>
+                            {suggestion ? (
+                                <>
+                                    <span className="wl-suggest-emoji">{PRACTICES[suggestion.id].emoji}</span>
+                                    <div>
+                                        <span className="tk-eyebrow">Try this · {PRACTICES[suggestion.id].minutes} min</span>
+                                        <strong>{PRACTICES[suggestion.id].title}</strong>
+                                        <p>{suggestion.why}</p>
+                                    </div>
+                                    <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => setPlayer(PRACTICES[suggestion.id])}><Play size={15} /> Start</button>
+                                </>
+                            ) : (
+                                <p className="wl-suggest-empty">Tap how you feel, and you'll get one small thing that helps.</p>
+                            )}
                         </div>
+                    </section>
+
+                    <section className="wl-today">
+                        <div><strong>{today.breaks}</strong><span>break{today.breaks === 1 ? '' : 's'} today</span></div>
+                        <div><strong>{today.practices}</strong><span>calm practice{today.practices === 1 ? '' : 's'}</span></div>
+                        <div><strong>{today.focusMinutes >= 60 ? `${Math.floor(today.focusMinutes / 60)}h ${today.focusMinutes % 60}m` : `${today.focusMinutes}m`}</strong><span>focused</span></div>
+                        <div>
+                            <strong>{diaryMood ? diaryMood.emoji : '–'}</strong>
+                            <span>{diaryMood ? `Diary: ${diaryMood.label.toLowerCase()}` : 'no Diary mood yet'}</span>
+                        </div>
+                        <p className="wl-today-note">
+                            {today.focusMinutes >= 120 && today.breaks === 0 ? 'Lots of focus and no breaks yet. Your eyes would like one.'
+                                : today.breaks > 0 ? 'Rest is part of the work. Nicely done.' : 'Small breaks keep your attention fresh.'}
+                        </p>
+                    </section>
+
+                    <section>
+                        <h2 className="wl-h2">Calm toolkit</h2>
+                        <div className="wl-tools">
+                            {TOOLKIT.map(id => {
+                                const p = PRACTICES[id];
+                                return (
+                                    <button key={id} type="button" className={`wl-tool gl-c-${p.color}`} onClick={() => setPlayer(p)}>
+                                        <span className="wl-tool-cover">
+                                            <PracticeArt id={id} />
+                                            <span className="wl-tool-time">{p.minutes} min</span>
+                                            {today.by[id] > 0 && <span className="wl-tool-done"><Check size={11} strokeWidth={3} /> {today.by[id] > 1 ? `${today.by[id]}×` : 'Done'}</span>}
+                                        </span>
+                                        <span className="wl-tool-body">
+                                            <strong>{p.title}</strong>
+                                            <em>{p.group}</em>
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
+
+                    <div className="wl-settings">
+                        <section className="gl-panel">
+                            <div className="wl-set-head">
+                                <span className="wl-set-icon"><Coffee size={16} /></span>
+                                <div><strong>Break reminders</strong><span>Eyes, stretch, water or a short walk. Never during a focus session.</span></div>
+                                <label className="wl-switch"><input type="checkbox" checked={cfg.breaks.enabled} onChange={(e) => setBreaks({ enabled: e.target.checked })} /><span /></label>
+                            </div>
+                            {cfg.breaks.enabled && (
+                                <div className="gl-field">
+                                    <span className="gl-label">Remind me after</span>
+                                    <div className="gl-seg" role="radiogroup">
+                                        {[20, 30, 50, 90].map(m => (
+                                            <button key={m} type="button" role="radio" aria-checked={cfg.breaks.everyMin === m} className={`gl-seg-btn ${cfg.breaks.everyMin === m ? 'is-on' : ''}`} onClick={() => setBreaks({ everyMin: m })}>{m} min</button>
+                                        ))}
+                                    </div>
+                                    <p className="gl-hint">Counts time you're active in Shuuchuu. Five minutes away counts as a break.</p>
+                                </div>
+                            )}
+                        </section>
+                        <section className="gl-panel">
+                            <div className="wl-set-head">
+                                <span className="wl-set-icon is-night"><Moon size={16} /></span>
+                                <div><strong>Wind-down</strong><span>Before bed the app turns warm and quiet, and offers a short evening routine.</span></div>
+                                <label className="wl-switch"><input type="checkbox" checked={cfg.windDown.enabled} onChange={(e) => setWind({ enabled: e.target.checked })} /><span /></label>
+                            </div>
+                            {cfg.windDown.enabled ? (
+                                <div className="wl-wind-fields">
+                                    <label className="gl-field"><span className="gl-label">Bedtime</span>
+                                        <input type="time" className="gl-input" value={cfg.windDown.bedtime} onChange={(e) => setWind({ bedtime: e.target.value })} /></label>
+                                    <label className="gl-field"><span className="gl-label">Start</span>
+                                        <select className="gl-input" value={cfg.windDown.leadMin} onChange={(e) => setWind({ leadMin: Number(e.target.value) })}>
+                                            {[30, 45, 60, 90].map(m => <option key={m} value={m}>{m} min before</option>)}
+                                        </select></label>
+                                    <p className="gl-hint">Starts at {windDownStart(cfg.windDown)}, ends at 06:00.</p>
+                                </div>
+                            ) : <p className="gl-hint">Off. Turn it on when you want help ending the day.</p>}
+                            <button type="button" className="tk-btn tk-btn-ghost" onClick={() => setRoutineOpen(true)}><Moon size={14} /> Evening routine now</button>
+                        </section>
                     </div>
+
+                    <section>
+                        <div className="wl-lib-head">
+                            <h2 className="wl-h2">Library</h2>
+                            <div className="gl-seg" role="radiogroup" aria-label="Shelf">
+                                {[['all', 'All'], ['continue', `Continue${continueCount ? ` (${continueCount})` : ''}`], ['saved', `Read later${savedCount ? ` (${savedCount})` : ''}`], ['read', 'Read']].map(([id, label]) => (
+                                    <button key={id} type="button" role="radio" aria-checked={shelf === id} className={`gl-seg-btn ${shelf === id ? 'is-on' : ''}`} onClick={() => setShelf(id)}>{label}</button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="wl-lib-tools">
+                            <div className="gl-area">
+                                {categories.map(c => <button key={c} type="button" className={`gl-chip ${cat === c ? 'is-on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}
+                            </div>
+                            <span className="wl-search"><Search size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search articles" aria-label="Search articles" />{q && <button type="button" onClick={() => setQ('')} aria-label="Clear"><X size={12} /></button>}</span>
+                        </div>
+                        {list.length === 0 ? (
+                            <p className="gl-hint">{shelf === 'saved' ? 'Bookmark an article to read it later.' : shelf === 'continue' ? 'Articles you start appear here.' : 'Nothing matches.'}</p>
+                        ) : (
+                            <div className="wl-articles">
+                                {list.map(a => {
+                                    const x = extrasFor(a.id);
+                                    const st = states[a.id];
+                                    return (
+                                        <article key={a.id} className="wl-card" onClick={() => setArticleId(a.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setArticleId(a.id); }}>
+                                            <div className="wl-cover" style={{ background: `linear-gradient(135deg, ${x.colors[0]}, ${x.colors[1]})` }}>
+                                                <ArticleCover id={a.id} color={x.colors[1]} />
+                                                {st?.read_at && <span className="wl-read-badge"><Check size={11} strokeWidth={3} /> Read</span>}
+                                            </div>
+                                            <div className="wl-card-body">
+                                                <span className="wl-card-cat">{a.category} · {readMinutes(a)} min</span>
+                                                <strong>{a.title}</strong>
+                                                <p>{a.summary}</p>
+                                            </div>
+                                            <button type="button" className="wl-card-mark" onClick={(e) => { e.stopPropagation(); bookmark(a); }} title={st?.bookmarked ? 'Remove bookmark' : 'Read later'}>
+                                                {st?.bookmarked ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
+                                            </button>
+                                            {st?.progress > 0.05 && !st?.read_at && <span className="wl-card-progress"><span style={{ width: `${st.progress * 100}%` }} /></span>}
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </section>
                 </div>
             )}
 
-            <style>{`
-                .wellness-container {
-                    padding: 30px;
-                    height: calc(100vh - 40px); /* Adjust for main layout padding */
-                    overflow-y: auto;
-                    padding-bottom: 100px;
-                }
-
-                .wellness-hero {
-                    margin-bottom: 20px;
-                    text-align: center;
-                    padding: 20px 0;
-                    background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%);
-                    border-radius: 16px;
-                    border: 1px solid rgba(255,255,255,0.05);
-                }
-
-                .wellness-hero h1 {
-                    font-size: 1.5rem;
-                    margin: 0 0 5px 0;
-                    color: white;
-                }
-
-                .wellness-hero p {
-                    font-size: 0.9rem;
-                    color: rgba(255,255,255,0.6);
-                    margin: 0;
-                }
-
-                .wellness-grid {
-                    display: grid;
-                    grid-template-columns: repeat(3, 1fr);
-                    gap: 20px;
-                    padding-bottom: 40px;
-                }
-
-                @media (max-width: 1024px) {
-                    .wellness-grid {
-                        grid-template-columns: repeat(2, 1fr);
-                    }
-                }
-
-                @media (max-width: 600px) {
-                    .wellness-grid {
-                        grid-template-columns: 1fr;
-                    }
-                }
-
-                .anime-article-card {
-                    background: var(--card-bg);
-                    border-radius: 16px;
-                    overflow: hidden;
-                    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-                    transition: all 0.3s ease;
-                    border: 1px solid rgba(255,255,255,0.05);
-                    cursor: pointer;
-                    display: flex;
-                    flex-direction: column;
-                    height: 100%;
-                    min-height: 350px;
-                }
-
-                .anime-article-card:hover {
-                    transform: translateY(-5px);
-                    box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-                    border-color: rgba(255,255,255,0.2);
-                }
-
-                .card-image-wrapper {
-                    height: 160px;
-                    overflow: hidden;
-                    position: relative;
-                }
-
-                .card-image {
-                    width: 100%;
-                    height: 100%;
-                    background-size: cover;
-                    background-position: center;
-                    transition: transform 0.5s ease;
-                }
-
-                .anime-article-card:hover .card-image {
-                    transform: scale(1.1);
-                }
-
-                .card-category {
-                    position: absolute;
-                    top: 10px;
-                    right: 10px;
-                    background: rgba(0,0,0,0.6);
-                    backdrop-filter: blur(5px);
-                    color: white;
-                    padding: 4px 10px;
-                    border-radius: 15px;
-                    font-size: 0.7rem;
-                    font-weight: bold;
-                    text-transform: uppercase;
-                    letter-spacing: 1px;
-                }
-
-                .card-content {
-                    padding: 20px;
-                    flex: 1;
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                .card-content h3 {
-                    font-size: 1.2rem;
-                    margin: 0 0 8px 0;
-                    color: var(--text-color);
-                    line-height: 1.3;
-                }
-
-                .card-content p {
-                    font-size: 0.9rem;
-                    color: var(--text-color);
-                    opacity: 0.7;
-                    margin-bottom: 15px;
-                    line-height: 1.5;
-                    flex: 1;
-                }
-
-                .card-footer {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-top: auto;
-                    padding-top: 12px;
-                    border-top: 1px solid rgba(255,255,255,0.05);
-                }
-
-                .read-time {
-                    font-size: 0.8rem;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                }
-
-                .read-more {
-                    font-size: 0.9rem;
-                    color: var(--primary-color);
-                    font-weight: bold;
-                    transition: transform 0.2s;
-                }
-
-                .anime-article-card:hover .read-more {
-                    transform: translateX(5px);
-                }
-
-                /* Reader Overlay */
-                .reader-overlay {
-                    position: fixed;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    bottom: 0;
-                    z-index: 2000;
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    padding: 20px;
-                }
-
-                .reader-backdrop {
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 100%;
-                    background: rgba(0,0,0,0.8);
-                    backdrop-filter: blur(8px);
-                    animation: fadeIn 0.3s ease;
-                }
-
-                .reader-modal {
-                    width: 100%;
-                    max-width: 900px;
-                    height: 90vh;
-                    background: var(--card-bg);
-                    border-radius: 24px;
-                    position: relative;
-                    z-index: 2001;
-                    overflow: hidden;
-                    display: flex;
-                    flex-direction: column;
-                    animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-                    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-                    border: 1px solid rgba(255,255,255,0.1);
-                }
-
-                .close-reader-btn {
-                    position: absolute;
-                    top: 20px;
-                    right: 20px;
-                    width: 40px;
-                    height: 40px;
-                    border-radius: 50%;
-                    background: rgba(0,0,0,0.5);
-                    border: none;
-                    color: white;
-                    font-size: 1.5rem;
-                    cursor: pointer;
-                    z-index: 10;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: all 0.2s;
-                    backdrop-filter: blur(5px);
-                }
-
-                .close-reader-btn:hover {
-                    background: var(--primary-color);
-                    transform: rotate(90deg);
-                }
-
-                .reader-header {
-                    height: 180px;
-                    background-size: cover;
-                    background-position: center;
-                    position: relative;
-                    flex-shrink: 0;
-                }
-
-                .reader-header::before {
-                    content: '';
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 100%;
-                    background: linear-gradient(to bottom, rgba(0,0,0,0.1), rgba(0,0,0,0.8));
-                }
-
-                .reader-header-content {
-                    position: absolute;
-                    bottom: 0;
-                    left: 0;
-                    width: 100%;
-                    padding: 25px 30px;
-                    color: white;
-                    display: flex;
-                    align-items: flex-end;
-                    justify-content: space-between;
-                }
-
-                .reader-category {
-                    display: inline-block;
-                    background: var(--primary-color);
-                    padding: 4px 10px;
-                    border-radius: 15px;
-                    font-size: 0.75rem;
-                    font-weight: bold;
-                    text-transform: uppercase;
-                    margin-bottom: 8px;
-                }
-
-                .reader-header h1 {
-                    font-size: 2rem;
-                    margin: 0;
-                    line-height: 1.2;
-                    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-                }
-
-                .reader-meta {
-                    font-size: 0.9rem;
-                    opacity: 0.9;
-                    margin-left: 20px;
-                    white-space: nowrap;
-                }
-
-                .reader-body {
-                    padding: 30px;
-                    overflow-y: auto;
-                    flex: 1;
-                }
-
-                .reader-text {
-                    max-width: 700px;
-                    margin: 0 auto;
-                    font-size: 1.15rem;
-                    line-height: 1.8;
-                    color: var(--text-color);
-                }
-
-                .reader-text h3 {
-                    font-size: 1.8rem;
-                    color: var(--primary-color);
-                    margin: 40px 0 20px 0;
-                }
-
-                .reader-text p {
-                    margin-bottom: 25px;
-                }
-
-                .reader-text ul, .reader-text ol {
-                    background: rgba(255,255,255,0.03);
-                    padding: 30px 50px;
-                    border-radius: 16px;
-                    margin-bottom: 30px;
-                    border: 1px solid rgba(255,255,255,0.05);
-                }
-
-                .reader-text li {
-                    margin-bottom: 15px;
-                }
-
-                .reader-text strong {
-                    color: var(--primary-color);
-                }
-
-                @keyframes fadeInUp {
-                    from { opacity: 0; transform: translateY(20px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-
-                @keyframes slideUp {
-                    from { opacity: 0; transform: translateY(50px) scale(0.95); }
-                    to { opacity: 1; transform: translateY(0) scale(1); }
-                }
-
-                @keyframes fadeIn {
-                    from { opacity: 0; }
-                    to { opacity: 1; }
-                }
-
-                @media (max-width: 768px) {
-                    .reader-modal {
-                        height: 100%;
-                        border-radius: 0;
-                    }
-                    .reader-header h1 {
-                        font-size: 1.8rem;
-                    }
-                    .hero-content h1 {
-                        font-size: 2rem;
-                    }
-                }
-            `}</style>
+            {player && (
+                <PracticePlayer
+                    practice={player}
+                    sound={settings.soundEnabled !== false}
+                    canSaveGratitude={canSaveGratitude}
+                    onClose={() => setPlayer(null)}
+                    onDone={(seconds, extra) => finishPractice(player, seconds, extra)}
+                />
+            )}
+            <EveningRoutine
+                isOpen={routineOpen}
+                onClose={() => setRoutineOpen(false)}
+                onPlan={planTomorrow}
+                onReview={() => { setRoutineOpen(false); navigate('/diary?new=evening'); }}
+                onBreathe={() => { setRoutineOpen(false); setPlayer(PRACTICES['478']); }}
+            />
         </div>
     );
 };

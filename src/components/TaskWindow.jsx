@@ -1,10 +1,283 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, useDroppable, useDraggable } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { ArrowUp, ArrowDown, Calendar, Flag, Eye, EyeOff, Trash2 } from 'lucide-react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import {
+    DndContext, DragOverlay, PointerSensor, closestCorners, useSensor, useSensors, useDroppable, useDraggable,
+} from '@dnd-kit/core';
+import {
+    Kanban, LayoutGrid, List, Search, SlidersHorizontal, ArrowUp, ArrowDown, Plus, Check, Clock,
+    Hourglass, Trash2, Eye, EyeOff, MoreHorizontal, X, Inbox,
+} from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
+import {
+    sortTasks, filterTasks, totalEstimate, describeDue, formatMinutes, SORT_OPTIONS, PRIORITY_LABEL,
+} from '../utils/taskInsights';
+import './tasks/taskWindow.css';
 
+/* ---------- Preferences (per window, per viewer) ---------- */
+
+const PREFS_KEY = 'task_window_prefs_v2';
+const DEFAULT_PREFS = { view: 'board', sort: 'smart', reversed: false, status: 'open', priority: 'any', due: 'any' };
+
+const loadPrefs = (id) => {
+    try {
+        const all = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+        return { ...DEFAULT_PREFS, ...(all[id] || {}) };
+    } catch {
+        return { ...DEFAULT_PREFS };
+    }
+};
+const savePrefs = (id, prefs) => {
+    try {
+        const all = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+        all[id] = prefs;
+        localStorage.setItem(PREFS_KEY, JSON.stringify(all));
+    } catch {
+        // storage unavailable: preferences just won't persist
+    }
+};
+
+const VIEWS = [
+    { key: 'board', label: 'Board', Icon: Kanban },
+    { key: 'cards', label: 'Cards', Icon: LayoutGrid },
+    { key: 'list', label: 'List', Icon: List },
+];
+
+const STATUS_META = {
+    pending: { label: 'To do', next: 'In progress' },
+    progress: { label: 'In progress', next: 'Done' },
+    completed: { label: 'Done', next: 'To do' },
+};
+
+const FILTER_GROUPS = [
+    {
+        key: 'status', label: 'Status', views: ['cards', 'list'],
+        options: [['open', 'Open'], ['all', 'All'], ['pending', 'To do'], ['progress', 'In progress'], ['completed', 'Done']],
+    },
+    {
+        key: 'priority', label: 'Priority',
+        options: [['any', 'Any'], [2, 'High'], [1, 'Medium'], [0, 'Low']],
+    },
+    {
+        key: 'due', label: 'Due',
+        options: [['any', 'Any'], ['overdue', 'Overdue'], ['today', 'Today'], ['week', 'Next 7 days'], ['none', 'No date']],
+    },
+];
+
+/* ---------- Small shared pieces ---------- */
+
+const openMenuFromButton = (e, task, onContextMenu) => {
+    e.stopPropagation();
+    const r = e.currentTarget.getBoundingClientRect();
+    onContextMenu?.({ preventDefault: () => {}, rect: r, clientX: r.left, clientY: r.bottom + 4 }, task);
+};
+
+const CheckButton = ({ task, onStatusChange, size = 20 }) => {
+    const done = task.status === 'completed';
+    return (
+        <button
+            type="button"
+            className={`tw-check ${done ? 'is-done' : ''}`}
+            style={{ width: size, height: size }}
+            onClick={(e) => { e.stopPropagation(); onStatusChange?.(task.id, done ? 'pending' : 'completed'); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            aria-label={done ? `Reopen "${task.title}"` : `Mark "${task.title}" done`}
+            title={done ? 'Reopen' : 'Mark done'}
+        >
+            <Check size={Math.round(size * 0.6)} strokeWidth={3} />
+        </button>
+    );
+};
+
+const StatusPill = ({ task, onToggle }) => {
+    const meta = STATUS_META[task.status] || STATUS_META.pending;
+    return (
+        <button
+            type="button"
+            className={`tw-status s-${task.status}`}
+            onClick={(e) => { e.stopPropagation(); onToggle?.(task.id, task.status); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            title={`Move to ${meta.next}`}
+        >
+            <span className="tw-status-dot" aria-hidden="true" /> {meta.label}
+        </button>
+    );
+};
+
+const PriorityChip = ({ task, onPriorityChange, compact = false }) => {
+    const p = Number(task.priority) || 0;
+    return (
+        <button
+            type="button"
+            className={`tw-prio p${p} ${compact ? 'is-compact' : ''}`}
+            onClick={(e) => { e.stopPropagation(); onPriorityChange?.(task.id, (p + 1) % 3); }}
+            onPointerDown={(e) => e.stopPropagation()}
+            title="Change priority"
+        >
+            <span className="tw-prio-dot" aria-hidden="true" /> {PRIORITY_LABEL[p]}
+        </button>
+    );
+};
+
+const MetaChips = ({ task, now, showCategory }) => {
+    const due = describeDue(task, now);
+    const est = Number(task.estimated_minutes) || 0;
+    return (
+        <>
+            {showCategory && task.category && <span className="tw-meta">{task.category}</span>}
+            {est > 0 && <span className="tw-meta"><Hourglass size={11} /> {formatMinutes(est)}</span>}
+            {due && task.status !== 'completed' && (
+                <span className={`tw-meta due-${due.tone}`}><Clock size={11} /> {due.text}</span>
+            )}
+        </>
+    );
+};
+
+/* ---------- Board (kanban) ---------- */
+
+const BoardCardBody = ({ task, now, showCategory, onStatusChange, onPriorityChange, onContextMenu }) => (
+    <>
+        <div className="tw-bcard-top">
+            <CheckButton task={task} onStatusChange={onStatusChange} size={18} />
+            <div className="tw-bcard-title">{task.title}</div>
+            <button
+                type="button"
+                className="tw-icon-btn tw-more"
+                onClick={(e) => openMenuFromButton(e, task, onContextMenu)}
+                onPointerDown={(e) => e.stopPropagation()}
+                aria-label="More options"
+            >
+                <MoreHorizontal size={15} />
+            </button>
+        </div>
+        {task.description && <p className="tw-desc tw-desc-1">{task.description}</p>}
+        <div className="tw-meta-row">
+            <PriorityChip task={task} onPriorityChange={onPriorityChange} compact />
+            <MetaChips task={task} now={now} showCategory={showCategory} />
+        </div>
+    </>
+);
+
+const BoardCard = (props) => {
+    const { task, onContextMenu } = props;
+    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
+    return (
+        <div
+            ref={setNodeRef}
+            className={`tw-bcard p${Number(task.priority) || 0} ${isDragging ? 'is-ghost' : ''} ${task.status === 'completed' ? 'is-done' : ''}`}
+            onContextMenu={(e) => onContextMenu?.(e, task)}
+            {...listeners}
+            {...attributes}
+        >
+            <BoardCardBody {...props} />
+        </div>
+    );
+};
+
+const BoardColumn = ({ id, title, tasks, children, footer }) => {
+    const { setNodeRef, isOver } = useDroppable({ id });
+    const minutes = totalEstimate(tasks);
+    return (
+        <section className={`tw-col c-${id} ${isOver ? 'is-over' : ''}`} ref={setNodeRef} aria-label={title}>
+            <header className="tw-col-head">
+                <span className="tw-col-dot" aria-hidden="true" />
+                <span className="tw-col-title">{title}</span>
+                <span className="tw-count">{tasks.length}</span>
+                {minutes > 0 && <span className="tw-col-time">{formatMinutes(minutes)}</span>}
+                {footer}
+            </header>
+            <div className="tw-col-body">
+                {children}
+                {tasks.length === 0 && <div className="tw-col-empty">Drop tasks here</div>}
+            </div>
+        </section>
+    );
+};
+
+/* ---------- Cards ---------- */
+
+const TaskCardItem = ({ task, now, showCategory, onToggle, onStatusChange, onPriorityChange, onContextMenu }) => (
+    <article
+        className={`tw-card p${Number(task.priority) || 0} ${task.status === 'completed' ? 'is-done' : ''}`}
+        onContextMenu={(e) => onContextMenu?.(e, task)}
+    >
+        <div className="tw-card-top">
+            <StatusPill task={task} onToggle={onToggle} />
+            <button type="button" className="tw-icon-btn tw-more" onClick={(e) => openMenuFromButton(e, task, onContextMenu)} aria-label="More options">
+                <MoreHorizontal size={15} />
+            </button>
+        </div>
+        <h4 className="tw-card-title">{task.title}</h4>
+        {task.description ? <p className="tw-desc tw-desc-2">{task.description}</p> : <div className="tw-card-spacer" />}
+        <div className="tw-meta-row">
+            <MetaChips task={task} now={now} showCategory={showCategory} />
+        </div>
+        <footer className="tw-card-foot">
+            <PriorityChip task={task} onPriorityChange={onPriorityChange} />
+            <CheckButton task={task} onStatusChange={onStatusChange} size={24} />
+        </footer>
+    </article>
+);
+
+/* ---------- List ---------- */
+
+const SortHeader = ({ label, sortKey, prefs, onSort, className = '' }) => {
+    const active = prefs.sort === sortKey;
+    return (
+        <button type="button" className={`tw-th tw-th-btn ${className} ${active ? 'is-active' : ''}`} onClick={() => onSort(sortKey)}>
+            {label}
+            {active && (prefs.reversed ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
+        </button>
+    );
+};
+
+const ListView = ({ tasks, now, showCategory, prefs, onSort, onToggle, onStatusChange, onPriorityChange, onContextMenu }) => (
+    <div className="tw-list" role="table" aria-label="Tasks">
+        <div className="tw-list-head" role="row">
+            <span className="tw-th tw-col-check" />
+            <SortHeader label="Task" sortKey="smart" prefs={prefs} onSort={onSort} className="tw-col-task" />
+            <span className="tw-th tw-col-status">Status</span>
+            <SortHeader label="Priority" sortKey="priority" prefs={prefs} onSort={onSort} className="tw-col-prio" />
+            <SortHeader label="Duration" sortKey="duration" prefs={prefs} onSort={onSort} className="tw-col-dur" />
+            <SortHeader label="Due" sortKey="due" prefs={prefs} onSort={onSort} className="tw-col-due" />
+            <span className="tw-th tw-col-more" />
+        </div>
+        {tasks.map((task) => {
+            const due = describeDue(task, now);
+            const est = Number(task.estimated_minutes) || 0;
+            return (
+                <div
+                    key={task.id}
+                    role="row"
+                    className={`tw-list-row p${Number(task.priority) || 0} ${task.status === 'completed' ? 'is-done' : ''}`}
+                    onContextMenu={(e) => onContextMenu?.(e, task)}
+                >
+                    <span className="tw-col-check"><CheckButton task={task} onStatusChange={onStatusChange} /></span>
+                    <span className="tw-col-task">
+                        <span className="tw-list-title">{task.title}</span>
+                        {(task.description || (showCategory && task.category)) && (
+                            <span className="tw-list-sub">
+                                {showCategory && task.category ? `${task.category}${task.description ? ' · ' : ''}` : ''}
+                                {task.description}
+                            </span>
+                        )}
+                    </span>
+                    <span className="tw-col-status"><StatusPill task={task} onToggle={onToggle} /></span>
+                    <span className="tw-col-prio"><PriorityChip task={task} onPriorityChange={onPriorityChange} /></span>
+                    <span className="tw-col-dur tw-muted">{est > 0 ? formatMinutes(est) : '—'}</span>
+                    <span className={`tw-col-due ${due && task.status !== 'completed' ? `due-text-${due.tone}` : 'tw-muted'}`}>
+                        {due && task.status !== 'completed' ? due.text.replace(/^Due /, '') : '—'}
+                    </span>
+                    <span className="tw-col-more">
+                        <button type="button" className="tw-icon-btn tw-more" onClick={(e) => openMenuFromButton(e, task, onContextMenu)} aria-label="More options">
+                            <MoreHorizontal size={15} />
+                        </button>
+                    </span>
+                </div>
+            );
+        })}
+    </div>
+);
+
+/* ---------- Window ---------- */
 
 const TaskWindow = ({
     id,
@@ -14,7 +287,7 @@ const TaskWindow = ({
     isMinimized,
     isMaximized,
     position = { x: 100, y: 100 },
-    size = { width: 700, height: 500 },
+    size = { width: 760, height: 520 },
     zIndex = 1,
     onClose,
     onMinimize,
@@ -23,7 +296,6 @@ const TaskWindow = ({
     onPositionChange,
     onSizeChange,
     onTaskToggle,
-    onTaskDelete,
     onTaskStatusChange,
     onTaskPriorityChange,
     onAddTask,
@@ -31,64 +303,72 @@ const TaskWindow = ({
     isBlurred,
     onToggleBlur,
     allowAddTask = true,
-    showCategory = false
+    showCategory = false,
 }) => {
-    const [viewMode, setViewMode] = useState('kanban');
+    const [prefs, setPrefs] = useState(() => loadPrefs(id));
+    const [query, setQuery] = useState('');
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [activeId, setActiveId] = useState(null);
     const [isDragging, setIsDragging] = useState(false);
     const [isResizing, setIsResizing] = useState(false);
     const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+    const [now, setNow] = useState(() => new Date());
     const windowRef = useRef(null);
+    const filtersRef = useRef(null);
     const { settings } = useSettings();
 
-    // DnD Sensors for Kanban
-    const sensors = useSensors(
-        useSensor(PointerSensor, {
-            activationConstraint: { distance: 8 }
-        })
-    );
+    useEffect(() => savePrefs(id, prefs), [id, prefs]);
+    useEffect(() => {
+        const t = setInterval(() => setNow(new Date()), 60000);
+        return () => clearInterval(t);
+    }, []);
 
-    // Drag handling for window
+    // Close the filter panel on outside click.
+    useEffect(() => {
+        if (!filtersOpen) return;
+        const close = (e) => {
+            if (filtersRef.current && !filtersRef.current.contains(e.target)) setFiltersOpen(false);
+        };
+        document.addEventListener('mousedown', close);
+        return () => document.removeEventListener('mousedown', close);
+    }, [filtersOpen]);
+
+    const update = (patch) => setPrefs((p) => ({ ...p, ...patch }));
+
+    // Clicking the active column again flips the direction (list headers).
+    const sortBy = (key) => setPrefs((p) => (p.sort === key ? { ...p, reversed: !p.reversed } : { ...p, sort: key, reversed: false }));
+
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+    /* Window drag and resize */
     const handleMouseDown = (e) => {
-        if (e.target.closest('.window-controls') || e.target.closest('.window-content') || e.target.closest('.window-view-modes')) return;
+        if (e.target.closest('.tw-controls, .tw-body, .tw-toolbar, button, input, select')) return;
         setIsDragging(true);
-        setDragOffset({
-            x: e.clientX - position.x,
-            y: e.clientY - position.y
-        });
+        setDragOffset({ x: e.clientX - position.x, y: e.clientY - position.y });
         onFocus?.();
     };
 
-    const handleMouseMove = (e) => {
-        if (isDragging && !isMaximized) {
-            const newX = Math.max(0, e.clientX - dragOffset.x);
-            const newY = Math.max(0, e.clientY - dragOffset.y);
-            onPositionChange?.(id, { x: newX, y: newY });
-        }
-        if (isResizing && !isMaximized) {
-            const rect = windowRef.current?.getBoundingClientRect();
-            if (rect) {
-                const newWidth = Math.max(500, e.clientX - rect.left);
-                const newHeight = Math.max(400, e.clientY - rect.top);
-                onSizeChange?.(id, { width: newWidth, height: newHeight });
-            }
-        }
-    };
-
-    const handleMouseUp = () => {
-        setIsDragging(false);
-        setIsResizing(false);
-    };
-
     useEffect(() => {
-        if (isDragging || isResizing) {
-            window.addEventListener('mousemove', handleMouseMove);
-            window.addEventListener('mouseup', handleMouseUp);
-            return () => {
-                window.removeEventListener('mousemove', handleMouseMove);
-                window.removeEventListener('mouseup', handleMouseUp);
-            };
-        }
-    }, [isDragging, isResizing, dragOffset]);
+        if (!isDragging && !isResizing) return undefined;
+        const move = (e) => {
+            if (isDragging && !isMaximized) {
+                onPositionChange?.(id, { x: Math.max(0, e.clientX - dragOffset.x), y: Math.max(0, e.clientY - dragOffset.y) });
+            }
+            if (isResizing && !isMaximized) {
+                const rect = windowRef.current?.getBoundingClientRect();
+                if (rect) {
+                    onSizeChange?.(id, { width: Math.max(520, e.clientX - rect.left), height: Math.max(400, e.clientY - rect.top) });
+                }
+            }
+        };
+        const up = () => { setIsDragging(false); setIsResizing(false); };
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', up);
+        return () => {
+            window.removeEventListener('mousemove', move);
+            window.removeEventListener('mouseup', up);
+        };
+    }, [isDragging, isResizing, dragOffset, isMaximized]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleResizeStart = (e) => {
         e.preventDefault();
@@ -97,1474 +377,268 @@ const TaskWindow = ({
         onFocus?.();
     };
 
-    // Kanban drag-drop handler
-    const handleDragEnd = (event) => {
-        const { active, over } = event;
+    /* Data */
+    const filters = { status: prefs.view === 'board' ? 'all' : prefs.status, priority: prefs.priority, due: prefs.due, query };
+    const visible = useMemo(
+        () => sortTasks(filterTasks(tasks, filters, now), prefs.sort, prefs.reversed),
+        [tasks, filters.status, filters.priority, filters.due, filters.query, now, prefs.sort, prefs.reversed] // eslint-disable-line react-hooks/exhaustive-deps
+    );
+    const columns = {
+        pending: visible.filter((t) => t.status === 'pending'),
+        progress: visible.filter((t) => t.status === 'progress'),
+        completed: visible.filter((t) => t.status === 'completed'),
+    };
+    const openCount = tasks.filter((t) => t.status !== 'completed').length;
+    const activeFilterCount =
+        (prefs.view !== 'board' && prefs.status !== 'open' ? 1 : 0) +
+        (prefs.priority !== 'any' ? 1 : 0) +
+        (prefs.due !== 'any' ? 1 : 0);
+    const clearFilters = () => {
+        update({ status: 'open', priority: 'any', due: 'any' });
+        setQuery('');
+    };
+    const activeTask = activeId ? tasks.find((t) => t.id === activeId) : null;
+
+    const handleDragEnd = ({ active, over }) => {
+        setActiveId(null);
         if (!over) return;
-
-        const taskId = active.id;
-        const targetColumn = over.id;
-
-        if (['pending', 'progress', 'completed'].includes(targetColumn)) {
-            const task = tasks.find(t => t.id === taskId);
-            if (task && task.status !== targetColumn) {
-                onTaskStatusChange?.(taskId, targetColumn);
-            }
+        const target = over.id;
+        if (['pending', 'progress', 'completed'].includes(target)) {
+            const task = tasks.find((t) => t.id === active.id);
+            if (task && task.status !== target) onTaskStatusChange?.(active.id, target);
         }
     };
 
     if (isMinimized) return null;
 
-    // Group tasks by status for Kanban view
-    const tasksByStatus = {
-        pending: tasks.filter(t => t.status === 'pending'),
-        progress: tasks.filter(t => t.status === 'progress'),
-        completed: tasks.filter(t => t.status === 'completed')
-    };
-
-    // Group tasks by priority for Priority view
-    const tasksByPriority = {
-        high: tasks.filter(t => t.priority === 2),
-        medium: tasks.filter(t => t.priority === 1),
-        low: tasks.filter(t => t.priority === 0)
-    };
-
-    // Group tasks by deadline for Deadline view
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const weekEnd = new Date(today);
-    weekEnd.setDate(weekEnd.getDate() + 7);
-
-    const tasksByDeadline = {
-        overdue: tasks.filter(t => t.due_at && new Date(t.due_at) < today && t.status !== 'completed'),
-        today: tasks.filter(t => {
-            if (!t.due_at) return false;
-            const due = new Date(t.due_at);
-            return due.toDateString() === today.toDateString();
-        }),
-        thisWeek: tasks.filter(t => {
-            if (!t.due_at) return false;
-            const due = new Date(t.due_at);
-            return due > today && due <= weekEnd;
-        }),
-        later: tasks.filter(t => {
-            if (!t.due_at) return false;
-            const due = new Date(t.due_at);
-            return due > weekEnd;
-        }),
-        noDue: tasks.filter(t => !t.due_at)
-    };
-
     const windowStyle = isMaximized
-        ? {
-            top: 80,  // Below header (header ~70px)
-            left: 20,
-            width: 'calc(100vw - 40px)',
-            height: 'calc(100vh - 160px)',  // Leave space for header and dock
-            zIndex,
-            borderRadius: 12
-        }
-        : {
-            top: position.y,
-            left: position.x,
-            width: size.width,
-            height: size.height,
-            zIndex
-        };
+        ? { top: 80, left: 20, width: 'calc(100vw - 40px)', height: 'calc(100vh - 160px)', zIndex }
+        : { top: position.y, left: position.x, width: size.width, height: size.height, zIndex };
+
+    const shared = {
+        now,
+        showCategory,
+        onToggle: onTaskToggle,
+        onStatusChange: onTaskStatusChange,
+        onPriorityChange: onTaskPriorityChange,
+        onContextMenu: onTaskContextMenu,
+    };
+
+    const autoDelete = settings?.autoDeleteDoneTasks ?? true;
 
     return (
         <div
             ref={windowRef}
-            className={`task-window ${isMaximized ? 'maximized' : ''} ${isDragging ? 'dragging' : ''}`}
+            className={`tw ${isMaximized ? 'is-max' : ''} ${isDragging ? 'is-dragging' : ''}`}
             style={windowStyle}
-            onClick={() => onFocus?.()}
+            onMouseDown={() => onFocus?.()}
+            role="dialog"
+            aria-label={`${title} tasks`}
         >
-            <div className="window-header" onMouseDown={handleMouseDown}>
-                <div className="window-controls">
-                    <button className="window-btn close" onClick={() => onClose?.(id)} title="Close">
-                        <span>×</span>
-                    </button>
-                    <button className="window-btn minimize" onClick={() => onMinimize?.(id)} title="Minimize">
-                        <span>−</span>
-                    </button>
-                    <button className="window-btn maximize" onClick={() => onMaximize?.(id)} title={isMaximized ? "Restore" : "Maximize"}>
-                        <span>{isMaximized ? '❐' : '□'}</span>
-                    </button>
+            {/* Title bar */}
+            <div className="tw-head" onMouseDown={handleMouseDown}>
+                <div className="tw-controls">
+                    <button type="button" className="tw-dot close" onClick={() => onClose?.(id)} aria-label="Close" title="Close" />
+                    <button type="button" className="tw-dot min" onClick={() => onMinimize?.(id)} aria-label="Minimize" title="Minimize" />
+                    <button type="button" className="tw-dot max" onClick={() => onMaximize?.(id)} aria-label={isMaximized ? 'Restore' : 'Maximize'} title={isMaximized ? 'Restore' : 'Maximize'} />
                 </div>
-                <div className="window-title">
-                    <span className="window-icon">{icon}</span>
-                    <span>{title}</span>
-                    <span className="window-task-count">{tasks.filter(t => t.status !== 'completed').length}</span>
+                <div className="tw-title">
+                    <span className="tw-title-icon" aria-hidden="true">{icon}</span>
+                    <span className="tw-title-text">{title}</span>
+                    <span className="tw-count">{openCount} open</span>
                 </div>
-                <div className="window-view-modes" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <button
-                        className="blur-toggle-btn"
-                        onClick={onToggleBlur}
-                        title={isBlurred ? "Disable Focus Mode" : "Enable Focus Mode (Blur Background)"}
-                        style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: isBlurred ? 'var(--primary-color)' : 'var(--text-color)',
-                            cursor: 'pointer',
-                            padding: '6px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            opacity: isBlurred ? 1 : 0.7,
-                            transition: 'all 0.2s ease',
-                            borderRadius: '4px'
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
-                            e.currentTarget.style.opacity = '1';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.background = 'transparent';
-                            e.currentTarget.style.opacity = isBlurred ? '1' : '0.7';
-                        }}
-                    >
-                        {isBlurred ? <Eye size={18} /> : <EyeOff size={18} />}
-                    </button>
-                    <select
-                        className="view-mode-dropdown"
-                        value={viewMode}
-                        onChange={(e) => setViewMode(e.target.value)}
-                    >
-                        <option value="kanban">Kanban</option>
-                        <option value="cards">Cards</option>
-                        <option value="tiles">List</option>
-                        <option value="deadline">Deadline</option>
-                    </select>
-                </div>
+                <button
+                    type="button"
+                    className={`tw-icon-btn ${isBlurred ? 'is-on' : ''}`}
+                    onClick={onToggleBlur}
+                    title={isBlurred ? 'Show the page behind' : 'Blur the page behind'}
+                    aria-pressed={Boolean(isBlurred)}
+                >
+                    {isBlurred ? <Eye size={16} /> : <EyeOff size={16} />}
+                </button>
                 {allowAddTask && (
-                    <button
-                        className="window-add-task-btn"
-                        onClick={() => onAddTask?.(title)}
-                        title="Add Task"
-                    >
-                        <span>+</span> Add Task
+                    <button type="button" className="tw-add" onClick={() => onAddTask?.(title)}>
+                        <Plus size={15} /> Add task
                     </button>
                 )}
             </div>
 
-            <div className="window-content">
+            {/* Toolbar */}
+            <div className="tw-toolbar">
+                <div className="tw-views" role="tablist" aria-label="View">
+                    {VIEWS.map(({ key, label, Icon }) => (
+                        <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={prefs.view === key}
+                            className={`tw-view ${prefs.view === key ? 'is-active' : ''}`}
+                            onClick={() => update({ view: key })}
+                        >
+                            <Icon size={14} /> <span>{label}</span>
+                        </button>
+                    ))}
+                </div>
+
+                <label className="tw-search">
+                    <Search size={14} />
+                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search tasks" />
+                    {query && (
+                        <button type="button" className="tw-icon-btn tw-search-clear" onClick={() => setQuery('')} aria-label="Clear search">
+                            <X size={13} />
+                        </button>
+                    )}
+                </label>
+
+                <div className="tw-toolbar-right">
+                    <div className="tw-filter-wrap" ref={filtersRef}>
+                        <button
+                            type="button"
+                            className={`tw-tool-btn ${filtersOpen || activeFilterCount ? 'is-on' : ''}`}
+                            onClick={() => setFiltersOpen((o) => !o)}
+                            aria-expanded={filtersOpen}
+                        >
+                            <SlidersHorizontal size={14} /> Filter
+                            {activeFilterCount > 0 && <span className="tw-badge">{activeFilterCount}</span>}
+                        </button>
+                        {filtersOpen && (
+                            <div className="tw-filters" role="dialog" aria-label="Filters">
+                                {FILTER_GROUPS.filter((g) => !g.views || g.views.includes(prefs.view)).map((g) => (
+                                    <div key={g.key} className="tw-filter-group">
+                                        <div className="tw-filter-label">{g.label}</div>
+                                        <div className="tw-filter-chips">
+                                            {g.options.map(([value, label]) => (
+                                                <button
+                                                    key={String(value)}
+                                                    type="button"
+                                                    className={`tw-fchip ${prefs[g.key] === value ? 'is-active' : ''}`}
+                                                    onClick={() => update({ [g.key]: value })}
+                                                >
+                                                    {label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                                <div className="tw-filter-foot">
+                                    <button type="button" className="tw-link" onClick={clearFilters}>Clear all</button>
+                                    <button type="button" className="tw-tool-btn is-on" onClick={() => setFiltersOpen(false)}>Done</button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="tw-sort">
+                        <select
+                            value={prefs.sort}
+                            onChange={(e) => update({ sort: e.target.value, reversed: false })}
+                            aria-label="Sort by"
+                            title={SORT_OPTIONS.find((o) => o.key === prefs.sort)?.hint}
+                        >
+                            {SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                        </select>
+                        <button
+                            type="button"
+                            className="tw-icon-btn tw-sort-dir"
+                            onClick={() => update({ reversed: !prefs.reversed })}
+                            title={prefs.reversed ? 'Reversed order' : 'Normal order'}
+                            aria-label="Reverse sort order"
+                            aria-pressed={prefs.reversed}
+                        >
+                            {prefs.reversed ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Body */}
+            <div className={`tw-body view-${prefs.view}`}>
                 {tasks.length === 0 ? (
-                    <div className="window-empty">
-                        <span className="empty-icon">📭</span>
-                        <p>No tasks in this category</p>
+                    <div className="tw-empty">
+                        <span className="tw-empty-icon"><Inbox size={22} /></span>
+                        <h3>Nothing here yet</h3>
+                        <p>Add the first task to {title}.</p>
+                        {allowAddTask && (
+                            <button type="button" className="tw-add" onClick={() => onAddTask?.(title)}>
+                                <Plus size={15} /> Add task
+                            </button>
+                        )}
+                    </div>
+                ) : visible.length === 0 && prefs.view !== 'board' ? (
+                    <div className="tw-empty">
+                        <span className="tw-empty-icon"><SlidersHorizontal size={20} /></span>
+                        <h3>No tasks match</h3>
+                        <p>Try a different filter or search.</p>
+                        <button type="button" className="tw-tool-btn is-on" onClick={clearFilters}>Clear filters</button>
                     </div>
                 ) : (
                     <>
-                        {/* Cards View */}
-                        {viewMode === 'cards' && (
-                            <div className={`cards-grid ${isMaximized ? 'maximized' : ''}`}>
-                                {tasks.map(task => (
-                                    <TaskCard
-                                        key={task.id}
-                                        task={task}
-                                        showCategory={showCategory}
-                                        onToggle={onTaskToggle}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Tiles/List View */}
-                        {viewMode === 'tiles' && (
-                            <div className={`tiles-list ${isMaximized ? 'maximized' : ''}`}>
-                                {tasks.map(task => (
-                                    <TaskTile
-                                        key={task.id}
-                                        task={task}
-                                        showCategory={showCategory}
-                                        onToggle={onTaskToggle}
-                                        onContextMenu={onTaskContextMenu}
-                                    />
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Kanban View with Drag & Drop */}
-                        {viewMode === 'kanban' && (
+                        {prefs.view === 'board' && (
                             <DndContext
                                 sensors={sensors}
-                                collisionDetection={closestCenter}
+                                collisionDetection={closestCorners}
+                                onDragStart={({ active }) => setActiveId(active.id)}
+                                onDragCancel={() => setActiveId(null)}
                                 onDragEnd={handleDragEnd}
                             >
-                                <div className={`kanban-view ${isMaximized ? 'maximized' : ''}`}>
-                                    <DroppableKanbanColumn
-                                        id="pending"
-                                        title="To Do"
-                                        tasks={tasksByStatus.pending}
-                                        showCategory={showCategory}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                    <DroppableKanbanColumn
-                                        id="progress"
-                                        title="In Progress"
-                                        tasks={tasksByStatus.progress}
-                                        showCategory={showCategory}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                    <DroppableKanbanColumn
-                                        id="completed"
-                                        title={
-                                            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                Done
-                                                {(settings?.autoDeleteDoneTasks ?? true) && (
-                                                    <span 
-                                                        title={`Auto-deletes in ${settings?.autoDeleteDoneTasksHours || 1} hour(s)`} 
-                                                        style={{ opacity: 0.6, display: 'flex', alignItems: 'center', cursor: 'help' }}
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </span>
-                                                )}
-                                            </span>
-                                        }
-                                        tasks={tasksByStatus.completed}
-                                        showCategory={showCategory}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
+                                <div className="tw-board">
+                                    {[['pending', 'To do'], ['progress', 'In progress'], ['completed', 'Done']].map(([colId, colTitle]) => (
+                                        <BoardColumn
+                                            key={colId}
+                                            id={colId}
+                                            title={colTitle}
+                                            tasks={columns[colId]}
+                                            footer={colId === 'completed' && autoDelete ? (
+                                                <span className="tw-col-hint" title={`Done tasks are removed after ${settings?.autoDeleteDoneTasksHours || 1} hour(s). They still count in your progress.`}>
+                                                    <Trash2 size={12} />
+                                                </span>
+                                            ) : null}
+                                        >
+                                            {columns[colId].map((task) => (
+                                                <BoardCard key={task.id} task={task} {...shared} />
+                                            ))}
+                                        </BoardColumn>
+                                    ))}
                                 </div>
+                                <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
+                                    {activeTask ? (
+                                        <div className={`tw-bcard is-overlay p${Number(activeTask.priority) || 0}`}>
+                                            <BoardCardBody task={activeTask} {...shared} />
+                                        </div>
+                                    ) : null}
+                                </DragOverlay>
                             </DndContext>
                         )}
 
-                        {/* Priority View */}
-                        {viewMode === 'priority' && (
-                            <div className="priority-view">
-                                <PriorityColumn
-                                    title="High Priority"
-                                    tasks={tasksByPriority.high}
-                                    priority={2}
-                                    color="#dc3545"
-                                    onTaskToggle={onTaskToggle}
-                                    onContextMenu={onTaskContextMenu}
-                                    onPriorityChange={onTaskPriorityChange}
-                                />
-                                <PriorityColumn
-                                    title="Medium Priority"
-                                    tasks={tasksByPriority.medium}
-                                    priority={1}
-                                    color="#4988C4"
-                                    onTaskToggle={onTaskToggle}
-                                    onContextMenu={onTaskContextMenu}
-                                    onPriorityChange={onTaskPriorityChange}
-                                />
-                                <PriorityColumn
-                                    title="Low Priority"
-                                    tasks={tasksByPriority.low}
-                                    priority={0}
-                                    color="#28a745"
-                                    onTaskToggle={onTaskToggle}
-                                    onContextMenu={onTaskContextMenu}
-                                    onPriorityChange={onTaskPriorityChange}
-                                />
+                        {prefs.view === 'cards' && (
+                            <div className="tw-cards">
+                                {visible.map((task) => <TaskCardItem key={task.id} task={task} {...shared} />)}
                             </div>
                         )}
 
-                        {/* Deadline View */}
-                        {viewMode === 'deadline' && (
-                            <div className={`deadline-view ${isMaximized ? 'maximized' : ''}`}>
-                                {tasksByDeadline.overdue.length > 0 && (
-                                    <DeadlineSection
-                                        title="⚠️ Overdue"
-                                        tasks={tasksByDeadline.overdue}
-                                        color="#ff4d4d"
-                                        onTaskToggle={onTaskToggle}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                )}
-                                {tasksByDeadline.today.length > 0 && (
-                                    <DeadlineSection
-                                        title="📌 Today"
-                                        tasks={tasksByDeadline.today}
-                                        color="#ffa502"
-                                        onTaskToggle={onTaskToggle}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                )}
-                                {tasksByDeadline.thisWeek.length > 0 && (
-                                    <DeadlineSection
-                                        title="📅 This Week"
-                                        tasks={tasksByDeadline.thisWeek}
-                                        color="#3498db"
-                                        onTaskToggle={onTaskToggle}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                )}
-                                {tasksByDeadline.later.length > 0 && (
-                                    <DeadlineSection
-                                        title="🗓️ Later"
-                                        tasks={tasksByDeadline.later}
-                                        color="#2ecc71"
-                                        onTaskToggle={onTaskToggle}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                )}
-                                {tasksByDeadline.noDue.length > 0 && (
-                                    <DeadlineSection
-                                        title="📭 No Due Date"
-                                        tasks={tasksByDeadline.noDue}
-                                        color="#888"
-                                        onTaskToggle={onTaskToggle}
-                                        onContextMenu={onTaskContextMenu}
-                                        isMaximized={isMaximized}
-                                    />
-                                )}
-                            </div>
+                        {prefs.view === 'list' && (
+                            <ListView tasks={visible} prefs={prefs} onSort={sortBy} {...shared} />
                         )}
                     </>
                 )}
             </div>
 
-            {!isMaximized && (
-                <div
-                    className="window-resize-handle"
-                    onMouseDown={handleResizeStart}
-                />
-            )}
-
-            <style>{`
-                .task-window {
-                    position: fixed;
-                    background: rgba(30, 30, 30, 0.85);
-                    backdrop-filter: blur(24px);
-                    -webkit-backdrop-filter: blur(24px);
-                    border-radius: 14px;
-                    border: 1px solid rgba(255, 255, 255, 0.08);
-                    box-shadow: 
-                        0 24px 80px -12px rgba(0, 0, 0, 0.5),
-                        0 0 1px rgba(255, 255, 255, 0.1),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.04);
-                    display: flex;
-                    flex-direction: column;
-                    overflow: hidden;
-                    transition: box-shadow 0.25s ease, transform 0.2s ease;
-                    z-index: 1000;
-                }
-
-                .task-window.maximized {
-                    box-shadow: 
-                        0 30px 100px -20px rgba(0, 0, 0, 0.6),
-                        0 0 1px rgba(255, 255, 255, 0.1);
-                }
-
-                .task-window.dragging {
-                    cursor: grabbing;
-                    box-shadow: 
-                        0 40px 100px -15px rgba(0, 0, 0, 0.65),
-                        0 0 1px rgba(255, 255, 255, 0.15);
-                    transform: scale(1.01);
-                }
-
-                .window-header {
-                    display: flex;
-                    align-items: center;
-                    padding: 10px 14px;
-                    background: rgba(0, 0, 0, 0.25);
-                    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-                    cursor: grab;
-                    gap: 14px;
-                    user-select: none;
-                    flex-shrink: 0;
-                }
-
-                .window-controls {
-                    display: flex;
-                    gap: 8px;
-                }
-
-                .window-btn {
-                    width: 14px;
-                    height: 14px;
-                    border-radius: 50%;
-                    border: none;
-                    cursor: pointer;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: all 0.15s;
-                    font-size: 9px;
-                    color: transparent;
-                    font-weight: bold;
-                }
-
-                .window-btn:hover {
-                    color: rgba(0, 0, 0, 0.7);
-                }
-
-                .window-btn.close {
-                    background: #ff5f57;
-                }
-
-                .window-btn.minimize {
-                    background: #ffbd2e;
-                }
-
-                .window-btn.maximize {
-                    background: #28ca41;
-                }
-
-                .window-title {
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    font-size: 14px;
-                    font-weight: 600;
-                    color: var(--text-color);
-                    flex: 1;
-                }
-
-                .window-icon {
-                    font-size: 16px;
-                }
-
-                .window-task-count {
-                    background: rgba(255, 255, 255, 0.1);
-                    padding: 2px 8px;
-                    border-radius: 10px;
-                    font-size: 11px;
-                    font-weight: 600;
-                }
-
-                .window-view-modes {
-                    display: flex;
-                    align-items: center;
-                }
-
-                .view-mode-dropdown {
-                    padding: 8px 32px 8px 12px;
-                    border-radius: 8px;
-                    border: 1px solid var(--border-color);
-                    background: var(--input-bg);
-                    color: var(--text-color);
-                    font-size: 13px;
-                    font-weight: 500;
-                    cursor: pointer;
-                    outline: none;
-                    transition: all 0.2s ease;
-                    appearance: none;
-                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239e9e9e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-                    background-repeat: no-repeat;
-                    background-position: right 10px center;
-                }
-
-                .view-mode-dropdown:hover {
-                    border-color: rgba(73, 136, 196, 0.4);
-                    background-color: #4a4a4a;
-                }
-
-                .view-mode-dropdown:focus {
-                    border-color: #4988C4;
-                    box-shadow: 0 0 0 2px rgba(73, 136, 196, 0.2);
-                }
-
-                .view-mode-dropdown option {
-                    background: var(--card-bg);
-                    color: var(--text-color);
-                    padding: 8px;
-                }
-
-                .window-add-task-btn {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 8px 14px;
-                    background: linear-gradient(135deg, #4988C4 0%, #3a7ab8 100%);
-                    border: none;
-                    border-radius: 8px;
-                    color: white;
-                    font-size: 13px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.2s ease;
-                    margin-left: 10px;
-                }
-
-                .window-add-task-btn:hover {
-                    background: linear-gradient(135deg, #5a9ad4 0%, #4988C4 100%);
-                    transform: translateY(-1px);
-                    box-shadow: 0 4px 12px rgba(73, 136, 196, 0.35);
-                }
-
-                .window-add-task-btn span {
-                    font-size: 16px;
-                    font-weight: bold;
-                }
-
-                .window-content {
-                    flex: 1;
-                    overflow-y: auto;
-                    overflow-x: hidden;
-                    padding: 16px;
-                }
-
-                .window-empty {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    justify-content: center;
-                    height: 100%;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                }
-
-                .empty-icon {
-                    font-size: 48px;
-                    margin-bottom: 16px;
-                }
-
-                .window-resize-handle {
-                    position: absolute;
-                    bottom: 0;
-                    right: 0;
-                    width: 20px;
-                    height: 20px;
-                    cursor: nwse-resize;
-                    background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,0.1) 50%);
-                    border-radius: 0 0 12px 0;
-                }
-
-                /* Cards Grid - Minimal List Style */
-                .cards-grid {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 8px;
-                }
-
-                /* Maximized mode - use responsive grid */
-                .cards-grid.maximized {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-                    gap: 12px;
-                    align-content: start;
-                }
-
-                /* Tiles List */
-                .tiles-list {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 8px;
-                }
-
-                /* Tiles List - Maximized 2 columns */
-                .tiles-list.maximized {
-                    display: grid;
-                    grid-template-columns: repeat(2, 1fr);
-                    gap: 12px;
-                }
-
-                /* Kanban View */
-                .kanban-view {
-                    display: grid;
-                    grid-template-columns: repeat(3, 1fr);
-                    gap: 20px;
-                    height: 100%;
-                    min-height: 300px;
-                }
-
-                /* Priority View */
-                .priority-view {
-                    display: grid;
-                    grid-template-columns: repeat(3, 1fr);
-                    gap: 16px;
-                    height: 100%;
-                    min-height: 300px;
-                }
-
-                /* Deadline View */
-                .deadline-view {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 20px;
-                }
-
-                /* Deadline View - Maximized uses 2 column grid for tasks */
-                .deadline-view.maximized .deadline-tasks {
-                    display: grid;
-                    grid-template-columns: repeat(2, 1fr);
-                    gap: 12px;
-                }
-            `}</style>
-        </div>
-    );
-};
-
-// Minimal Task Card Component - Compact for tasks without description
-const TaskCard = ({ task, showCategory, onToggle, onContextMenu, isMaximized }) => {
-    const formatDate = (dateStr) => {
-        if (!dateStr) return null;
-        const date = new Date(dateStr);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    };
-
-    const isOverdue = task.due_at && new Date(task.due_at) < new Date() && task.status !== 'completed';
-    const priorityColors = ['#4ade80', '#fbbf24', '#ef4444'];
-    const priorityLabels = ['Low', 'Medium', 'High'];
-    const hasDescription = task.description && task.description.trim();
-    const isCompleted = task.status === 'completed';
-
-    return (
-        <div
-            className={`task-card ${isCompleted ? 'completed' : ''} ${hasDescription ? '' : 'compact'} ${isMaximized ? 'maximized' : ''}`}
-            onClick={() => onToggle?.(task.id, task.status)}
-            onContextMenu={(e) => onContextMenu?.(e, task)}
-        >
-            <div className="task-card-main">
-                <div className="task-card-left">
-                    <span
-                        className={`task-checkbox ${isCompleted ? 'checked' : ''}`}
-                        style={{ borderColor: isCompleted ? priorityColors[task.priority] : 'rgba(255,255,255,0.2)' }}
-                    >
-                        {isCompleted && '✓'}
+            {/* Summary */}
+            {tasks.length > 0 && (
+                <div className="tw-foot">
+                    <span>
+                        {visible.length} {visible.length === 1 ? 'task' : 'tasks'}
+                        {totalEstimate(visible.filter((t) => t.status !== 'completed')) > 0 &&
+                            ` · about ${formatMinutes(totalEstimate(visible.filter((t) => t.status !== 'completed')))} of work left`}
                     </span>
-                    <div className="task-card-info">
-                        <span className="task-card-title">{task.title}</span>
-                        {hasDescription && (
-                            <span className="task-card-desc">{task.description}</span>
-                        )}
-                    </div>
+                    <span className="tw-muted">
+                        Sorted by {SORT_OPTIONS.find((o) => o.key === prefs.sort)?.label.toLowerCase()}
+                        {prefs.reversed ? ' (reversed)' : ''}
+                    </span>
                 </div>
-                <div className="task-card-right">
-                    <span
-                        className="task-priority-indicator"
-                        style={{ background: priorityColors[task.priority] }}
-                    />
-                    {task.due_at && (
-                        <span className={`task-card-due ${isOverdue ? 'overdue' : ''}`}>
-                            {formatDate(task.due_at)}
-                        </span>
-                    )}
-                    {isMaximized && (
-                        <span
-                            className="task-priority-label"
-                            style={{ color: priorityColors[task.priority] }}
-                        >
-                            {priorityLabels[task.priority]}
-                        </span>
-                    )}
-                </div>
-            </div>
-
-            <style>{`
-                .task-card {
-                    background: rgba(255, 255, 255, 0.03);
-                    border-radius: 10px;
-                    padding: 14px 16px;
-                    border: 1px solid rgba(255, 255, 255, 0.05);
-                    cursor: pointer;
-                    transition: all 0.2s ease;
-                }
-
-                .task-card:hover {
-                    background: rgba(255, 255, 255, 0.06);
-                    border-color: rgba(73, 136, 196, 0.2);
-                    transform: translateY(-1px);
-                }
-
-                .task-card.completed {
-                    opacity: 0.5;
-                }
-
-                .task-card.compact {
-                    padding: 12px 16px;
-                }
-
-                /* Maximized mode styles */
-                .task-card.maximized {
-                    padding: 18px 20px;
-                    background: rgba(255, 255, 255, 0.04);
-                    border-radius: 12px;
-                }
-
-                .task-card.maximized.compact {
-                    padding: 16px 20px;
-                }
-
-                .task-card.maximized:hover {
-                    background: rgba(255, 255, 255, 0.07);
-                    transform: translateY(-2px);
-                    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-                }
-
-                .task-card-main {
-                    display: flex;
-                    align-items: flex-start;
-                    justify-content: space-between;
-                    gap: 12px;
-                }
-
-                .task-card-left {
-                    display: flex;
-                    align-items: flex-start;
-                    gap: 12px;
-                    flex: 1;
-                    min-width: 0;
-                }
-
-                .task-checkbox {
-                    width: 18px;
-                    height: 18px;
-                    border: 2px solid rgba(255, 255, 255, 0.2);
-                    border-radius: 50%;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 10px;
-                    color: transparent;
-                    flex-shrink: 0;
-                    margin-top: 2px;
-                    transition: all 0.2s;
-                }
-
-                .task-checkbox.checked {
-                    background: var(--primary-color);
-                    border-color: var(--primary-color);
-                    color: white;
-                }
-
-                .task-card:hover .task-checkbox:not(.checked) {
-                    border-color: var(--primary-color);
-                }
-
-                .task-card-info {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                    min-width: 0;
-                    flex: 1;
-                }
-
-                .task-card-title {
-                    font-size: 14px;
-                    font-weight: 500;
-                    color: var(--text-color);
-                    line-height: 1.3;
-                    word-break: break-word;
-                }
-
-                .task-card.maximized .task-card-title {
-                    font-size: 15px;
-                    font-weight: 600;
-                }
-
-                .task-card.completed .task-card-title {
-                    text-decoration: line-through;
-                }
-
-                .task-card-desc {
-                    font-size: 12px;
-                    color: rgba(255, 255, 255, 0.45);
-                    line-height: 1.4;
-                    display: -webkit-box;
-                    -webkit-line-clamp: 2;
-                    -webkit-box-orient: vertical;
-                    overflow: hidden;
-                }
-
-                .task-card-right {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    flex-shrink: 0;
-                }
-
-                .task-card.maximized .task-card-right {
-                    gap: 12px;
-                }
-
-                .task-priority-indicator {
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 50%;
-                }
-
-                .task-priority-label {
-                    font-size: 10px;
-                    font-weight: 600;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                    padding: 4px 10px;
-                    border-radius: 6px;
-                    background: rgba(0, 0, 0, 0.25);
-                }
-
-                .task-card-due {
-                    font-size: 11px;
-                    color: rgba(255, 255, 255, 0.4);
-                }
-
-                .task-card-due.overdue {
-                    color: #ef4444;
-                    font-weight: 500;
-                }
-            `}</style>
-        </div>
-    );
-};
-
-// Task Tile Component (List View)
-const TaskTile = ({ task, showCategory, onToggle, onContextMenu }) => {
-    const formatDate = (dateStr) => {
-        if (!dateStr) return null;
-        const date = new Date(dateStr);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    };
-
-    const isOverdue = task.due_at && new Date(task.due_at) < new Date() && task.status !== 'completed';
-    const priorityLabels = ['Low', 'Med', 'High'];
-    const priorityColors = ['#2ecc71', '#ffa502', '#ff4d4d'];
-
-    return (
-        <div
-            className={`task-tile ${task.status === 'completed' ? 'completed' : ''}`}
-            onContextMenu={(e) => onContextMenu?.(e, task)}
-        >
-            <label className="tile-checkbox-container">
-                <input
-                    type="checkbox"
-                    checked={task.status === 'completed'}
-                    onChange={() => onToggle?.(task.id, task.status)}
-                />
-                <span className="tile-checkmark"></span>
-            </label>
-            <span className="tile-title">{task.title}</span>
-            <span
-                className="tile-priority"
-                style={{ background: `${priorityColors[task.priority]}22`, color: priorityColors[task.priority] }}
-            >
-                {priorityLabels[task.priority]}
-            </span>
-            {task.due_at && (
-                <span className={`tile-due ${isOverdue ? 'overdue' : ''}`}>
-                    {formatDate(task.due_at)}
-                </span>
-            )}
-            {showCategory && task.category && (
-                <span className="tile-category-tag" style={{
-                    fontSize: '10px',
-                    background: 'rgba(255,255,255,0.1)',
-                    padding: '2px 8px',
-                    borderRadius: '8px',
-                    color: '#aaa',
-                    marginLeft: '8px'
-                }}>
-                    {task.category}
-                </span>
             )}
 
-            <style>{`
-                .task-tile {
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                    padding: 14px 18px;
-                    background: var(--card-elevated);
-                    border-radius: 10px;
-                    border: 1px solid var(--border-color);
-                    transition: all 0.15s;
-                }
-
-                .task-tile:hover {
-                    background: rgba(255, 255, 255, 0.06);
-                    border-color: rgba(var(--primary-rgb), 0.2);
-                }
-
-                .task-tile.completed {
-                    opacity: 0.5;
-                }
-
-                .tile-checkbox-container {
-                    display: flex;
-                    cursor: pointer;
-                }
-
-                .tile-checkbox-container input {
-                    display: none;
-                }
-
-                .tile-checkmark {
-                    width: 18px;
-                    height: 18px;
-                    border: 2px solid rgba(255, 255, 255, 0.3);
-                    border-radius: 5px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: all 0.2s;
-                }
-
-                .tile-checkbox-container input:checked + .tile-checkmark {
-                    background: var(--primary-color);
-                    border-color: var(--primary-color);
-                }
-
-                .tile-checkbox-container input:checked + .tile-checkmark::after {
-                    content: '✓';
-                    color: white;
-                    font-size: 11px;
-                }
-
-                .tile-title {
-                    flex: 1;
-                    font-size: 14px;
-                    font-weight: 500;
-                    color: var(--text-color);
-                }
-
-                .task-tile.completed .tile-title {
-                    text-decoration: line-through;
-                }
-
-                .tile-priority {
-                    font-size: 10px;
-                    font-weight: 700;
-                    padding: 4px 10px;
-                    border-radius: 12px;
-                    text-transform: uppercase;
-                }
-
-                .tile-due {
-                    font-size: 12px;
-                    color: var(--text-color);
-                    opacity: 0.6;
-                }
-
-                .tile-due.overdue {
-                    color: #ff4d4d;
-                    opacity: 1;
-                    font-weight: 600;
-                }
-            `}</style>
-        </div>
-    );
-};
-
-// Droppable Kanban Column Component
-const DroppableKanbanColumn = ({ id, title, tasks, showCategory, onContextMenu, isMaximized }) => {
-    const { setNodeRef, isOver } = useDroppable({ id });
-
-    return (
-        <div
-            ref={setNodeRef}
-            className={`kanban-column ${id} ${isOver ? 'drag-over' : ''}`}
-        >
-            <div className="column-header">
-                <span>{title}</span>
-                <span className="column-count">{tasks.length}</span>
-            </div>
-            <div className="column-content">
-                {tasks.map(task => (
-                    <DraggableKanbanCard
-                        key={task.id}
-                        task={task}
-                        showCategory={showCategory}
-                        onContextMenu={onContextMenu}
-                        isMaximized={isMaximized}
-                    />
-                ))}
-                {tasks.length === 0 && (
-                    <div className="column-empty">
-                        <span>Drop tasks here</span>
-                    </div>
-                )}
-            </div>
-
-            <style>{`
-                .kanban-column {
-                    background: var(--card-bg);
-                    border-radius: 12px;
-                    display: flex;
-                    flex-direction: column;
-                    overflow: hidden;
-                    border: 1px solid var(--border-color);
-                    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                    min-height: 0; /* Allow shrinking for flex container */
-                }
-
-                .kanban-column.drag-over {
-                    background: rgba(73, 136, 196, 0.08);
-                    border-color: #4988C4;
-                    box-shadow: 0 0 20px rgba(73, 136, 196, 0.15);
-                }
-
-                .kanban-column.pending { }
-                .kanban-column.progress { }
-                .kanban-column.completed { }
-
-                .column-header {
-                    padding: 14px 16px;
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    background: var(--header-bg);
-                    font-weight: 600;
-                    font-size: 13px;
-                    color: var(--text-color);
-                    border-bottom: 1px solid var(--border-color);
-                    flex-shrink: 0;
-                }
-
-                .column-count {
-                    background: rgba(73, 136, 196, 0.15);
-                    color: #4988C4;
-                    padding: 3px 10px;
-                    border-radius: 10px;
-                    font-size: 12px;
-                    font-weight: 600;
-                }
-
-                .column-content {
-                    flex: 1;
-                    overflow-y: auto;
-                    overflow-x: hidden;
-                    padding: 12px;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                    min-height: 200px;
-                }
-
-                .column-empty {
-                    text-align: center;
-                    padding: 30px 10px;
-                    opacity: 0.3;
-                    font-style: italic;
-                    font-size: 13px;
-                    border: 2px dashed rgba(255, 255, 255, 0.08);
-                    border-radius: 10px;
-                    margin: 10px 0;
-                    color: #9e9e9e;
-                }
-            `}</style>
-        </div>
-    );
-};
-
-// Draggable Kanban Card Component - Minimal Design
-const DraggableKanbanCard = ({ task, showCategory, onContextMenu, isMaximized }) => {
-    const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-        id: task.id,
-    });
-
-    const style = {
-        transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined,
-        opacity: isDragging ? 0.5 : 1,
-        zIndex: isDragging ? 1000 : 1,
-    };
-
-    const priorityColors = ['#4ade80', '#fbbf24', '#ef4444'];
-    const priorityLabels = ['Low', 'Medium', 'High'];
-    const hasDescription = task.description && task.description.trim();
-    const hasDue = task.due_at;
-    const hasFooter = hasDue || isMaximized;
-
-    return (
-        <div
-            ref={setNodeRef}
-            style={style}
-            className={`draggable-kanban-card ${isDragging ? 'dragging' : ''} ${hasDescription || hasFooter ? '' : 'compact'} ${isMaximized ? 'maximized' : ''}`}
-            {...listeners}
-            {...attributes}
-            onContextMenu={(e) => onContextMenu?.(e, task)}
-        >
-            <div className="kanban-card-content">
-                <div className="kanban-card-header">
-                    <span className="kanban-priority-dot" style={{ background: priorityColors[task.priority] }} />
-                    <div className="kanban-card-info">
-                        {showCategory && task.category && (
-                            <span className="kanban-category-tag">
-                                {task.category}
-                            </span>
-                        )}
-                        <span className="kanban-card-title">{task.title}</span>
-                    </div>
-                    <span className="drag-indicator">⋮⋮</span>
-                </div>
-                {hasDescription && (
-                    <div className="kanban-card-desc">
-                        {task.description.length > 50 ? task.description.substring(0, 50) + '...' : task.description}
-                    </div>
-                )}
-                {hasFooter && (
-                    <div className="kanban-card-footer">
-                        {task.due_at && (
-                            <span className="kanban-due">
-                                {new Date(task.due_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                            </span>
-                        )}
-                    </div>
-                )}
-            </div>
-
-            <style>{`
-                .draggable-kanban-card {
-                    background: rgba(255, 255, 255, 0.04);
-                    border-radius: 8px;
-                    border: 1px solid rgba(255, 255, 255, 0.05);
-                    cursor: grab;
-                    transition: all 0.2s ease;
-                    touch-action: none;
-                    flex-shrink: 0;
-                }
-
-                .draggable-kanban-card.compact {
-                    background: rgba(255, 255, 255, 0.03);
-                }
-
-                .draggable-kanban-card:hover {
-                    background: rgba(255, 255, 255, 0.07);
-                    border-color: rgba(73, 136, 196, 0.2);
-                }
-
-                .draggable-kanban-card.dragging {
-                    cursor: grabbing;
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-                }
-
-                .kanban-card-content {
-                    padding: 12px 14px;
-                }
-
-                .draggable-kanban-card.compact .kanban-card-content {
-                    padding: 10px 12px;
-                }
-
-                .kanban-card-header {
-                    display: flex;
-                    align-items: flex-start;
-                    gap: 10px;
-                }
-
-                .kanban-priority-dot {
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 50%;
-                    flex-shrink: 0;
-                    margin-top: 6px;
-                }
-
-                .kanban-card-info {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                    flex: 1;
-                    min-width: 0;
-                }
-
-                .kanban-category-tag {
-                    font-size: 9px;
-                    color: rgba(255, 255, 255, 0.4);
-                    background: rgba(255, 255, 255, 0.06);
-                    padding: 2px 6px;
-                    border-radius: 3px;
-                    align-self: flex-start;
-                }
-
-                .drag-indicator {
-                    opacity: 0;
-                    font-size: 11px;
-                    color: rgba(255, 255, 255, 0.3);
-                    flex-shrink: 0;
-                    transition: opacity 0.15s;
-                }
-
-                .draggable-kanban-card:hover .drag-indicator {
-                    opacity: 1;
-                }
-
-                .kanban-card-title {
-                    font-size: 13px;
-                    font-weight: 500;
-                    line-height: 1.35;
-                    color: var(--text-color);
-                    word-break: break-word;
-                }
-
-                .kanban-card-desc {
-                    font-size: 11px;
-                    color: rgba(255, 255, 255, 0.4);
-                    margin-top: 6px;
-                    margin-left: 16px;
-                    line-height: 1.4;
-                }
-
-                .kanban-card-footer {
-                    margin-top: 8px;
-                    margin-left: 16px;
-                }
-
-                .kanban-due {
-                    font-size: 10px;
-                    color: rgba(255, 255, 255, 0.35);
-                }
-
-                /* Maximized mode styles for Kanban cards */
-                .draggable-kanban-card.maximized {
-                    background: rgba(255, 255, 255, 0.05);
-                    border-radius: 10px;
-                }
-
-                .draggable-kanban-card.maximized .kanban-card-content {
-                    padding: 16px 18px;
-                }
-
-                .draggable-kanban-card.maximized:hover {
-                    background: rgba(255, 255, 255, 0.08);
-                    transform: translateY(-2px);
-                    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-                }
-
-                .draggable-kanban-card.maximized .kanban-card-title {
-                    font-size: 14px;
-                    font-weight: 600;
-                    line-height: 1.4;
-                }
-
-                .draggable-kanban-card.maximized .kanban-card-desc {
-                    font-size: 12px;
-                    margin-top: 8px;
-                    -webkit-line-clamp: 3;
-                }
-
-                .draggable-kanban-card.maximized .kanban-card-footer {
-                    margin-top: 12px;
-                    padding-top: 10px;
-                    border-top: 1px solid rgba(255, 255, 255, 0.06);
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                }
-
-                .draggable-kanban-card.maximized .kanban-priority-dot {
-                    width: 8px;
-                    height: 8px;
-                    margin-top: 5px;
-                }
-            `}</style>
-        </div >
-    );
-};
-
-// Priority Column Component
-const PriorityColumn = ({ title, tasks, priority, color, onTaskToggle, onContextMenu, onPriorityChange }) => {
-    return (
-        <div className="priority-column" style={{ borderTopColor: color }}>
-            <div className="column-header">
-                <span>{title}</span>
-                <span className="column-count">{tasks.length}</span>
-            </div>
-            <div className="column-content">
-                {tasks.map(task => (
-                    <div
-                        key={task.id}
-                        className={`priority-card ${task.status}`}
-                        onContextMenu={(e) => onContextMenu?.(e, task)}
-                    >
-                        <div className="priority-card-header">
-                            <label className="priority-checkbox">
-                                <input
-                                    type="checkbox"
-                                    checked={task.status === 'completed'}
-                                    onChange={() => onTaskToggle?.(task.id, task.status)}
-                                />
-                                <span className="checkmark"></span>
-                            </label>
-                            <span className={task.status === 'completed' ? 'done' : ''}>{task.title}</span>
-                        </div>
-                        <div className="priority-card-actions">
-                            {priority < 2 && (
-                                <button
-                                    onClick={() => onPriorityChange?.(task.id, priority + 1)}
-                                    title="Move to higher priority"
-                                >↑</button>
-                            )}
-                            {priority > 0 && (
-                                <button
-                                    onClick={() => onPriorityChange?.(task.id, priority - 1)}
-                                    title="Move to lower priority"
-                                >↓</button>
-                            )}
-                        </div>
-                    </div>
-                ))}
-                {tasks.length === 0 && <div className="column-empty">No tasks</div>}
-            </div>
-
-            <style>{`
-                .priority-column {
-                    background: var(--card-bg);
-                    border-radius: 12px;
-                    display: flex;
-                    flex-direction: column;
-                    overflow: hidden;
-                    border: 1px solid var(--border-color);
-                    border-top: 3px solid;
-                }
-
-                .priority-card {
-                    background: var(--card-elevated);
-                    border-radius: 10px;
-                    padding: 12px;
-                    border: 1px solid var(--border-color);
-                    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-                }
-
-                .priority-card:hover {
-                    background: #3c3c3c;
-                    border-color: rgba(73, 136, 196, 0.2);
-                }
-
-                .priority-card.completed {
-                    opacity: 0.5;
-                }
-
-                .priority-card-header {
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                    font-size: 13px;
-                    color: var(--text-color);
-                }
-
-                .priority-checkbox {
-                    display: flex;
-                    cursor: pointer;
-                }
-
-                .priority-checkbox input {
-                    display: none;
-                }
-
-                .priority-checkbox .checkmark {
-                    width: 18px;
-                    height: 18px;
-                    border: 2px solid rgba(255, 255, 255, 0.2);
-                    border-radius: 5px;
-                    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
-
-                .priority-checkbox .checkmark::after {
-                    content: '✓';
-                    font-size: 11px;
-                    color: transparent;
-                    transition: color 0.2s;
-                }
-
-                .priority-checkbox input:checked + .checkmark {
-                    background: linear-gradient(135deg, #4988C4 0%, #3a7ab8 100%);
-                    border-color: #4988C4;
-                    box-shadow: 0 2px 8px rgba(73, 136, 196, 0.35);
-                }
-
-                .priority-checkbox input:checked + .checkmark::after {
-                    color: white;
-                }
-
-                .priority-card:hover .priority-checkbox .checkmark {
-                    border-color: #4988C4;
-                }
-
-                .priority-card-header .done {
-                    text-decoration: line-through;
-                    color: #9e9e9e;
-                }
-
-                .priority-card-actions {
-                    display: flex;
-                    gap: 6px;
-                    margin-top: 10px;
-                    opacity: 0;
-                    transition: opacity 0.2s;
-                }
-
-                .priority-card:hover .priority-card-actions {
-                    opacity: 1;
-                }
-
-                .priority-card-actions button {
-                    padding: 5px 12px;
-                    border: none;
-                    border-radius: 6px;
-                    background: rgba(255, 255, 255, 0.06);
-                    color: #9e9e9e;
-                    cursor: pointer;
-                    font-size: 12px;
-                    transition: all 0.2s ease;
-                }
-
-                .priority-card-actions button:hover {
-                    background: #4988C4;
-                    color: white;
-                }
-            `}</style>
-        </div>
-    );
-};
-
-// Deadline Section Component
-const DeadlineSection = ({ title, tasks, color, onTaskToggle, onContextMenu }) => {
-    return (
-        <div className="deadline-section">
-            <div className="deadline-header" style={{ borderLeftColor: color }}>
-                <span>{title}</span>
-                <span className="deadline-count">{tasks.length}</span>
-            </div>
-            <div className="deadline-tasks">
-                {tasks.map(task => (
-                    <TaskTile
-                        key={task.id}
-                        task={task}
-                        onToggle={onTaskToggle}
-                        onContextMenu={onContextMenu}
-                    />
-                ))}
-            </div>
-
-            <style>{`
-                .deadline-section {
-                    background: rgba(255, 255, 255, 0.02);
-                    border-radius: 12px;
-                    overflow: hidden;
-                }
-
-                .deadline-header {
-                    padding: 14px 18px;
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    font-weight: 600;
-                    font-size: 14px;
-                    border-left: 4px solid;
-                    background: rgba(255, 255, 255, 0.03);
-                }
-
-                .deadline-count {
-                    background: rgba(255, 255, 255, 0.1);
-                    padding: 3px 12px;
-                    border-radius: 10px;
-                    font-size: 12px;
-                }
-
-                .deadline-tasks {
-                    padding: 14px;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 8px;
-                }
-            `}</style>
+            {!isMaximized && <div className="tw-resize" onMouseDown={handleResizeStart} aria-hidden="true" />}
         </div>
     );
 };

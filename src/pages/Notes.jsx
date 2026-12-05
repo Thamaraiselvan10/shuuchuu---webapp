@@ -1,873 +1,840 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { noteService } from '../services/noteService';
-import Button from '../components/Button';
-import Input from '../components/Input';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { differenceInCalendarDays, format, formatDistanceToNowStrict, isToday, parseISO } from 'date-fns';
+import {
+    Inbox, FileText, PenTool, Archive, Trash2, Tag, Plus, Search, LayoutList, LayoutGrid, Pin, PinOff, Palette, Link2,
+    Maximize2, Minimize2, ArchiveRestore, RotateCcw, ArrowLeft, X, Keyboard, Mic, Sparkles, ChevronDown, Pencil, Check,
+    Target, CheckSquare, CalendarDays, CornerDownLeft,
+} from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
+import { deleteWithUndo } from '../utils/undo';
+import { useTasks } from '../context/TasksContext';
+import { useGoals } from '../context/GoalsContext';
+import { useSettings } from '../context/SettingsContext';
+import { noteService, captureToNote, htmlToText } from '../services/noteService';
+import { calendarService } from '../services/calendarService';
+import { onNotesChanged, setCaptureHotkey, capabilities } from '../platform';
+import { goalStatus } from '../utils/goalInsights';
+import { NOTE_TEMPLATES, fillTemplate } from '../data/noteTemplates';
 import Modal from '../components/Modal';
-import { Pin, CloudUpload, CloudOff, Check } from 'lucide-react';
+import NoteEditor from '../components/notes/NoteEditor';
+import SketchPad, { strokesToPng } from '../components/notes/SketchPad';
+import SortInbox from '../components/notes/SortInbox';
+import '../components/tasks/tasks.css';
+import '../components/goals/goals.css';
+import '../components/notes/notes.css';
 
-const Notes = () => {
-    const [notes, setNotes] = useState([]);
-    const [selectedNote, setSelectedNote] = useState(null);
-    const [isEditing, setIsEditing] = useState(false);
-    const [editTitle, setEditTitle] = useState('');
-    const [searchQuery, setSearchQuery] = useState('');
-    const [pinnedNotes, setPinnedNotes] = useState(() => {
-        const saved = localStorage.getItem('pinned_notes');
-        return saved ? JSON.parse(saved) : [];
-    });
-    const editorRef = useRef(null);
-    const titleInputRef = useRef(null);
-    const autoSaveTimerRef = useRef(null);
-    const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'unsaved' | 'saving' | 'saved'
+/*
+ * Notes (brief: docs/phase-one/briefs/notes.md).
+ * Capture fast into one Inbox, write in a Docs-like editor, organize with
+ * labels, connect with links, and find things again.
+ */
 
-    // Filter notes by search query
-    const filteredNotes = useMemo(() => {
-        const filtered = notes.filter(note =>
-            note.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            note.content.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-        // Sort: pinned first, then by date
-        return filtered.sort((a, b) => {
-            const aPinned = pinnedNotes.includes(a.id);
-            const bPinned = pinnedNotes.includes(b.id);
-            if (aPinned && !bPinned) return -1;
-            if (!aPinned && bPinned) return 1;
-            return new Date(b.updated_at) - new Date(a.updated_at);
-        });
-    }, [notes, searchQuery, pinnedNotes]);
+export const DEFAULT_CAPTURE_HOTKEY = 'CommandOrControl+Shift+Space';
+const NOTE_COLORS = ['', 'amber', 'coral', 'rose', 'violet', 'blue', 'teal', 'green', 'slate'];
+const SORTS = [{ id: 'edited', label: 'Last edited' }, { id: 'created', label: 'Created' }, { id: 'title', label: 'Title' }];
+const INBOX_NUDGE = 10;
 
-    const togglePin = (noteId) => {
-        setPinnedNotes(prev => {
-            const newPinned = prev.includes(noteId)
-                ? prev.filter(id => id !== noteId)
-                : [...prev, noteId];
-            localStorage.setItem('pinned_notes', JSON.stringify(newPinned));
-            return newPinned;
-        });
-    };
+const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+const todayKey = () => new Date().toISOString().slice(0, 10);
+const prettyKeys = (acc) => String(acc || '').replace('CommandOrControl', 'Ctrl').split('+').join(' + ');
+const firstImage = (html) => (String(html || '').match(/<img[^>]+src="([^"]+)"/) || [])[1] || null;
+const ago = (iso) => {
+    const d = iso ? parseISO(iso) : null;
+    if (!d) return '';
+    if (isToday(d)) return format(d, 'h:mm a');
+    if (differenceInCalendarDays(new Date(), d) < 7) return format(d, 'EEE');
+    return format(d, 'MMM d');
+};
 
+const Highlight = ({ text, q }) => {
+    if (!q) return text;
+    const i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i === -1) return text;
+    return <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
+};
+
+/** Snippet around the first match (or the start). */
+const snippet = (text, q, len = 120) => {
+    const t = (text || '').replace(/\s+/g, ' ').trim();
+    if (!q) return t.slice(0, len);
+    const i = t.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return t.slice(0, len);
+    const start = Math.max(0, i - 40);
+    return `${start > 0 ? '…' : ''}${t.slice(start, start + len)}`;
+};
+
+/* ---------- Capture hotkey recorder ---------- */
+
+const KEY_NAMES = { ' ': 'Space', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Escape: 'Esc', Enter: 'Return' };
+const HotkeySetting = ({ value, onChange }) => {
+    const [listening, setListening] = useState(false);
+    const [msg, setMsg] = useState('');
     useEffect(() => {
-        loadNotes();
-    }, []);
-
-    const loadNotes = async () => {
-        const data = await noteService.getAll();
-        setNotes(data);
-
-        // Check for draft
-        const draft = localStorage.getItem('note_draft');
-        if (draft) {
-            try {
-                const parsed = JSON.parse(draft);
-                if (parsed.title || parsed.content) {
-                    setEditTitle(parsed.title);
-                    const newNote = { id: null, title: parsed.title, content: parsed.content };
-                    setSelectedNote(newNote);
-                    setIsEditing(true);
-                    // Set timeout to fill editor
-                    setTimeout(() => {
-                        if (editorRef.current) {
-                            editorRef.current.innerHTML = parsed.content;
-                            // Add input listener for continued autosave
-                        }
-                    }, 100);
-                }
-            } catch (e) { }
-        }
-    };
-
-    const saveDraft = (title, content) => {
-        localStorage.setItem('note_draft', JSON.stringify({ title, content }));
-    };
-
-    // Debounced auto-save to database
-    const triggerAutoSave = useCallback((title, content) => {
-        saveDraft(title, content);
-        setSaveStatus('unsaved');
-
-        // Clear any existing debounce timer
-        if (autoSaveTimerRef.current) {
-            clearTimeout(autoSaveTimerRef.current);
-        }
-
-        autoSaveTimerRef.current = setTimeout(async () => {
-            if (!title.trim()) return; // Don't save notes without a title
-
-            setSaveStatus('saving');
-            try {
-                if (selectedNote && selectedNote.id) {
-                    // Update existing note
-                    await noteService.update(selectedNote.id, { title, content });
-                } else {
-                    // Create new note, then update selectedNote with the new id
-                    const newId = await noteService.create({ title, content });
-                    setSelectedNote(prev => ({ ...prev, id: newId }));
-                    localStorage.removeItem('note_draft');
-                }
-                setSaveStatus('saved');
-                // Refresh the sidebar list
-                const data = await noteService.getAll();
-                setNotes(data);
-
-                // Reset status after a brief moment
-                setTimeout(() => setSaveStatus('idle'), 2000);
-            } catch (err) {
-                console.error('Auto-save failed:', err);
-                setSaveStatus('unsaved');
-            }
-        }, 1500);
-    }, [selectedNote]);
-
-    // Cleanup timer on unmount
-    useEffect(() => {
-        return () => {
-            if (autoSaveTimerRef.current) {
-                clearTimeout(autoSaveTimerRef.current);
-            }
-        };
-    }, []);
-
-    const handleCreate = () => {
-        const newNote = { id: null, title: '', content: '' };
-        setSelectedNote(newNote);
-        setEditTitle('');
-        setIsEditing(true);
-        setSaveStatus('idle');
-        if (editorRef.current) editorRef.current.innerHTML = '';
-    };
-
-    const handleSelect = (note) => {
-        setSelectedNote(note);
-        setEditTitle(note.title);
-        setIsEditing(true);
-        setSaveStatus('idle');
-        // Small timeout to allow render
-        setTimeout(() => {
-            if (editorRef.current) editorRef.current.innerHTML = note.content;
-        }, 0);
-    };
-
-    const handleTitleKeyDown = (e) => {
-        if (e.key === 'Enter') {
+        if (!listening) return undefined;
+        const onKey = async (e) => {
             e.preventDefault();
-            if (editorRef.current) {
-                editorRef.current.focus();
-                // Move cursor to end if needed, but simple focus is usually enough for empty/start
-            }
-        }
-    };
-
-    const handleSave = async () => {
-        if (!editTitle.trim()) return;
-
-        const content = editorRef.current.innerHTML;
-
-        if (selectedNote.id) {
-            await noteService.update(selectedNote.id, { title: editTitle, content });
-        } else {
-            await noteService.create({ title: editTitle, content });
-        }
-
-        setIsEditing(false);
-        setSelectedNote(null);
-        localStorage.removeItem('note_draft'); // Clear draft
-        loadNotes();
-    };
-
-    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [noteToDelete, setNoteToDelete] = useState(null);
-
-    const handleDelete = (e, id) => {
-        e.stopPropagation();
-        setNoteToDelete(id);
-        setDeleteModalOpen(true);
-    };
-
-    const confirmDelete = async () => {
-        if (noteToDelete) {
-            await noteService.delete(noteToDelete);
-            if (selectedNote && selectedNote.id === noteToDelete) {
-                setIsEditing(false);
-                setSelectedNote(null);
-            }
-            setDeleteModalOpen(false);
-            setNoteToDelete(null);
-            loadNotes();
-        }
-    };
-
-    const handleExportPDF = () => {
-        if (!selectedNote) return;
-
-        // Create an invisible iframe
-        const iframe = document.createElement('iframe');
-        iframe.style.display = 'none';
-        document.body.appendChild(iframe);
-
-        // Construct clean HTML with minimal styling
-        const htmlContent = `
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>${selectedNote.title}</title>
-                <style>
-                    body {
-                        font-family: 'Helvetica', 'Arial', sans-serif;
-                        line-height: 1.6;
-                        color: #000;
-                        padding: 40px;
-                        margin: 0;
-                    }
-                    h1 {
-                        font-size: 24px;
-                        border-bottom: 2px solid #eee;
-                        padding-bottom: 10px;
-                        margin-bottom: 20px;
-                    }
-                    h2 { font-size: 20px; margin-top: 20px; }
-                    ul, ol { margin-left: 20px; margin-bottom: 15px; }
-                    p { margin-bottom: 15px; }
-                    blockquote {
-                        border-left: 4px solid #ccc;
-                        margin: 10px 0;
-                        padding-left: 15px;
-                        font-style: italic;
-                        color: #555;
-                    }
-                </style>
-            </head>
-            <body>
-                <h1>${selectedNote.title}</h1>
-                <div class="content">
-                    ${selectedNote.content}
-                </div>
-            </body>
-            </html>
-        `;
-
-        // Write content to iframe and print
-        const iframeDoc = iframe.contentWindow.document;
-        iframeDoc.open();
-        iframeDoc.write(htmlContent);
-        iframeDoc.close();
-
-        // Wait for content (e.g. images) to be "ready" enough, 
-        // though strictly we just have text. Small timeout for safety.
-        setTimeout(() => {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-            // Remove iframe after printing (give it a moment)
-            setTimeout(() => {
-                document.body.removeChild(iframe);
-            }, 1000);
-        }, 500);
-    };
-
-    const execCmd = (command) => {
-        document.execCommand(command, false, null);
-    };
+            e.stopPropagation();
+            if (e.key === 'Escape') { setListening(false); return; }
+            if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+            if (!e.ctrlKey && !e.altKey && !e.metaKey) { setMsg('Use Ctrl or Alt with a key.'); return; }
+            const key = KEY_NAMES[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : e.key);
+            const acc = [e.ctrlKey || e.metaKey ? 'CommandOrControl' : null, e.altKey ? 'Alt' : null, e.shiftKey ? 'Shift' : null, key].filter(Boolean).join('+');
+            setListening(false);
+            const ok = await onChange(acc);
+            setMsg(ok ? '' : `${prettyKeys(acc)} is taken by another app. Try another.`);
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [listening, onChange]);
 
     return (
-        <div className="notes-container">
-            <div className={`notes-sidebar glass-panel ${isEditing ? 'hidden-mobile' : ''}`}>
-                <div className="sidebar-header">
-                    <h2 style={{ margin: 0 }}>Notes</h2>
-                    <Button onClick={handleCreate}>+ New</Button>
-                </div>
+        <div className="nt-hotkey">
+            <span className="nt-hotkey-label"><Keyboard size={13} /> Capture from anywhere</span>
+            <button type="button" className={`nt-hotkey-btn ${listening ? 'is-listening' : ''}`} onClick={() => { setMsg(''); setListening(true); }} title="Click, then press a new shortcut">
+                {listening ? 'Press keys… (Esc cancels)' : prettyKeys(value)}
+            </button>
+            {msg && <span className="nt-hotkey-msg">{msg}</span>}
+        </div>
+    );
+};
 
-                {/* Search Bar */}
-                <div className="notes-search">
-                    <input
-                        type="text"
-                        placeholder="🔍 Search notes..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="search-input"
-                    />
-                </div>
+/* ---------- Page ---------- */
 
-                <div className="notes-list">
-                    {filteredNotes.length === 0 ? (
-                        <div className="no-notes">{searchQuery ? 'No matching notes' : 'No notes yet'}</div>
-                    ) : (
-                        filteredNotes.map(note => {
-                            const isPinned = pinnedNotes.includes(note.id);
-                            const preview = note.content.replace(/<[^>]*>/g, '').substring(0, 60);
-                            return (
-                                <div
-                                    key={note.id}
-                                    className={`note-item ${selectedNote?.id === note.id ? 'active' : ''} ${isPinned ? 'pinned' : ''}`}
-                                    onClick={() => handleSelect(note)}
-                                >
-                                    <button
-                                        onClick={(e) => { e.stopPropagation(); togglePin(note.id); }}
-                                        className="pin-btn"
-                                        title={isPinned ? 'Unpin' : 'Pin to top'}
-                                    >
-                                        <Pin size={14} fill={isPinned ? "currentColor" : "none"} />
-                                    </button>
-                                    <div className="note-item-content">
-                                        <div className="note-item-title">{note.title}</div>
-                                        <div className="note-item-preview">{preview}...</div>
-                                        <div className="note-item-date">{new Date(note.updated_at).toLocaleDateString()}</div>
-                                    </div>
-                                    <button onClick={(e) => handleDelete(e, note.id)} className="delete-btn">×</button>
-                                </div>
-                            );
-                        })
+const Notes = () => {
+    const navigate = useNavigate();
+    const [params, setParams] = useSearchParams();
+    const { showToast } = useToast();
+    const confirm = useConfirm();
+    const { tasks, addTask } = useTasks();
+    const { goals } = useGoals();
+    const { settings, updateSettings } = useSettings();
+    const hotkey = settings.notes?.captureHotkey || DEFAULT_CAPTURE_HOTKEY;
+
+    const [notes, setNotes] = useState([]);
+    const [labels, setLabels] = useState([]);
+    const [events, setEvents] = useState([]);
+    const [loaded, setLoaded] = useState(false);
+    const [view, setView] = useState(() => read('notes_view', 'all'));
+    const [layout, setLayout] = useState(() => read('notes_layout', 'list'));
+    const [sort, setSort] = useState(() => read('notes_sort', 'edited'));
+    const [selectedId, setSelectedId] = useState(null);
+    const [search, setSearch] = useState('');
+    const [focusMode, setFocusMode] = useState(false);
+    const [capture, setCapture] = useState('');
+    const [sortOpen, setSortOpen] = useState(null);       // { limit }
+    const [linkOpen, setLinkOpen] = useState(false);
+    const [pop, setPop] = useState(null);                 // 'labels' | 'color' | 'new'
+    const [saveState, setSaveState] = useState('saved');
+    const [labelEdit, setLabelEdit] = useState(null);     // { id, name } | { id: null, name }
+    const [resurfaceHidden, setResurfaceHidden] = useState(() => read('notes_resurface_hidden', null) === todayKey());
+    const pending = useRef(null);
+    const timer = useRef(null);
+    const captureRef = useRef(null);
+
+    useEffect(() => write('notes_view', view), [view]);
+    useEffect(() => write('notes_layout', layout), [layout]);
+    useEffect(() => write('notes_sort', sort), [sort]);
+
+    const load = useCallback(async () => {
+        const [n, l] = await Promise.all([noteService.getAll(), noteService.getLabels()]);
+        setNotes(n);
+        setLabels(l);
+        setLoaded(true);
+    }, []);
+    useEffect(() => { load(); calendarService.getEvents().then(e => setEvents(e || [])); }, [load]);
+    useEffect(() => onNotesChanged(load), [load]);
+
+    // Open a note from a link elsewhere (/notes?note=<id>).
+    useEffect(() => {
+        const id = params.get('note');
+        if (!id || !loaded) return;
+        const n = notes.find(x => x.id === id);
+        if (n) {
+            setView(n.trashed_at ? 'trash' : n.archived ? 'archive' : 'all');
+            setSelectedId(id);
+        }
+        setParams({}, { replace: true });
+    }, [params, loaded, notes, setParams]);
+
+    // /notes?capture=1 (from the command palette, NAV-2) jumps to the Inbox capture box.
+    useEffect(() => {
+        if (params.get('capture') !== '1' || !loaded) return;
+        setParams({}, { replace: true });
+        setView('all');
+        setTimeout(() => captureRef.current?.focus(), 80);
+    }, [params, loaded, setParams]);
+
+    /* ---------- Saving (autosave 600 ms after typing stops) ---------- */
+
+    const flush = useCallback(async () => {
+        clearTimeout(timer.current);
+        const p = pending.current;
+        if (!p) return;
+        pending.current = null;
+        const { id, ...updates } = p;
+        await noteService.update(id, updates);
+        setNotes(prev => prev.map(n => (n.id === id ? {
+            ...n, ...updates,
+            plain_text: 'content' in updates ? htmlToText(updates.content) : n.plain_text,
+            updated_at: new Date().toISOString(),
+        } : n)));
+        setSaveState('saved');
+    }, []);
+
+    const queueSave = useCallback((id, patch) => {
+        pending.current = { ...(pending.current?.id === id ? pending.current : {}), id, ...patch };
+        setSaveState('saving');
+        clearTimeout(timer.current);
+        timer.current = setTimeout(flush, 600);
+    }, [flush]);
+
+    useEffect(() => () => { flush(); }, [flush]);
+
+    const selected = notes.find(n => n.id === selectedId) || null;
+
+    /** Switch notes; an empty note left behind is removed so it doesn't clutter the list. */
+    const select = async (id) => {
+        await flush();
+        const prev = notes.find(n => n.id === selectedId);
+        if (prev && prev.id !== id && prev.kind !== 'sketch' && !prev.title?.trim() && !htmlToText(prev.content).trim() && !firstImage(prev.content) && !prev.links.length) {
+            await noteService.deleteForever(prev.id);
+            setNotes(list => list.filter(n => n.id !== prev.id));
+        }
+        setSelectedId(id);
+    };
+
+    /* ---------- Views ---------- */
+
+    const live = notes.filter(n => !n.trashed_at);
+    const counts = {
+        inbox: live.filter(n => n.inbox && !n.archived).length,
+        all: live.filter(n => !n.archived).length,
+        sketches: live.filter(n => !n.archived && (n.kind === 'sketch' || /data-sketch/.test(n.content || ''))).length,
+        archive: live.filter(n => n.archived).length,
+        trash: notes.filter(n => n.trashed_at).length,
+    };
+    const labelCount = (id) => live.filter(n => !n.archived && n.labelIds.includes(id)).length;
+
+    const shown = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        let list;
+        if (q) {
+            list = live.filter(n => (n.title || '').toLowerCase().includes(q) || (n.plain_text || '').toLowerCase().includes(q)
+                || n.labelIds.some(id => labels.find(l => l.id === id)?.name.toLowerCase().includes(q)));
+        } else if (view === 'inbox') list = live.filter(n => n.inbox && !n.archived);
+        else if (view === 'sketches') list = live.filter(n => !n.archived && (n.kind === 'sketch' || /data-sketch/.test(n.content || '')));
+        else if (view === 'archive') list = live.filter(n => n.archived);
+        else if (view === 'trash') list = notes.filter(n => n.trashed_at);
+        else if (view.startsWith('label:')) list = live.filter(n => !n.archived && n.labelIds.includes(view.slice(6)));
+        else list = live.filter(n => !n.archived);
+        const by = {
+            edited: (a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''),
+            created: (a, b) => (b.created_at || '').localeCompare(a.created_at || ''),
+            title: (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' }),
+        }[sort];
+        return [...list].sort((a, b) => (view !== 'trash' ? (b.pinned || 0) - (a.pinned || 0) : 0) || by(a, b));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [notes, labels, view, sort, search]);
+
+    const viewTitle = search.trim() ? 'Search results'
+        : view === 'inbox' ? 'Inbox' : view === 'sketches' ? 'Sketches' : view === 'archive' ? 'Archive' : view === 'trash' ? 'Trash'
+            : view.startsWith('label:') ? (labels.find(l => l.id === view.slice(6))?.name || 'Label') : 'All notes';
+
+    const resurface = useMemo(() => {
+        if (resurfaceHidden || search) return null;
+        const pool = live.filter(n => !n.archived && !n.inbox && n.updated_at && differenceInCalendarDays(new Date(), parseISO(n.updated_at)) >= 14 && (n.title || n.plain_text));
+        if (!pool.length) return null;
+        const seed = todayKey().split('-').reduce((s, x) => s * 31 + Number(x), 7);
+        return pool[seed % pool.length];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [notes, resurfaceHidden, search]);
+
+    /* ---------- Create ---------- */
+
+    const createNote = async ({ title = '', content = '', kind = 'note', sketch = null } = {}) => {
+        await flush();
+        const labelIds = view.startsWith('label:') ? [view.slice(6)] : [];
+        const id = await noteService.create({ title, content, kind, sketch, labelIds });
+        await load();
+        if (['trash', 'archive', 'inbox'].includes(view) || (view === 'sketches' && kind !== 'sketch')) setView('all');
+        setSearch('');
+        setSelectedId(id);
+        setPop(null);
+    };
+
+    const submitCapture = async () => {
+        const t = capture.trim();
+        if (!t) return;
+        const { title, content } = captureToNote(t);
+        await noteService.create({ title, content, inbox: 1 });
+        setCapture('');
+        await load();
+        showToast('Saved to Inbox. Sort it later.', 'success');
+    };
+
+    /* ---------- Note actions ---------- */
+
+    const patchNote = async (note, updates, { touch = false, reload = true } = {}) => {
+        await noteService.update(note.id, updates, { touch });
+        if (reload) await load();
+    };
+
+    // Trash is already reversible; the toast makes it one click (UI-1).
+    const trashNote = async (note) => {
+        await flush();
+        await deleteWithUndo({
+            message: 'Moved to Trash. Kept for 30 days.',
+            remove: async () => {
+                await noteService.trash(note.id);
+                if (selectedId === note.id) setSelectedId(null);
+                await load();
+            },
+            restore: async () => { await noteService.restore(note.id); await load(); },
+        });
+    };
+
+    // Costly: gone for good, so confirm. Keep in Trash is the gentler path.
+    const deleteNoteForever = async (note) => {
+        const ok = await confirm({
+            title: `Delete “${note.title?.trim() || 'Untitled'}” forever?`,
+            body: "It is removed from the Trash, with its labels and links. This can't be undone.",
+            tone: 'danger',
+            confirmLabel: 'Delete forever',
+            cancelLabel: 'Keep in Trash',
+        });
+        if (!ok) return;
+        await noteService.deleteForever(note.id);
+        setSelectedId(null);
+        await load();
+        showToast('Note deleted forever.', 'info');
+    };
+
+    const emptyTrash = async () => {
+        const n = notes.filter(x => x.trashed_at).length;
+        if (!n) return;
+        const ok = await confirm({
+            title: 'Empty the Trash?',
+            body: `${n} ${n === 1 ? 'note' : 'notes'} will be deleted forever. This can't be undone.`,
+            tone: 'danger',
+            confirmLabel: 'Empty trash',
+            cancelLabel: 'Keep in Trash',
+        });
+        if (!ok) return;
+        await noteService.emptyTrash();
+        setSelectedId(null);
+        await load();
+        showToast('Trash emptied.', 'info');
+    };
+
+    const removeLink = async (chip) => {
+        const captured = await noteService.captureLink(chip.id);
+        await deleteWithUndo({
+            message: 'Link removed.',
+            remove: async () => { await noteService.removeLink(chip.id); await load(); },
+            restore: async () => { await noteService.restoreCaptured(captured); await load(); },
+        });
+    };
+
+    const archiveNote = async (note) => {
+        await flush();
+        await patchNote(note, { archived: note.archived ? 0 : 1, inbox: 0 });
+        if (!note.archived && selectedId === note.id && view !== 'archive') setSelectedId(null);
+        showToast(note.archived ? 'Back in your notes' : 'Archived', 'info');
+    };
+
+    const toggleLabel = async (note, labelId) => {
+        const next = note.labelIds.includes(labelId) ? note.labelIds.filter(x => x !== labelId) : [...note.labelIds, labelId];
+        await noteService.setNoteLabels(note.id, next);
+        await load();
+    };
+
+    const sendTaskItem = async (text) => {
+        if (!selected) return;
+        const task = await addTask({ title: text, category: 'Inbox', priority: 1, description: `From note "${selected.title || 'Untitled'}".` });
+        if (task?.id) await noteService.addLink(selected.id, 'task', task.id);
+        await load();
+        showToast(`Sent to Tasks (Inbox): ${text}`, 'success');
+    };
+
+    const linkTo = async (type, id) => {
+        if (!selected) return;
+        await noteService.addLink(selected.id, type, id);
+        await load();
+        setLinkOpen(false);
+    };
+
+    /* ---------- Labels ---------- */
+
+    const saveLabel = async () => {
+        const name = labelEdit?.name.trim();
+        if (!name) { setLabelEdit(null); return; }
+        if (labelEdit.id) await noteService.renameLabel(labelEdit.id, name);
+        else {
+            const id = await noteService.createLabel(name);
+            if (labelEdit.attachTo) await noteService.setNoteLabels(labelEdit.attachTo.id, [...labelEdit.attachTo.labelIds, id]);
+        }
+        setLabelEdit(null);
+        await load();
+    };
+
+    // Small and reversible: the label is removed from its notes, and Undo puts it back on the same ones.
+    const deleteLabel = async (label) => {
+        const captured = await noteService.captureLabel(label.id);
+        const n = captured.find(c => c.table === 'note_labels')?.rows.length || 0;
+        await deleteWithUndo({
+            message: `Label "${label.name}" deleted${n ? `, removed from ${n} ${n === 1 ? 'note' : 'notes'}` : ''}.`,
+            remove: async () => {
+                await noteService.deleteLabel(label.id);
+                if (view === `label:${label.id}`) setView('all');
+                await load();
+            },
+            restore: async () => { await noteService.restoreCaptured(captured); await load(); },
+        });
+    };
+
+    /* ---------- Inbox sorting ---------- */
+
+    const inboxNotes = useMemo(() => live.filter(n => n.inbox && !n.archived).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '')), [notes]); // eslint-disable-line react-hooks/exhaustive-deps
+    const activeGoals = goals.filter(g => goalStatus(g) === 'active');
+
+    const sortKeep = async (note, { labelIds, goalId }) => {
+        await noteService.setNoteLabels(note.id, labelIds);
+        if (goalId) await noteService.addLink(note.id, 'goal', goalId);
+        await noteService.update(note.id, { inbox: 0 }, { touch: false });
+        await load();
+    };
+    const sortTask = async (note, { labelIds, goalId }) => {
+        const task = await addTask({ title: note.title || snippet(note.plain_text, '', 80) || 'Untitled', description: note.plain_text || '', category: 'Inbox', priority: 1 });
+        await noteService.setNoteLabels(note.id, labelIds);
+        if (task?.id) await noteService.addLink(note.id, 'task', task.id);
+        if (goalId) await noteService.addLink(note.id, 'goal', goalId);
+        await noteService.update(note.id, { inbox: 0, archived: 1 }, { touch: false });
+        await load();
+    };
+    const sortArchive = async (note) => { await noteService.update(note.id, { inbox: 0, archived: 1 }, { touch: false }); await load(); };
+    const sortDelete = (note) => trashNote(note);
+
+    /* ---------- Hotkey ---------- */
+
+    const changeHotkey = useCallback(async (acc) => {
+        const ok = await setCaptureHotkey(acc);
+        if (ok) {
+            updateSettings({ notes: { ...(settings.notes || {}), captureHotkey: acc } });
+            showToast(`Capture shortcut: ${prettyKeys(acc)}`, 'success');
+        } else {
+            await setCaptureHotkey(hotkey); // keep the old one working
+        }
+        return ok;
+    }, [settings.notes, hotkey, updateSettings, showToast]);
+
+    useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape' && focusMode) setFocusMode(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [focusMode]);
+
+    /* ---------- Render helpers ---------- */
+
+    const linkChips = (note) => note.links.map(l => {
+        if (l.target_type === 'goal') {
+            const g = goals.find(x => x.id === l.target_id);
+            return { id: l.id, icon: <Target size={12} />, label: g ? `${g.emoji || '🎯'} ${g.title}` : 'Goal (deleted)', go: g ? () => navigate(`/goals/${g.id}`) : null };
+        }
+        if (l.target_type === 'task') {
+            const t = tasks.find(x => x.id === l.target_id);
+            return { id: l.id, icon: <CheckSquare size={12} />, label: t ? t.title : 'Task (done or removed)', go: () => navigate('/tasks'), done: t?.status === 'completed' };
+        }
+        if (l.target_type === 'event') {
+            const ev = events.find(x => x.id === l.target_id);
+            return { id: l.id, icon: <CalendarDays size={12} />, label: ev ? ev.title : 'Event', go: () => navigate('/calendar') };
+        }
+        return null;
+    }).filter(Boolean);
+
+    const backlinks = selected ? live.filter(n => n.id !== selected.id && (n.content || '').includes(`note://${selected.id}`)) : [];
+    const editing = Boolean(selected);
+    const showBoardGrid = layout === 'board' && !selected;
+
+    const NavItem = ({ id, icon, label, count, extra }) => (
+        <button type="button" className={`nt-nav-item ${view === id && !search ? 'is-on' : ''}`} onClick={() => { setSearch(''); setView(id); }}>
+            {icon}<span className="nt-nav-label">{label}</span>{extra}{count > 0 && <span className="nt-nav-count">{count}</span>}
+        </button>
+    );
+
+    const NoteRow = ({ n }) => {
+        const img = firstImage(n.content);
+        return (
+            <li>
+                <button type="button" className={`nt-row ${selectedId === n.id ? 'is-on' : ''} ${n.color ? `nt-c gl-c-${n.color}` : ''}`} onClick={() => select(n.id)}>
+                    <span className="nt-row-top">
+                        {n.pinned ? <Pin size={12} className="nt-row-pin" /> : null}
+                        {n.kind === 'sketch' && <PenTool size={12} className="nt-row-kind" />}
+                        <span className="nt-row-title"><Highlight text={n.title || 'Untitled'} q={search.trim()} /></span>
+                        <span className="nt-row-date">{ago(n.updated_at)}</span>
+                    </span>
+                    {n.plain_text ? <span className="nt-row-snip"><Highlight text={snippet(n.plain_text, search.trim())} q={search.trim()} /></span>
+                        : img ? <img className="nt-row-img" src={img} alt="" /> : <span className="nt-row-snip is-empty">No text</span>}
+                    {n.labelIds.length > 0 && (
+                        <span className="nt-row-labels">{n.labelIds.map(id => labels.find(l => l.id === id)).filter(Boolean).map(l => <span key={l.id}>{l.name}</span>)}</span>
                     )}
-                </div>
-            </div>
+                </button>
+            </li>
+        );
+    };
 
-            <div className={`note-editor glass-panel ${!isEditing ? 'hidden-mobile' : ''}`}>
-                {isEditing ? (
-                    <>
-                        <div className="editor-header">
-                            <button
-                                className="mobile-only back-btn-mini"
-                                onClick={() => setIsEditing(false)}
-                                style={{ display: 'none', marginRight: '10px' }}
-                            >
-                                ←
-                            </button>
-                            <Input
-                                value={editTitle}
-                                onChange={e => {
-                                    setEditTitle(e.target.value);
-                                    triggerAutoSave(e.target.value, editorRef.current?.innerHTML || '');
-                                }}
-                                placeholder="Note Title"
-                                onKeyDown={handleTitleKeyDown}
-                                style={{
-                                    fontSize: '1.5rem',
-                                    fontWeight: 'bold',
-                                    border: 'none',
-                                    background: 'transparent',
-                                    padding: '5px',
-                                    flex: 1
-                                }}
-                            />
-                            <div className="editor-actions">
-                                <span className={`save-status ${saveStatus}`} title={
-                                    saveStatus === 'saving' ? 'Saving...' :
-                                    saveStatus === 'saved' ? 'Saved' :
-                                    saveStatus === 'unsaved' ? 'Unsaved changes' : ''
-                                }>
-                                    {saveStatus === 'saving' && <CloudUpload size={16} />}
-                                    {saveStatus === 'saved' && <Check size={16} />}
-                                    {saveStatus === 'unsaved' && <CloudOff size={16} />}
-                                </span>
-                                <Button onClick={handleSave} variant="primary" style={{ padding: '5px 15px', fontSize: '0.9rem' }}>Save & Close</Button>
-                                <div className="dropdown" style={{ position: 'relative', display: 'inline-block' }}>
-                                    <button className="icon-btn" style={{ fontSize: '1.2rem', cursor: 'pointer', background: 'none', border: 'none', padding: '5px', color: 'var(--text-color)' }}>⋮</button>
-                                    <div className="dropdown-content">
-                                        <button onClick={handleExportPDF}>Export PDF</button>
-                                        <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)', padding: '0 12px 5px' }}>(save before export)</div>
-                                        <button onClick={(e) => handleDelete(e, selectedNote.id)} style={{ color: 'red' }}>Delete</button>
+    const NoteCard = ({ n }) => {
+        const img = firstImage(n.content);
+        return (
+            <button type="button" className={`nt-card ${n.color ? `nt-c gl-c-${n.color}` : ''}`} onClick={() => select(n.id)}>
+                {n.pinned ? <Pin size={13} className="nt-card-pin" /> : null}
+                {img && <img src={img} alt="" className="nt-card-img" />}
+                <strong className="nt-card-title"><Highlight text={n.title || 'Untitled'} q={search.trim()} /></strong>
+                {n.plain_text && <span className="nt-card-text">{snippet(n.plain_text, search.trim(), 260)}</span>}
+                <span className="nt-card-foot">
+                    {n.labelIds.map(id => labels.find(l => l.id === id)).filter(Boolean).map(l => <span key={l.id} className="nt-card-label">{l.name}</span>)}
+                    <span className="nt-card-date">{ago(n.updated_at)}</span>
+                </span>
+            </button>
+        );
+    };
+
+    /* ---------- Render ---------- */
+
+    return (
+        <div className={`gl-page nt-page ${focusMode ? 'is-focus' : ''} layout-${layout} ${selected ? 'has-sel' : ''}`}>
+            {/* Left: navigation */}
+            <nav className="nt-nav" aria-label="Notes">
+                <NavItem id="inbox" icon={<Inbox size={16} />} label="Inbox" count={counts.inbox}
+                    extra={counts.inbox > 0 && <span className="nt-nav-sort" role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setSortOpen({ limit: null }); }}>Sort</span>} />
+                <NavItem id="all" icon={<FileText size={16} />} label="All notes" count={counts.all} />
+                <NavItem id="sketches" icon={<PenTool size={16} />} label="Sketches" count={counts.sketches} />
+
+                <div className="nt-nav-head">
+                    <span className="tk-eyebrow">Labels</span>
+                    <button type="button" className="tk-icon-btn" onClick={() => setLabelEdit({ id: null, name: '' })} aria-label="New label" title="New label"><Plus size={14} /></button>
+                </div>
+                {labels.length === 0 && !labelEdit && <p className="nt-nav-hint">Labels work like folders, but a note can have several.</p>}
+                {labels.map(l => (
+                    labelEdit?.id === l.id ? (
+                        <input key={l.id} className="gl-input nt-label-input" value={labelEdit.name} autoFocus maxLength={30}
+                            onChange={(e) => setLabelEdit({ ...labelEdit, name: e.target.value })}
+                            onKeyDown={(e) => { if (e.key === 'Enter') saveLabel(); if (e.key === 'Escape') setLabelEdit(null); }} onBlur={saveLabel} />
+                    ) : (
+                        <div key={l.id} className="nt-label-row">
+                            <NavItem id={`label:${l.id}`} icon={<Tag size={15} />} label={l.name} count={labelCount(l.id)} />
+                            <span className="nt-label-actions">
+                                <button type="button" onClick={() => setLabelEdit({ id: l.id, name: l.name })} aria-label={`Rename ${l.name}`}><Pencil size={12} /></button>
+                                <button type="button" onClick={() => deleteLabel(l)} aria-label={`Delete ${l.name}`}><X size={12} /></button>
+                            </span>
+                        </div>
+                    )
+                ))}
+                {labelEdit && !labelEdit.id && !labelEdit.attachTo && (
+                    <input className="gl-input nt-label-input" value={labelEdit.name} autoFocus maxLength={30} placeholder="Label name"
+                        onChange={(e) => setLabelEdit({ ...labelEdit, name: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') saveLabel(); if (e.key === 'Escape') setLabelEdit(null); }} onBlur={saveLabel} />
+                )}
+
+                <div className="nt-nav-sep" />
+                <NavItem id="archive" icon={<Archive size={16} />} label="Archive" count={counts.archive} />
+                <NavItem id="trash" icon={<Trash2 size={16} />} label="Trash" count={counts.trash} />
+
+                <div className="nt-nav-bottom">
+                    {capabilities.captureHotkey && <HotkeySetting value={hotkey} onChange={changeHotkey} />}
+                    <button type="button" className="nt-voice" disabled title="Voice capture arrives with the speech engine (VA-1)"><Mic size={13} /> Voice capture <span className="gl-soon">Soon</span></button>
+                </div>
+            </nav>
+
+            {/* Middle: list (or the board grid) */}
+            <section className={`nt-list ${showBoardGrid ? 'is-board' : ''}`} aria-label={viewTitle}>
+                <header className="nt-list-head">
+                    <div className="nt-list-titlerow">
+                        <h1 className="nt-list-title">{viewTitle}</h1>
+                        <div className="nt-list-tools">
+                            <div className="gl-seg" role="radiogroup" aria-label="Layout">
+                                <button type="button" role="radio" aria-checked={layout === 'list'} className={`gl-seg-btn ${layout === 'list' ? 'is-on' : ''}`} onClick={() => setLayout('list')} title="List"><LayoutList size={14} /></button>
+                                <button type="button" role="radio" aria-checked={layout === 'board'} className={`gl-seg-btn ${layout === 'board' ? 'is-on' : ''}`} onClick={() => { setLayout('board'); }} title="Board"><LayoutGrid size={14} /></button>
+                            </div>
+                            <div className="nt-new-wrap">
+                                <button type="button" className="tk-btn tk-btn-primary" onClick={() => setPop(pop === 'new' ? null : 'new')} aria-expanded={pop === 'new'}>
+                                    <Plus size={15} /> New <ChevronDown size={13} />
+                                </button>
+                                {pop === 'new' && (
+                                    <div className="nt-pop nt-new-pop" onMouseLeave={() => setPop(null)}>
+                                        <button type="button" onClick={() => createNote()}><FileText size={15} /> Blank note</button>
+                                        <button type="button" onClick={() => createNote({ title: 'Sketch', kind: 'sketch', sketch: '[]' })}><PenTool size={15} /> Sketch</button>
+                                        <span className="nt-pop-sub">From a template</span>
+                                        {NOTE_TEMPLATES.filter(t => t.id !== 'blank').map(t => (
+                                            <button key={t.id} type="button" onClick={() => { const f = fillTemplate(t); createNote({ title: f.title, content: f.html }); }}>
+                                                <span className="nt-pop-emoji">{t.emoji}</span> {t.name}
+                                            </button>
+                                        ))}
                                     </div>
-                                </div>
+                                )}
                             </div>
                         </div>
-
-                        <div className="editor-toolbar">
-                            <button onClick={() => execCmd('bold')} className="toolbar-btn" title="Bold"><b>B</b></button>
-                            <button onClick={() => execCmd('italic')} className="toolbar-btn" title="Italic"><i>I</i></button>
-                            <button onClick={() => execCmd('underline')} className="toolbar-btn" title="Underline"><u>U</u></button>
-                            <div className="toolbar-separator"></div>
-                            <button onClick={() => execCmd('insertUnorderedList')} className="toolbar-btn" title="List">•</button>
-                            <button onClick={() => execCmd('formatBlock', 'blockquote')} className="toolbar-btn" title="Quote">"</button>
+                    </div>
+                    <div className="nt-search">
+                        <Search size={14} />
+                        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes" aria-label="Search all notes and labels" title="Searches all notes and labels" />
+                        {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear search"><X size={13} /></button>}
+                        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+                            {SORTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+                        </select>
+                    </div>
+                    {view !== 'trash' && view !== 'archive' && (
+                        <div className="nt-capture">
+                            <Inbox size={14} />
+                            <input
+                                ref={captureRef}
+                                value={capture}
+                                onChange={(e) => setCapture(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') submitCapture(); }}
+                                placeholder="Quick capture to Inbox… press Enter"
+                                aria-label="Quick capture"
+                            />
+                            {capture.trim() && <CornerDownLeft size={13} />}
                         </div>
+                    )}
+                </header>
 
-                        <div
-                            id="printable-note"
-                            className="editor-content"
-                            contentEditable
-                            ref={editorRef}
-                            onInput={(e) => triggerAutoSave(editTitle, e.currentTarget.innerHTML)}
-                            placeholder="Start typing..."
-                        ></div>
+                <div className="nt-list-body">
+                    {view === 'inbox' && !search && counts.inbox > INBOX_NUDGE && (
+                        <div className="nt-banner">
+                            <span>Your Inbox has {counts.inbox} notes. Sort 5 in about 2 minutes?</span>
+                            <button type="button" className="tk-btn tk-btn-soft" onClick={() => setSortOpen({ limit: 5 })}>Sort 5</button>
+                        </div>
+                    )}
+                    {view === 'inbox' && !search && counts.inbox > 0 && counts.inbox <= INBOX_NUDGE && (
+                        <div className="nt-banner is-quiet">
+                            <span>Captures wait here until you decide where they go.</span>
+                            <button type="button" className="tk-btn tk-btn-soft" onClick={() => setSortOpen({ limit: null })}>Sort inbox</button>
+                        </div>
+                    )}
+                    {view === 'trash' && counts.trash > 0 && (
+                        <div className="nt-banner is-quiet">
+                            <span>Notes stay here for 30 days, then they're deleted.</span>
+                            <button type="button" className="tk-btn tk-btn-ghost cl-danger-text" onClick={emptyTrash}>Empty trash</button>
+                        </div>
+                    )}
+                    {resurface && (view === 'all' || view === 'inbox') && (
+                        <div className="nt-resurface">
+                            <span className="tk-eyebrow"><Sparkles size={12} /> From your notes · {formatDistanceToNowStrict(parseISO(resurface.updated_at))} ago</span>
+                            <button type="button" onClick={() => select(resurface.id)}>
+                                <strong>{resurface.title || 'Untitled'}</strong>
+                                <span>{snippet(resurface.plain_text, '', 110)}</span>
+                            </button>
+                            <button type="button" className="tk-icon-btn nt-resurface-x" onClick={() => { write('notes_resurface_hidden', todayKey()); setResurfaceHidden(true); }} aria-label="Hide for today"><X size={13} /></button>
+                        </div>
+                    )}
+
+                    {loaded && shown.length === 0 ? (
+                        <div className="nt-empty">
+                            {search ? <p>No notes match "{search}".</p>
+                                : view === 'inbox' ? <><span>📥</span><p><strong>Inbox zero.</strong> Capture anything with the box above or {prettyKeys(hotkey)} from anywhere.</p></>
+                                    : view === 'trash' ? <p>Trash is empty.</p>
+                                        : view === 'archive' ? <p>Nothing archived. Archive notes you're done with but want to keep.</p>
+                                            : <><span>📝</span><p>No notes here yet.</p><button type="button" className="tk-btn tk-btn-primary" onClick={() => createNote()}><Plus size={14} /> New note</button></>}
+                        </div>
+                    ) : showBoardGrid ? (
+                        <div className="nt-board">{shown.map(n => <NoteCard key={n.id} n={n} />)}</div>
+                    ) : (
+                        <ul className="nt-rows">{shown.map(n => <NoteRow key={n.id} n={n} />)}</ul>
+                    )}
+                </div>
+            </section>
+
+            {/* Right: editor */}
+            <section className={`nt-detail ${showBoardGrid ? 'is-hidden' : ''}`} aria-label="Note">
+                {editing ? (
+                    <>
+                        <header className="nt-detail-head">
+                            {layout === 'board' && !focusMode && (
+                                <button type="button" className="tk-icon-btn" onClick={() => select(null)} aria-label="Back to board"><ArrowLeft size={17} /></button>
+                            )}
+                            <input
+                                key={selected.id}
+                                className="nt-title"
+                                defaultValue={selected.title}
+                                placeholder="Untitled"
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    setNotes(prev => prev.map(n => (n.id === selected.id ? { ...n, title: v } : n)));
+                                    queueSave(selected.id, { title: v });
+                                }}
+                                disabled={Boolean(selected.trashed_at)}
+                                aria-label="Title"
+                            />
+                            <span className={`nt-saved ${saveState}`}>{saveState === 'saving' ? 'Saving…' : <><Check size={12} /> Saved</>}</span>
+                            {selected.trashed_at ? (
+                                <>
+                                    <button type="button" className="tk-btn tk-btn-ghost" onClick={async () => { await noteService.restore(selected.id); await load(); }}><RotateCcw size={14} /> Restore</button>
+                                    <button type="button" className="tk-btn tk-btn-ghost cl-danger-text" onClick={() => deleteNoteForever(selected)}><Trash2 size={14} /> Delete forever</button>
+                                </>
+                            ) : (
+                                <div className="nt-actions">
+                                    <button type="button" className="tk-icon-btn" onClick={() => patchNote(selected, { pinned: selected.pinned ? 0 : 1 })} title={selected.pinned ? 'Unpin' : 'Pin to top'} aria-pressed={Boolean(selected.pinned)}>
+                                        {selected.pinned ? <PinOff size={16} /> : <Pin size={16} />}
+                                    </button>
+                                    <span className="nt-pop-wrap">
+                                        <button type="button" className="tk-icon-btn" onClick={() => setPop(pop === 'labels' ? null : 'labels')} title="Labels"><Tag size={16} /></button>
+                                        {pop === 'labels' && (
+                                            <div className="nt-pop" onMouseLeave={() => setPop(null)}>
+                                                <span className="nt-pop-sub">Labels</span>
+                                                {labels.map(l => (
+                                                    <label key={l.id} className="cl-check nt-pop-check">
+                                                        <input type="checkbox" checked={selected.labelIds.includes(l.id)} onChange={() => toggleLabel(selected, l.id)} /> {l.name}
+                                                    </label>
+                                                ))}
+                                                <input className="gl-input" placeholder="New label, press Enter" maxLength={30}
+                                                    onKeyDown={async (e) => {
+                                                        if (e.key !== 'Enter' || !e.currentTarget.value.trim()) return;
+                                                        const id = await noteService.createLabel(e.currentTarget.value);
+                                                        await noteService.setNoteLabels(selected.id, [...selected.labelIds, id]);
+                                                        e.currentTarget.value = '';
+                                                        await load();
+                                                    }} />
+                                            </div>
+                                        )}
+                                    </span>
+                                    <span className="nt-pop-wrap">
+                                        <button type="button" className="tk-icon-btn" onClick={() => setPop(pop === 'color' ? null : 'color')} title="Color"><Palette size={16} /></button>
+                                        {pop === 'color' && (
+                                            <div className="nt-pop nt-colors" onMouseLeave={() => setPop(null)}>
+                                                {NOTE_COLORS.map(c => (
+                                                    <button key={c || 'none'} type="button" className={`nt-swatch ${c ? `gl-c-${c}` : 'is-none'} ${(selected.color || '') === c ? 'is-on' : ''}`}
+                                                        onClick={() => { patchNote(selected, { color: c || null }); setPop(null); }} aria-label={c || 'No color'} />
+                                                ))}
+                                            </div>
+                                        )}
+                                    </span>
+                                    <button type="button" className="tk-icon-btn" onClick={() => setLinkOpen(true)} title="Link to a goal or task"><Link2 size={16} /></button>
+                                    <button type="button" className="tk-icon-btn" onClick={() => setFocusMode(f => !f)} title={focusMode ? 'Exit focus mode (Esc)' : 'Focus mode'}>
+                                        {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                                    </button>
+                                    <button type="button" className="tk-icon-btn" onClick={() => archiveNote(selected)} title={selected.archived ? 'Unarchive' : 'Archive'}>
+                                        {selected.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+                                    </button>
+                                    <button type="button" className="tk-icon-btn" onClick={() => trashNote(selected)} title="Move to Trash"><Trash2 size={16} /></button>
+                                </div>
+                            )}
+                        </header>
+
+                        {(selected.inbox || selected.labelIds.length > 0 || selected.links.length > 0) && (
+                            <div className="nt-chips">
+                                {selected.inbox ? (
+                                    <button type="button" className="nt-chip is-inbox" onClick={() => patchNote(selected, { inbox: 0 })} title="Mark as sorted">
+                                        <Inbox size={12} /> In Inbox · Mark sorted
+                                    </button>
+                                ) : null}
+                                {selected.labelIds.map(id => labels.find(l => l.id === id)).filter(Boolean).map(l => (
+                                    <span key={l.id} className="nt-chip"><Tag size={11} /> {l.name}
+                                        <button type="button" onClick={() => toggleLabel(selected, l.id)} aria-label={`Remove ${l.name}`}><X size={11} /></button>
+                                    </span>
+                                ))}
+                                {linkChips(selected).map(ch => (
+                                    <span key={ch.id} className={`nt-chip is-link ${ch.done ? 'is-done' : ''}`}>
+                                        <button type="button" className="nt-chip-go" onClick={ch.go || undefined}>{ch.icon} {ch.label}</button>
+                                        <button type="button" onClick={() => removeLink(ch)} aria-label="Remove link"><X size={11} /></button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+
+                        {selected.kind === 'sketch' ? (
+                            <div className="nt-sketch-note">
+                                <SketchPad
+                                    key={selected.id}
+                                    initialStrokes={selected.sketch || '[]'}
+                                    onChange={(strokes) => {
+                                        const png = strokesToPng(strokes);
+                                        queueSave(selected.id, { sketch: JSON.stringify(strokes), content: `<p><img src="${png}" alt="Sketch"></p>` });
+                                    }}
+                                />
+                            </div>
+                        ) : (
+                            <NoteEditor
+                                key={selected.id}
+                                content={selected.content}
+                                currentId={selected.id}
+                                notes={live}
+                                onChange={(html) => queueSave(selected.id, { content: html })}
+                                onOpenNote={(id) => { const n = notes.find(x => x.id === id); if (n) { if (n.trashed_at) setView('trash'); select(id); } else showToast('That note was deleted.', 'info'); }}
+                                onSendTaskItem={sendTaskItem}
+                            />
+                        )}
+
+                        {backlinks.length > 0 && (
+                            <footer className="nt-backlinks">
+                                <span className="tk-eyebrow">Mentioned in</span>
+                                <div>{backlinks.map(b => <button key={b.id} type="button" onClick={() => select(b.id)}><FileText size={12} /> {b.title || 'Untitled'}</button>)}</div>
+                            </footer>
+                        )}
                     </>
                 ) : (
-                    <div className="empty-state">
-                        <p>Select a note or create a new one.</p>
+                    <div className="nt-placeholder">
+                        <span>🗒️</span>
+                        <h2>Pick a note, or start one</h2>
+                        <p>Capture now and sort later. Press <kbd>{prettyKeys(hotkey)}</kbd> anywhere in Windows for a quick note.</p>
+                        <div className="gl-empty-actions">
+                            <button type="button" className="tk-btn tk-btn-primary" onClick={() => createNote()}><Plus size={14} /> New note</button>
+                            <button type="button" className="tk-btn tk-btn-ghost" onClick={() => createNote({ title: 'Sketch', kind: 'sketch', sketch: '[]' })}><PenTool size={14} /> New sketch</button>
+                        </div>
                     </div>
                 )}
-            </div>
+            </section>
 
-            <Modal
-                isOpen={deleteModalOpen}
-                onClose={() => setDeleteModalOpen(false)}
-                title="Delete Note"
-            >
-                <div style={{ padding: '20px', textAlign: 'center' }}>
-                    <p style={{ marginBottom: '20px', color: 'var(--text-color)' }}>Are you sure you want to delete this note?</p>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
-                        <Button onClick={() => setDeleteModalOpen(false)} style={{ background: 'var(--card-bg)', color: 'var(--text-color)' }}>Cancel</Button>
-                        <Button onClick={confirmDelete} style={{ background: '#ff4444', color: 'white' }}>Delete</Button>
-                    </div>
-                </div>
-            </Modal>
+            <SortInbox
+                isOpen={Boolean(sortOpen)}
+                limit={sortOpen?.limit}
+                onClose={() => setSortOpen(null)}
+                inbox={inboxNotes}
+                labels={labels}
+                goals={activeGoals}
+                onKeep={sortKeep}
+                onTask={sortTask}
+                onArchive={sortArchive}
+                onDelete={sortDelete}
+                onCreateLabel={async (name) => { const id = await noteService.createLabel(name); await load(); return id; }}
+            />
 
-            <style>{`
-                .notes-container {
-                    display: flex;
-                    gap: 20px;
-                    height: calc(100vh - 100px);
-                    padding: 20px;
-                    overflow: hidden;
-                }
-
-                .notes-sidebar {
-                    width: 300px;
-                    min-width: 280px;
-                    display: flex;
-                    flex-direction: column;
-                    padding: 20px;
-                    box-sizing: border-box;
-                    overflow: hidden;
-                }
-
-                .sidebar-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 15px;
-                    flex-shrink: 0;
-                }
-
-                /* Search Bar */
-                .notes-search {
-                    margin-bottom: 15px;
-                    flex-shrink: 0;
-                }
-
-                .search-input {
-                    width: 100%;
-                    padding: 12px 15px;
-                    border-radius: 10px;
-                    border: 1px solid var(--border-color);
-                    background: var(--input-bg);
-                    color: var(--text-color);
-                    font-size: 0.9rem;
-                    outline: none;
-                    transition: all 0.2s;
-                    box-sizing: border-box;
-                }
-
-                .search-input:focus {
-                    border-color: var(--primary-color);
-                    background: var(--card-bg);
-                }
-
-                .search-input::placeholder {
-                    color: var(--text-color);
-                    opacity: 0.5;
-                }
-
-                .no-notes {
-                    text-align: center;
-                    padding: 30px;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                }
-
-                .notes-list {
-                    flex: 1;
-                    overflow-y: auto;
-                    overflow-x: hidden;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                    padding-right: 4px;
-                    margin-right: -4px;
-                }
-
-                .notes-list::-webkit-scrollbar {
-                    width: 4px;
-                }
-
-                .notes-list::-webkit-scrollbar-track {
-                    background: transparent;
-                }
-
-                .notes-list::-webkit-scrollbar-thumb {
-                    background: rgba(255, 255, 255, 0.15);
-                    border-radius: 2px;
-                }
-
-                .notes-list::-webkit-scrollbar-thumb:hover {
-                    background: rgba(255, 255, 255, 0.25);
-                }
-
-                .note-item {
-                    padding: 12px 15px;
-                    border-radius: 12px;
-                    background: var(--card-bg);
-                    cursor: pointer;
-                    transition: all 0.2s;
-                    position: relative;
-                    display: flex;
-                    align-items: flex-start;
-                    gap: 10px;
-                    border: 1px solid var(--border-color);
-                    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-                }
-
-                .note-item:hover {
-                    background: var(--nav-hover-bg);
-                    transform: translateY(-2px);
-                    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-                    border-color: var(--primary-color);
-                }
-
-                .note-item.pinned {
-                    border-left: 3px solid #ffc107;
-                    background: var(--card-elevated);
-                }
-
-                .pin-btn {
-                    background: none;
-                    border: none;
-                    font-size: 12px;
-                    cursor: pointer;
-                    opacity: 0;
-                    transition: all 0.2s;
-                    padding: 2px;
-                    flex-shrink: 0;
-                    color: var(--text-color);
-                }
-
-                .note-item:hover .pin-btn {
-                    opacity: 0.6;
-                }
-
-                .note-item.pinned .pin-btn {
-                    opacity: 1;
-                    color: #ffc107;
-                }
-
-                .pin-btn:hover {
-                    opacity: 1 !important;
-                    transform: scale(1.1);
-                }
-
-                .note-item-content {
-                    flex: 1;
-                    min-width: 0;
-                }
-
-                .note-item-preview {
-                    font-size: 0.8rem;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                    margin: 4px 0;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                /* Duplicate .note-item removed */
-                
-                .note-item.active {
-                    background: var(--primary-color);
-                    color: white;
-                    border-color: var(--primary-color);
-                }
-
-                .note-item-title {
-                    font-weight: 600;
-                    margin-bottom: 5px;
-                }
-
-                .note-item-date {
-                    font-size: 0.8rem;
-                    opacity: 0.7;
-                }
-
-                .note-item .delete-btn {
-                    position: absolute;
-                    top: 5px;
-                    right: 5px;
-                    background: none;
-                    border: none;
-                    color: inherit;
-                    opacity: 0.5;
-                    cursor: pointer;
-                    font-size: 1.2rem;
-                }
-                .note-item .delete-btn:hover { opacity: 1; }
-
-                .note-editor {
-                    flex: 1;
-                    padding: 20px;
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                .editor-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 10px;
-                    border-bottom: 1px solid rgba(255,255,255,0.08);
-                    padding-bottom: 8px;
-                }
-
-                .editor-actions {
-                    display: flex;
-                    gap: 10px;
-                    align-items: center;
-                }
-
-                .save-status {
-                    font-size: 0.78rem;
-                    padding: 3px 10px;
-                    border-radius: 20px;
-                    transition: all 0.3s ease;
-                    white-space: nowrap;
-                }
-
-                .save-status.saving {
-                    color: #fbbf24;
-                    background: rgba(251, 191, 36, 0.1);
-                    animation: pulse-saving 1.2s ease-in-out infinite;
-                }
-
-                .save-status.saved {
-                    color: #34d399;
-                    background: rgba(52, 211, 153, 0.1);
-                }
-
-                .save-status.unsaved {
-                    color: #f87171;
-                    background: rgba(248, 113, 113, 0.1);
-                }
-
-                .save-status.idle {
-                    display: none;
-                }
-
-                @keyframes pulse-saving {
-                    0%, 100% { opacity: 1; }
-                    50% { opacity: 0.5; }
-                }
-
-                .editor-toolbar {
-                    display: flex;
-                    gap: 5px;
-                    margin-bottom: 10px;
-                    margin-bottom: 10px;
-                    padding: 10px 15px;
-                    background: var(--card-elevated);
-                    border-radius: 10px;
-                    align-items: center;
-                    border: 1px solid var(--border-color);
-                    position: sticky;
-                    top: 0;
-                    z-index: 5;
-                }
-
-                .toolbar-btn {
-                    width: 36px;
-                    height: 36px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    border: none;
-                    background: var(--nav-hover-bg);
-                    border-radius: 8px;
-                    cursor: pointer;
-                    font-weight: bold;
-                    color: var(--text-color);
-                    transition: all 0.2s;
-                    font-size: 1rem;
-                }
-                .toolbar-btn:hover { background: var(--primary-color); color: white; transform: translateY(-1px); }
-                
-                .toolbar-separator {
-                    width: 1px;
-                    height: 24px;
-                    background: rgba(255,255,255,0.15);
-                    margin: 0 10px;
-                }
-
-                .editor-content {
-                    flex: 1;
-                    outline: none;
-                    overflow-y: auto;
-                    font-size: 1.1rem;
-                    line-height: 1.6;
-                    padding: 15px 20px;
-                    line-height: 1.6;
-                    padding: 15px 20px;
-                    background: var(--card-bg);
-                    border-radius: 12px;
-                    border: 1px solid var(--border-color);
-                }
-
-                .editor-content blockquote {
-                    border-left: 4px solid var(--primary-color);
-                    margin: 0;
-                    padding-left: 15px;
-                    color: var(--text-color);
-                    opacity: 0.8;
-                    font-style: italic;
-                }
-
-                .empty-state {
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    height: 100%;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                }
-
-                @media print {
-                    body * {
-                        visibility: hidden;
-                    }
-                    .note-editor, .note-editor * {
-                        visibility: visible;
-                    }
-                    .note-editor {
-                        position: absolute;
-                        left: 0;
-                        top: 0;
-                        width: 100%;
-                        padding: 40px;
-                        background: white;
-                        color: black;
-                    }
-                    .editor-header, .editor-toolbar, .editor-actions {
-                        display: none !important;
-                    }
-                    /* Create a pseudo-element for the title since input values don't print well sometimes, 
-                       or we rely on the input being visible. Better to print the input value. */
-                    .editor-header {
-                        display: block !important;
-                        border: none;
-                    }
-                    .editor-header input {
-                        border: none;
-                        font-size: 24px;
-                        font-weight: bold;
-                        padding: 0;
-                        margin-bottom: 20px;
-                    }
-                    .editor-actions { display: none !important; }
-                }
-
-                /* Dark mode overrides removed for theme consistency */
-
-                .dropdown {
-                    position: relative;
-                    display: inline-block;
-                }
-                .dropdown-content {
-                    display: none;
-                    position: absolute;
-                    right: 0;
-                    background-color: #2a2d3e; /* Hardcoded dark bg for safety or use var */
-                    min-width: 140px;
-                    box-shadow: 0 8px 16px 0 rgba(0,0,0,0.3);
-                    z-index: 10;
-                    border-radius: 8px;
-                    border: 1px solid rgba(255,255,255,0.1);
-                    overflow: hidden;
-                    padding: 5px;
-                }
-                .dropdown:hover .dropdown-content {
-                    display: block;
-                }
-                .dropdown-content button {
-                    color: #fff;
-                    padding: 10px 12px;
-                    text-decoration: none;
-                    display: block;
-                    width: 100%;
-                    text-align: left;
-                    background: none;
-                    border: none;
-                    cursor: pointer;
-                    border-radius: 4px;
-                    font-size: 0.9rem;
-                }
-                .dropdown-content button:hover {
-                    background-color: rgba(255,255,255,0.1);
-                }
-
-                @media (max-width: 768px) {
-                    .notes-container {
-                        padding: 0;
-                        height: calc(100vh - 80px); /* Account for bottom nav */
-                        position: relative;
-                    }
-
-                    .notes-sidebar {
-                        width: 100%;
-                        border-radius: 0;
-                        border: none;
-                        background: var(--bg-color);
-                    }
-
-                    .notes-sidebar.hidden-mobile {
-                        display: none;
-                    }
-
-                    .note-editor {
-                        padding: 16px;
-                        border-radius: 0;
-                        border: none;
-                        background: var(--bg-color);
-                    }
-
-                    .note-editor.hidden-mobile {
-                        display: none;
-                    }
-
-                    .notes-list {
-                        padding-right: 0;
-                        margin-right: 0;
-                    }
-
-                    .note-item {
-                        border-radius: 12px;
-                        margin-bottom: 8px;
-                    }
-
-                    .search-input {
-                        font-size: 16px; /* prevent iOS zoom */
-                    }
-
-                    .editor-toolbar {
-                        overflow-x: auto;
-                        -webkit-overflow-scrolling: touch;
-                        padding: 8px;
-                        border-radius: 8px;
-                        margin-bottom: 12px;
-                    }
-
-                    .mobile-only {
-                        display: flex !important;
-                    }
-
-                    .back-btn-mini {
-                        width: 36px;
-                        height: 36px;
-                        border-radius: 10px;
-                        background: rgba(255,255,255,0.08);
-                        border: 1px solid rgba(255,255,255,0.1);
-                        color: var(--text-color);
-                        font-size: 1.1rem;
-                        cursor: pointer;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                    }
-                }
-            `}</style>
+            <LinkPicker isOpen={linkOpen} onClose={() => setLinkOpen(false)} goals={activeGoals} tasks={tasks.filter(t => t.status !== 'completed')} onPick={linkTo} />
         </div>
+    );
+};
+
+/* ---------- Link picker (goal / task) ---------- */
+
+const LinkPicker = ({ isOpen, onClose, goals, tasks, onPick }) => {
+    const [tab, setTab] = useState('goal');
+    const [q, setQ] = useState('');
+    useEffect(() => { if (isOpen) { setQ(''); } }, [isOpen]);
+    const list = (tab === 'goal' ? goals : tasks).filter(x => !q || x.title.toLowerCase().includes(q.toLowerCase())).slice(0, 30);
+    return (
+        <Modal isOpen={isOpen} onClose={onClose} title="Link this note" maxWidth="460px">
+            <div className="gl-form">
+                <div className="gl-seg" role="radiogroup" aria-label="Link to">
+                    <button type="button" role="radio" aria-checked={tab === 'goal'} className={`gl-seg-btn ${tab === 'goal' ? 'is-on' : ''}`} onClick={() => setTab('goal')}><Target size={14} /> Goal</button>
+                    <button type="button" role="radio" aria-checked={tab === 'task'} className={`gl-seg-btn ${tab === 'task' ? 'is-on' : ''}`} onClick={() => setTab('task')}><CheckSquare size={14} /> Task</button>
+                </div>
+                <input className="gl-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab === 'goal' ? 'goals' : 'open tasks'}`} autoFocus />
+                <ul className="nt-linklist">
+                    {list.length === 0 && <li className="gl-hint">Nothing found.</li>}
+                    {list.map(x => (
+                        <li key={x.id}>
+                            <button type="button" onClick={() => onPick(tab, x.id)}>
+                                {tab === 'goal' ? (x.emoji || '🎯') : <CheckSquare size={14} />} <span>{x.title}</span>
+                                {tab === 'task' && x.category && <em>{x.category}</em>}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+                <p className="gl-hint">Linked notes show on the goal's page. To link another note, type <kbd>[[</kbd> in the text.</p>
+            </div>
+        </Modal>
     );
 };
 

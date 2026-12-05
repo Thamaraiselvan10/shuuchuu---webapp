@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Shared game shell (GAME-1 room, GAME-2 garden). Prefix: gm-.
+   The 3D stage is the whole point; the chrome around it stays small and quiet.
+   ========================================================================== */
+
+.gm-page { width: 100%; max-width: 1320px; margin: 0 auto; padding: 4px 4px 32px; display: flex; flex-direction: column; gap: 14px; color: var(--text-color); height: calc(100vh - 110px); min-height: 560px; box-sizing: border-box; }
+.gm-head { display: flex; align-items: center; gap: 16px; }
+.gm-back { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-color); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.gm-back:hover { border-color: var(--primary-color); }
+.gm-back:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.gm-title { flex: 1; min-width: 0; }
+.gm-title h1 { margin: 0; font-family: var(--font-heading); font-size: 24px; letter-spacing: -0.01em; }
+.gm-title p { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+.gm-wallet { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--card-bg); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.gm-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; }
+.gm-stage { position: relative; min-height: 420px; border-radius: 22px; overflow: hidden; border: 1px solid var(--border-color); background: var(--card-bg); }
+.gm-stage canvas { display: block; touch-action: none; }
+
+.gm-paused { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--text-muted); }
+.gm-paused strong { color: var(--text-color); font-size: 16px; }
+.gm-paused p { margin: 0 0 8px; font-size: 13px; }
+
+.gm-toolbar {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--card-elevated, var(--card-bg)) 92%, transparent);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    white-space: nowrap;
+    max-width: calc(100% - 24px);
+    overflow-x: auto;
+}
+.gm-toolbar button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: none; border-radius: 9px; background: transparent; color: var(--text-color); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.gm-toolbar button:hover:not(:disabled) { background: var(--tk-hover, rgba(255, 255, 255, 0.06)); }
+.gm-toolbar button.is-primary { background: var(--primary-color); color: #fff; }
+.gm-toolbar button.is-on { background: color-mix(in srgb, var(--primary-color) 22%, transparent); color: var(--text-color); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-color) 55%, transparent); }
+.gm-toolbar button:disabled { opacity: 0.45; cursor: default; }
+.gm-toolbar button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.gm-toolbar kbd { padding: 0 5px; border-radius: 5px; border: 1px solid currentColor; font-family: var(--font-main); font-size: 10.5px; opacity: 0.6; }
+.gm-hint { padding: 0 10px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.gm-hint.is-bad { color: #ef7b6b; }
+
+.gm-side { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 22px; border: 1px solid var(--border-color); background: var(--card-bg); }
+.gm-tabs { align-self: stretch; }
+.gm-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.gm-dot { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--primary-color); color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.gm-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+.gm-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; border: 1px solid var(--gl-line, rgba(255, 255, 255, 0.08)); }
+.gm-row.is-upgrade { border-style: dashed; border-color: color-mix(in srgb, #e8b23a 55%, transparent); }
+.gm-emoji { width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--tk-track, rgba(255, 255, 255, 0.06)); font-size: 21px; }
+.gm-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gm-row-text strong { font-size: 13.5px; }
+.gm-row-text em { font-style: normal; font-size: 11.5px; line-height: 1.4; color: var(--text-muted); }
+.gm-buy { flex-shrink: 0; height: 30px; gap: 5px; font-variant-numeric: tabular-nums; }
+.gm-owned { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--tk-success, #3ecf8e); }
+.gm-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 12px; text-align: center; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.gm-empty p { margin: 0; }
+.gm-tip { margin: 6px 4px 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+
+/* First-visit coach marks (3 steps, skippable, shown once) */
+.gm-coach { position: absolute; left: 16px; top: 16px; z-index: 5; width: min(300px, calc(100% - 32px)); padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--card-elevated, var(--card-bg)) 94%, transparent); border: 1px solid var(--border-color); box-shadow: 0 16px 38px -16px rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px); }
+.gm-coach h3 { margin: 0 0 4px; font-family: var(--font-heading); font-size: 15px; }
+.gm-coach p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.gm-coach-foot { display: flex; align-items: center; gap: 8px; }
+.gm-coach-step { flex: 1; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+.gm-coach-skip { border: none; background: transparent; color: var(--text-muted); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.gm-coach-skip:hover { color: var(--text-color); }
+
+/* Soft floating note (e.g. "Your garden's happy.") */
+.gm-note { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; max-width: calc(100% - 32px); border-radius: 999px; background: color-mix(in srgb, var(--card-elevated, var(--card-bg)) 94%, transparent); border: 1px solid var(--border-color); box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.6); font-size: 13px; font-weight: 600; backdrop-filter: blur(8px); }
+.gm-note button { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
+.gm-note button:hover { background: var(--tk-hover, rgba(255, 255, 255, 0.08)); color: var(--text-color); }
+
+@media (max-width: 980px) {
+    .gm-page { height: auto; }
+    .gm-body { grid-template-columns: 1fr; }
+    .gm-stage { height: 60vh; }
+}

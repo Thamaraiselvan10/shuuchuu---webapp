@@ -120,6 +120,7 @@ dist
 # Vite
 dist
 dist-electron
+.vite
 
 # Electron
 release

@@ -1,10 +1,36 @@
 import React, { createContext, useState, useEffect, useRef, useContext } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { format, subDays, startOfDay, isSameDay, parseISO } from 'date-fns';
+import { format, subDays, isSameDay, parseISO } from 'date-fns';
+import { sessionService } from '../services/sessionService';
+import { elapsedMinutes } from '../utils/focusMath';
 
 const TimerContext = createContext();
 
 export const useTimerContext = () => useContext(TimerContext);
+
+// Session types. Only 'focus' counts toward focus time and is recorded.
+export const SESSION_TYPES = {
+    focus: { label: 'Focus', defaultMinutes: 25 },
+    shortBreak: { label: 'Short break', defaultMinutes: 5 },
+    longBreak: { label: 'Long break', defaultMinutes: 15 },
+};
+
+const readJSON = (key, fallback) => {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+    } catch {
+        return fallback;
+    }
+};
+const writeJSON = (key, value) => {
+    try {
+        if (value === null || value === undefined) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+        // storage unavailable
+    }
+};
 
 export const TimerProvider = ({ children }) => {
     // Persistent state
@@ -26,8 +52,19 @@ export const TimerProvider = ({ children }) => {
         return localStorage.getItem('focus_isActive') === 'true';
     });
 
+    // Focus Time redesign: what kind of session, which task, stray thoughts, last result.
+    const [sessionType, setSessionType] = useState(() => localStorage.getItem('focus_session_type') || 'focus');
+    const [linkedTask, setLinkedTask] = useState(() => readJSON('focus_linked_task', null));
+    const [parked, setParked] = useState(() => readJSON('focus_parking_lot', []));
+    const [lastSession, setLastSession] = useState(() => readJSON('focus_last_session', null));
+
     const endTimeRef = useRef(null);
     const intervalRef = useRef(null);
+    const sessionStartRef = useRef(localStorage.getItem('focus_session_start'));
+
+    // Latest values for the interval callback, which is created once per run.
+    const latest = useRef({});
+    latest.current = { duration, sessionType, linkedTask, timeLeft, mode };
 
     // Focus History Tracking
     const [focusHistory, setFocusHistory] = useState(() => {
@@ -72,6 +109,11 @@ export const TimerProvider = ({ children }) => {
         localStorage.setItem('focus_daily_goal', dailyGoalHours);
     }, [dailyGoalHours]);
 
+    useEffect(() => { localStorage.setItem('focus_session_type', sessionType); }, [sessionType]);
+    useEffect(() => { writeJSON('focus_linked_task', linkedTask); }, [linkedTask]);
+    useEffect(() => { writeJSON('focus_parking_lot', parked); }, [parked]);
+    useEffect(() => { writeJSON('focus_last_session', lastSession); }, [lastSession]);
+
     // Computed Properties
     const getTodayMinutes = () => {
         const today = new Date();
@@ -88,7 +130,7 @@ export const TimerProvider = ({ children }) => {
     const getStreak = () => {
         let streak = 0;
         let checkDate = new Date();
-        // Use current daily goal for calculation. 
+        // Use current daily goal for calculation.
         // Note: Ideally history would track goal at that time, but simplicity dictates using current goal.
         const goalMinutes = Math.max(1, dailyGoalHours * 60);
 
@@ -100,7 +142,7 @@ export const TimerProvider = ({ children }) => {
                 streak++;
                 checkDate = subDays(checkDate, 1);
             } else {
-                // If it's today and we haven't met the goal yet, we don't break the streak, 
+                // If it's today and we haven't met the goal yet, we don't break the streak,
                 // we just don't count today and check yesterday.
                 if (isSameDay(checkDate, new Date())) {
                     checkDate = subDays(checkDate, 1);
@@ -152,11 +194,31 @@ export const TimerProvider = ({ children }) => {
         return () => clearInterval(intervalRef.current);
     }, [isActive, mode]);
 
-    const startTimer = () => {
+    const recordSession = (minutes, interrupted, id) => {
+        const { sessionType: type, linkedTask: task } = latest.current;
+        if (type !== 'focus' || minutes < 1) return;
+        sessionService.record({
+            id,
+            taskId: task?.id || null,
+            startAt: sessionStartRef.current || undefined,
+            minutes,
+            interrupted,
+        }).catch((err) => console.error('Failed to record focus session:', err));
+    };
+
+    // Optional `minutesOverride` starts a session of that length right away
+    // (used by "Start 2-minute rest"). Event objects passed by onClick are ignored.
+    const startTimer = (minutesOverride) => {
+        const minutes = typeof minutesOverride === 'number' ? minutesOverride : duration;
+        if (minutes !== duration) setDuration(minutes);
+        latest.current.duration = minutes;
         const now = Date.now();
-        const end = now + (duration * 60 * 1000);
+        const end = now + (minutes * 60 * 1000);
         endTimeRef.current = end;
-        setTimeLeft(duration * 60);
+        sessionStartRef.current = new Date(now).toISOString();
+        localStorage.setItem('focus_session_start', sessionStartRef.current);
+        setLastSession(null);
+        setTimeLeft(minutes * 60);
         setIsActive(true);
         setMode('running');
     };
@@ -175,44 +237,67 @@ export const TimerProvider = ({ children }) => {
         setMode('running');
     };
 
-    const stopTimer = () => {
+    // Stopping early still records the minutes focused (marked as interrupted).
+    // With { summary: true } (the End button) a focus session of 1+ minutes ends on the session-end card,
+    // which says "12 minutes is still focus". Otherwise the timer simply goes back to setup.
+    const stopTimer = (opts) => {
+        const { mode: m, timeLeft: left, duration: d, sessionType: type, linkedTask: task } = latest.current;
+        let showSummary = false;
+        if (m === 'running' || m === 'paused') {
+            const mins = elapsedMinutes(left, d);
+            const sid = type === 'focus' && mins >= 1 ? uuidv4() : undefined;
+            recordSession(mins, true, sid);
+            if (opts && opts.summary === true && type === 'focus' && mins >= 1) {
+                showSummary = true;
+                setLastSession({
+                    type, minutes: mins, interrupted: true, sessionId: sid,
+                    taskId: task?.id || null, taskTitle: task?.title || null, endedAt: new Date().toISOString(),
+                });
+            }
+        }
         setIsActive(false);
-        setMode('setup');
-        setTimeLeft(duration * 60);
+        setMode(showSummary ? 'completed' : 'setup');
+        setTimeLeft(showSummary ? 0 : duration * 60);
         endTimeRef.current = null;
+        sessionStartRef.current = null;
+        localStorage.removeItem('focus_session_start');
     };
 
     const handleComplete = () => {
+        const { duration: d, sessionType: type, linkedTask: task } = latest.current;
         setIsActive(false);
         setMode('completed');
         setTimeLeft(0);
         endTimeRef.current = null;
 
-        // Update History
-        const todayStr = format(new Date(), 'yyyy-MM-dd');
-        setFocusHistory(prev => {
-            const existingIndex = prev.findIndex(h => h.date === todayStr);
-            const minutesToAdd = parseInt(duration, 10) || 0; // Ensure number
-            if (existingIndex >= 0) {
-                const newHistory = [...prev];
-                newHistory[existingIndex].minutes += minutesToAdd;
-                return newHistory;
-            } else {
+        const minutesToAdd = parseInt(d, 10) || 0; // Ensure number
+        const sessionId = type === 'focus' && minutesToAdd >= 1 ? uuidv4() : null;
+
+        // Only focus sessions count as focus time (breaks used to be counted too).
+        if (type === 'focus') {
+            const todayStr = format(new Date(), 'yyyy-MM-dd');
+            setFocusHistory(prev => {
+                const existingIndex = prev.findIndex(h => h.date === todayStr);
+                if (existingIndex >= 0) {
+                    const newHistory = [...prev];
+                    newHistory[existingIndex] = { ...newHistory[existingIndex], minutes: newHistory[existingIndex].minutes + minutesToAdd };
+                    return newHistory;
+                }
                 return [...prev, { date: todayStr, minutes: minutesToAdd }];
-            }
-        });
-
-        // Audio handled in Timer.jsx now
-
-        // System notification disabled to prevent double popup (User request)
-        /* 
-        if (window.electronAPI && window.electronAPI.invoke) {
-            window.electronAPI.invoke('show-notification', {
-                title: 'Focus Session Complete',
-                body: 'Great job! Time to take a break.'
             });
+            recordSession(minutesToAdd, false, sessionId);
         }
-        */
+
+        setLastSession({
+            type,
+            minutes: minutesToAdd,
+            sessionId,
+            taskId: task?.id || null,
+            taskTitle: task?.title || null,
+            endedAt: new Date().toISOString(),
+        });
+        sessionStartRef.current = null;
+        localStorage.removeItem('focus_session_start');
     };
 
     const adjustDuration = (amount) => {
@@ -221,6 +306,8 @@ export const TimerProvider = ({ children }) => {
 
     const setDurationValue = (val) => {
         setDuration(val);
+        // Keep the idle clock in step with the chosen duration.
+        if (latest.current.mode === 'setup') setTimeLeft(val * 60);
     };
 
     const formatTime = (seconds) => {
@@ -228,6 +315,22 @@ export const TimerProvider = ({ children }) => {
         const s = seconds % 60;
         return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
     };
+
+    // Distraction parking lot (FOCUS-1)
+    const addParked = (text) => {
+        const t = String(text || '').trim();
+        if (!t) return;
+        setParked(prev => [...prev, { id: uuidv4(), text: t, at: new Date().toISOString() }]);
+    };
+    const removeParked = (id) => setParked(prev => prev.filter(p => p.id !== id));
+    const clearParked = () => setParked([]);
+    // Undo for a removed thought (UI-1): put it back where it was, unless it is already there.
+    const restoreParked = (item, index) => setParked(prev => {
+        if (!item || prev.some(p => p.id === item.id)) return prev;
+        const next = [...prev];
+        next.splice(Math.max(0, Math.min(index ?? next.length, next.length)), 0, item);
+        return next;
+    });
 
     const value = {
         duration,
@@ -247,7 +350,19 @@ export const TimerProvider = ({ children }) => {
         setDailyGoalHours,
         getTodayMinutes,
         getYesterdayMinutes,
-        getStreak
+        getStreak,
+        // Focus Time redesign
+        sessionType,
+        setSessionType,
+        linkedTask,
+        setLinkedTask,
+        parked,
+        addParked,
+        removeParked,
+        clearParked,
+        restoreParked,
+        lastSession,
+        setLastSession,
     };
 
     return (

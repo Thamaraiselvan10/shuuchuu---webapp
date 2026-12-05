@@ -1,649 +1,304 @@
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { startOfWeek } from 'date-fns';
+import { Plus, LayoutGrid, GanttChartSquare, Check, X, Sparkles } from 'lucide-react';
 import { useGoals } from '../context/GoalsContext';
 import { useToast } from '../context/ToastContext';
-import Button from '../components/Button';
-import GoalModal from '../components/GoalModal';
-import Modal from '../components/Modal';
-import Quote from '../components/Quote';
-import { format } from 'date-fns';
+import { useCelebration } from '../context/CelebrationContext';
+import { useConfirm } from '../context/ConfirmContext';
+import GoalCard from '../components/goals/GoalCard';
+import GoalTimeline from '../components/goals/GoalTimeline';
+import GoalWizard from '../components/goals/GoalWizard';
+import { ACTIVE_SOFT_LIMIT, goalStatus, nextStepByGoal } from '../utils/goalInsights';
+import '../components/tasks/tasks.css';
+import '../components/goals/goals.css';
+
+/*
+ * Goals & Projects home (brief: docs/phase-one/briefs/goals.md).
+ * Active / Someday / Achieved keeps work in progress small; the momentum
+ * strip shows this week's wins and the next small steps across goals.
+ */
+
+const TABS = [
+    { id: 'active', label: 'Active' },
+    { id: 'someday', label: 'Someday' },
+    { id: 'achieved', label: 'Achieved' },
+];
+
+const read = (key, fallback) => {
+    try {
+        const v = localStorage.getItem(key);
+        return v ? JSON.parse(v) : fallback;
+    } catch {
+        return fallback;
+    }
+};
+const write = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ }
+};
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
+const STATUS_ACTIVITY = { someday: 'goal_someday', active: 'goal_active', achieved: 'goal_achieved' };
 
 const Goals = () => {
-    const { goals, addGoal, deleteGoal } = useGoals();
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedCategory, setSelectedCategory] = useState('All');
     const navigate = useNavigate();
     const { showToast } = useToast();
+    const { triggerCelebration } = useCelebration();
+    const confirm = useConfirm();
+    const {
+        goals, loading, addGoal, updateGoal, deleteGoal, addPhase,
+        getOpenSteps, getStepsDoneSince, getAllMilestones, setStepDone, refreshGoals,
+    } = useGoals();
 
-    // Statistics calculations
-    const stats = useMemo(() => {
-        const total = goals.length;
-        const completed = goals.filter(g => g.completed_phases === g.total_phases && g.total_phases > 0).length;
-        const inProgress = goals.filter(g => g.completed_phases > 0 && g.completed_phases < g.total_phases).length;
-        const overdue = goals.filter(g => g.deadline && new Date(g.deadline) < new Date() && g.completed_phases < g.total_phases).length;
-        return { total, completed, inProgress, overdue };
+    const [tab, setTab] = useState(() => read('goals_tab', 'active'));
+    const [view, setView] = useState(() => read('goals_view', 'cards'));
+    const [area, setArea] = useState('All');
+    const [openSteps, setOpenSteps] = useState([]);
+    const [weekDone, setWeekDone] = useState([]);
+    const [milestones, setMilestones] = useState([]);
+    const [wizardOpen, setWizardOpen] = useState(false);
+    const [nudgeHidden, setNudgeHidden] = useState(() => read('goals_wip_nudge_hidden', null) === todayKey());
+
+    useEffect(() => write('goals_tab', tab), [tab]);
+    useEffect(() => write('goals_view', view), [view]);
+
+    const loadExtras = useCallback(async () => {
+        const since = startOfWeek(new Date(), { weekStartsOn: 1 }).toISOString();
+        const [open, done, ms] = await Promise.all([getOpenSteps(), getStepsDoneSince(since), getAllMilestones()]);
+        setOpenSteps(open);
+        setWeekDone(done);
+        setMilestones(ms);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => { loadExtras(); }, [goals, loadExtras]);
+
+    const byStatus = useMemo(() => {
+        const groups = { active: [], someday: [], achieved: [] };
+        goals.forEach(g => groups[goalStatus(g)].push(g));
+        groups.achieved.sort((a, b) => (b.achieved_at || '').localeCompare(a.achieved_at || ''));
+        return groups;
     }, [goals]);
 
-    // Get unique categories
-    const categories = useMemo(() => {
-        const cats = ['All', ...new Set(goals.map(g => g.category).filter(Boolean))];
-        return cats;
-    }, [goals]);
+    const areas = useMemo(() => [...new Set(goals.map(g => g.category).filter(Boolean))], [goals]);
 
-    // Filter goals by category
-    const filteredGoals = useMemo(() => {
-        if (selectedCategory === 'All') return goals;
-        return goals.filter(g => g.category === selectedCategory);
-    }, [goals, selectedCategory]);
+    const shown = useMemo(() => {
+        const list = byStatus[tab] || [];
+        return area === 'All' ? list : list.filter(g => g.category === area);
+    }, [byStatus, tab, area]);
 
-    const handleCreateGoal = async (goalData) => {
-        await addGoal(goalData);
-        setIsModalOpen(false);
-        showToast('Goal created successfully!', 'success');
-    };
+    const nextSteps = useMemo(() => nextStepByGoal(openSteps), [openSteps]);
+    const nextChips = useMemo(
+        () => byStatus.active.map(g => nextSteps[g.id]).filter(Boolean).slice(0, 3),
+        [byStatus.active, nextSteps]
+    );
+    const weekGoals = new Set(weekDone.map(s => s.goal_id)).size;
 
-    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [goalToDelete, setGoalToDelete] = useState(null);
+    const open = (goal) => navigate(`/goals/${goal.id}`);
 
-    const handleDelete = (e, id) => {
-        e.stopPropagation();
-        setGoalToDelete(id);
-        setDeleteModalOpen(true);
-    };
-
-    const confirmDelete = async () => {
-        if (goalToDelete) {
-            await deleteGoal(goalToDelete);
-            setDeleteModalOpen(false);
-            setGoalToDelete(null);
+    const handleCreate = async (data, firstMilestones) => {
+        const goal = await addGoal({ ...data, status: 'active' });
+        for (let i = 0; i < firstMilestones.length; i++) {
+            await addPhase({ goal_id: goal.id, title: firstMilestones[i], order_index: i });
         }
+        await refreshGoals();
+        setTab('active');
+        showToast('Goal created. Add the first small step when you are ready.', 'success');
+        navigate(`/goals/${goal.id}`);
     };
 
-    // Circular progress ring component
-    const ProgressRing = ({ progress, size = 50, strokeWidth = 4, color = 'var(--primary-color)' }) => {
-        const radius = (size - strokeWidth) / 2;
-        const circumference = radius * 2 * Math.PI;
-        const offset = circumference - (progress / 100) * circumference;
-
-        return (
-            <svg width={size} height={size} className="progress-ring-svg">
-                <circle
-                    stroke="var(--border-color)"
-                    strokeWidth={strokeWidth}
-                    fill="transparent"
-                    r={radius}
-                    cx={size / 2}
-                    cy={size / 2}
-                />
-                <circle
-                    stroke={color}
-                    strokeWidth={strokeWidth}
-                    strokeLinecap="round"
-                    fill="transparent"
-                    r={radius}
-                    cx={size / 2}
-                    cy={size / 2}
-                    style={{
-                        strokeDasharray: circumference,
-                        strokeDashoffset: offset,
-                        transform: 'rotate(-90deg)',
-                        transformOrigin: '50% 50%',
-                        transition: 'stroke-dashoffset 0.5s ease'
-                    }}
-                />
-            </svg>
-        );
+    const completeStep = async (step) => {
+        await setStepDone(step, true);
+        await refreshGoals();
+        showToast(`Done: ${step.title}`, 'success');
     };
+
+    const setStatus = async (goal, status) => {
+        const updates = { status, achieved_at: status === 'achieved' ? new Date().toISOString() : null };
+        const type = goalStatus(goal) === 'achieved' && status === 'active' ? 'goal_reopened' : STATUS_ACTIVITY[status];
+        await updateGoal(goal.id, updates, { type, payload: {} });
+        if (status === 'achieved') triggerCelebration('goal_achieved', goal.title);
+        else showToast(status === 'someday' ? 'Moved to Someday. It will wait for you.' : 'Back in Active.', 'success');
+    };
+
+    // Costly (milestones, steps and the logbook go with it): confirm, with the gentler path first.
+    const askDelete = async (goal) => {
+        const phases = Number(goal.total_phases) || 0;
+        const steps = Number(goal.total_steps) || 0;
+        const parts = [];
+        if (phases) parts.push(`${phases} ${phases === 1 ? 'milestone' : 'milestones'}`);
+        if (steps) parts.push(`${steps} ${steps === 1 ? 'step' : 'steps'}`);
+        const ok = await confirm({
+            title: `Delete “${goal.title}”?`,
+            body: `Removes the goal${parts.length ? `, ${parts.join(' and ')}` : ''} and its logbook. This can't be undone.`,
+            tone: 'danger',
+            confirmLabel: 'Delete goal',
+            cancelLabel: 'Keep it',
+            alternative: goalStatus(goal) === 'active' ? { label: 'Move to Someday', onSelect: () => setStatus(goal, 'someday') } : null,
+        });
+        if (!ok) return;
+        await deleteGoal(goal.id);
+        showToast('Goal deleted.', 'success');
+    };
+
+    const hideNudge = () => {
+        write('goals_wip_nudge_hidden', todayKey());
+        setNudgeHidden(true);
+    };
+
+    const showNudge = tab === 'active' && !nudgeHidden && byStatus.active.length > ACTIVE_SOFT_LIMIT;
 
     return (
-        <div className="goals-container">
-            <div style={{ marginBottom: '5px' }}>
-                <Quote category="goals" />
-            </div>
-            <div className="goals-header">
-                <div className="header-left">
-                    <h1>Goals & Roadmaps</h1>
-                    <span className="goal-count">{goals.length} Goals</span>
-                </div>
-                <Button onClick={() => setIsModalOpen(true)} className="new-goal-btn">+ New Goal</Button>
-            </div>
-
-            {/* Statistics Dashboard */}
-            <div className="goals-stats-dashboard">
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(139, 92, 246, 0.2)' }}>🎯</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{stats.total}</span>
-                        <span className="stat-label">Total Goals</span>
+        <div className="gl-page">
+            <div className="gl-scroll">
+                <header className="tk-header">
+                    <div>
+                        <h1 className="tk-title">Goals &amp; Projects</h1>
+                        <p className="tk-date">Plan the big things here. Do the steps in Tasks.</p>
                     </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(52, 152, 219, 0.2)' }}>🚀</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{stats.inProgress}</span>
-                        <span className="stat-label">In Progress</span>
-                    </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(46, 204, 113, 0.2)' }}>✅</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{stats.completed}</span>
-                        <span className="stat-label">Completed</span>
-                    </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(255, 107, 107, 0.2)' }}>⚠️</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{stats.overdue}</span>
-                        <span className="stat-label">Overdue</span>
-                    </div>
-                </div>
-            </div>
+                    <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => setWizardOpen(true)}>
+                        <Plus size={17} /> New goal
+                    </button>
+                </header>
 
-            {/* Category Filter Tabs */}
-            {categories.length > 1 && (
-                <div className="category-tabs">
-                    {categories.map(cat => (
-                        <button
-                            key={cat}
-                            onClick={() => setSelectedCategory(cat)}
-                            className={`category-tab ${selectedCategory === cat ? 'active' : ''}`}
-                        >
-                            {cat}
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            <div className="goals-grid">
-                {goals.length === 0 ? (
-                    <div className="empty-state">
-                        <p>No goals yet. Start by creating one to build your roadmap!</p>
-                    </div>
-                ) : (
-                    filteredGoals.map(goal => {
-                        const progress = goal.total_phases > 0 ? Math.round((goal.completed_phases / goal.total_phases) * 100) : 0;
-                        const isCompleted = progress === 100;
-                        const isOverdue = goal.deadline && new Date(goal.deadline) < new Date() && !isCompleted;
-
-                        return (
-                            <div key={goal.id} className={`anime-goal-card ${isCompleted ? 'completed' : ''} ${isOverdue ? 'overdue-card' : ''}`} onClick={() => navigate(`/goals/${goal.id}`)}>
-                                <div className="goal-card-header">
-                                    <div className="goal-title">{goal.title}</div>
-                                    <div className={`goal-priority p-${goal.priority}`}>
-                                        {goal.priority === 0 ? 'Low' : goal.priority === 1 ? 'Med' : 'High'}
-                                    </div>
-                                </div>
-
-                                <div className="goal-description">{goal.description}</div>
-
-                                <div className="goal-progress-section">
-                                    <div className="progress-ring-container">
-                                        <ProgressRing
-                                            progress={progress}
-                                            size={60}
-                                            strokeWidth={5}
-                                            color={isCompleted ? '#2ecc71' : isOverdue ? '#ff4d4d' : 'var(--primary-color)'}
-                                        />
-                                        <span className="progress-text">{progress}%</span>
-                                    </div>
-                                    <div className="progress-details">
-                                        <span className="phases-count">{goal.completed_phases}/{goal.total_phases} phases</span>
-                                        <div className="goal-progress-bar-bg">
-                                            <div
-                                                className="goal-progress-bar-fill"
-                                                style={{
-                                                    width: `${progress}%`,
-                                                    background: isCompleted ? 'linear-gradient(90deg, #2ecc71, #27ae60)' :
-                                                        isOverdue ? 'linear-gradient(90deg, #ff4d4d, #e74c3c)' :
-                                                            'linear-gradient(90deg, var(--primary-color), var(--secondary-color))'
-                                                }}
-                                            ></div>
+                {byStatus.active.length > 0 && (
+                    <section className="gl-momentum" aria-label="This week">
+                        <div className="gl-momentum-stat">
+                            <span className="tk-eyebrow">This week</span>
+                            <strong>
+                                {weekDone.length === 0
+                                    ? 'A fresh week. One step starts it.'
+                                    : `${weekDone.length} step${weekDone.length === 1 ? '' : 's'} done across ${weekGoals} goal${weekGoals === 1 ? '' : 's'}`}
+                            </strong>
+                        </div>
+                        {nextChips.length > 0 && (
+                            <div className="gl-momentum-next">
+                                <span className="tk-eyebrow">Next small steps</span>
+                                <div className="gl-next-chips">
+                                    {nextChips.map(s => (
+                                        <div key={s.id} className={`gl-next-chip gl-c-${s.goal_color || 'blue'}`}>
+                                            <button type="button" className="gl-check" onClick={() => completeStep(s)} aria-label={`Mark "${s.title}" done`} title="Mark done">
+                                                <Check size={12} strokeWidth={3} />
+                                            </button>
+                                            <button type="button" className="gl-next-chip-text" onClick={() => navigate(`/goals/${s.goal_id}`)} title={`${s.title} · ${s.goal_title}`}>
+                                                <span className="gl-next-chip-title">{s.title}</span>
+                                                <span className="gl-next-chip-goal">{s.goal_emoji || '🎯'} {s.goal_title}</span>
+                                            </button>
                                         </div>
-                                    </div>
-                                </div>
-
-                                <div className="goal-card-footer">
-                                    <div className="goal-meta">
-                                        <span className="goal-category">{goal.category}</span>
-                                        {goal.deadline && (
-                                            <span className={`goal-deadline ${isOverdue ? 'overdue' : ''}`}>
-                                                📅 {format(new Date(goal.deadline), 'MMM d, yyyy')}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <button onClick={(e) => handleDelete(e, goal.id)} className="icon-btn delete" title="Delete Goal">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                                        </svg>
-                                    </button>
+                                    ))}
                                 </div>
                             </div>
-                        );
-                    })
+                        )}
+                    </section>
+                )}
+
+                <div className="gl-toolbar">
+                    <div className="gl-tabs" role="tablist" aria-label="Goal status">
+                        {TABS.map(t => (
+                            <button
+                                key={t.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === t.id}
+                                className={`gl-tab ${tab === t.id ? 'is-on' : ''}`}
+                                onClick={() => setTab(t.id)}
+                            >
+                                {t.label}
+                                <span className="tk-pill">{byStatus[t.id].length}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <div className="gl-toolbar-right">
+                        {areas.length > 1 && (
+                            <div className="gl-area">
+                                {['All', ...areas].map(a => (
+                                    <button key={a} type="button" className={`gl-chip ${area === a ? 'is-on' : ''}`} onClick={() => setArea(a)}>{a}</button>
+                                ))}
+                            </div>
+                        )}
+                        <div className="gl-seg" role="radiogroup" aria-label="View">
+                            <button type="button" role="radio" aria-checked={view === 'cards'} className={`gl-seg-btn ${view === 'cards' ? 'is-on' : ''}`} onClick={() => setView('cards')}>
+                                <LayoutGrid size={14} /> Cards
+                            </button>
+                            <button type="button" role="radio" aria-checked={view === 'timeline'} className={`gl-seg-btn ${view === 'timeline' ? 'is-on' : ''}`} onClick={() => setView('timeline')}>
+                                <GanttChartSquare size={14} /> Timeline
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {showNudge && (
+                    <div className="gl-nudge" role="status">
+                        <span>
+                            You have {byStatus.active.length} active goals. People make more progress on fewer.
+                            Move one to <strong>Someday</strong> from its ⋯ menu?
+                        </span>
+                        <button type="button" className="tk-icon-btn" onClick={hideNudge} aria-label="Hide for today"><X size={15} /></button>
+                    </div>
+                )}
+
+                {!loading && shown.length === 0 ? (
+                    <EmptyState tab={tab} hasAny={goals.length > 0} onNew={() => setWizardOpen(true)} />
+                ) : view === 'timeline' ? (
+                    <GoalTimeline goals={shown} milestones={milestones} onOpen={open} />
+                ) : (
+                    <div className="gl-grid">
+                        {shown.map(g => (
+                            <GoalCard
+                                key={g.id}
+                                goal={g}
+                                nextStep={nextSteps[g.id]}
+                                onOpen={open}
+                                onCompleteStep={completeStep}
+                                onSetStatus={setStatus}
+                                onDelete={askDelete}
+                            />
+                        ))}
+                        {tab === 'active' && (
+                            <button type="button" className="gl-card-new" onClick={() => setWizardOpen(true)}>
+                                <span className="gl-card-new-icon"><Plus size={20} /></span>
+                                New goal
+                            </button>
+                        )}
+                    </div>
                 )}
             </div>
 
-            <GoalModal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                onSave={handleCreateGoal}
-            />
+            <GoalWizard isOpen={wizardOpen} onClose={() => setWizardOpen(false)} onSave={handleCreate} areas={areas} />
+        </div>
+    );
+};
 
-            <Modal
-                isOpen={deleteModalOpen}
-                onClose={() => setDeleteModalOpen(false)}
-                title="Delete Goal"
-            >
-                <div style={{ padding: '20px', textAlign: 'center' }}>
-                    <p style={{ marginBottom: '20px', color: 'var(--text-color)' }}>Are you sure you want to delete this goal?</p>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
-                        <Button onClick={() => setDeleteModalOpen(false)} style={{ background: 'var(--card-bg)', color: 'var(--text-color)' }}>Cancel</Button>
-                        <Button onClick={confirmDelete} style={{ background: '#ff4444', color: 'white' }}>Delete</Button>
-                    </div>
-                </div>
-            </Modal>
-
-            <style>{`
-                .goals-container {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                    height: 100%;
-                    padding: 20px 40px;
-                    overflow: hidden;
-                    background: var(--bg-gradient);
-                }
-
-                .goals-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    padding-bottom: 20px;
-                    border-bottom: 1px solid var(--border-color);
-                    margin-bottom: 10px;
-                }
-
-                .header-left {
-                    display: flex;
-                    align-items: center;
-                    gap: 15px;
-                }
-
-                .goals-header h1 {
-                    font-size: 1.8rem;
-                    font-weight: 700;
-                    color: var(--text-color);
-                    margin: 0;
-                    letter-spacing: -0.5px;
-                }
-
-                .goal-count {
-                    background: rgba(var(--primary-rgb), 0.15);
-                    color: var(--primary-color);
-                    padding: 4px 10px;
-                    border-radius: 6px;
-                    font-size: 0.85rem;
-                    font-weight: 700;
-                    border: 1px solid rgba(var(--primary-rgb), 0.2);
-                }
-
-                .new-goal-btn {
-                    height: 36px;
-                    border-radius: 8px;
-                    padding: 0 18px;
-                    font-size: 0.9rem;
-                    background: var(--primary-color);
-                    color: white;
-                    border: none;
-                    box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.3);
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.3s;
-                }
-                .new-goal-btn:hover {
-                    transform: translateY(-1px);
-                    box-shadow: 0 6px 16px rgba(var(--primary-rgb), 0.3);
-                    filter: brightness(1.1);
-                }
-
-                /* Statistics Dashboard */
-                .goals-stats-dashboard {
-                    display: grid;
-                    grid-template-columns: repeat(4, 1fr);
-                    gap: 15px;
-                    margin-bottom: 20px;
-                }
-
-                .goals-stats-dashboard .stat-card {
-                    background: var(--card-bg);
-                    padding: 15px;
-                    border-radius: 12px;
-                    border: 1px solid var(--border-color);
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                    transition: all 0.2s ease;
-                }
-
-                .goals-stats-dashboard .stat-card:hover {
-                    background: var(--card-elevated);
-                    border-color: rgba(73, 136, 196, 0.2);
-                }
-
-                .goals-stats-dashboard .stat-icon {
-                    width: 45px;
-                    height: 45px;
-                    border-radius: 12px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 1.3rem;
-                }
-
-                .goals-stats-dashboard .stat-info {
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                .goals-stats-dashboard .stat-value {
-                    font-size: 1.4rem;
-                    font-weight: 800;
-                    color: var(--text-color);
-                }
-
-                .goals-stats-dashboard .stat-label {
-                    font-size: 0.75rem;
-                    color: var(--text-color);
-                    opacity: 0.6;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                }
-
-                /* Category Tabs */
-                .category-tabs {
-                    display: flex;
-                    gap: 10px;
-                    margin-bottom: 15px;
-                    flex-wrap: wrap;
-                }
-
-                .category-tab {
-                    padding: 8px 18px;
-                    border-radius: 20px;
-                    border: 1px solid var(--border-color);
-                    background: var(--nav-hover-bg);
-                    color: var(--text-color);
-                    font-size: 0.85rem;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.2s;
-                }
-
-                .category-tab:hover {
-                    background: var(--card-elevated);
-                }
-
-                .category-tab.active {
-                    background: var(--primary-color);
-                    color: white;
-                    border-color: var(--primary-color);
-                }
-
-                /* Progress Ring Container */
-                .goal-progress-section {
-                    display: flex;
-                    align-items: center;
-                    gap: 15px;
-                    margin: 10px 0;
-                }
-
-                .progress-ring-container {
-                    position: relative;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    flex-shrink: 0;
-                }
-
-                .progress-text {
-                    position: absolute;
-                    font-size: 0.85rem;
-                    font-weight: 700;
-                    color: var(--text-color);
-                }
-
-                .progress-details {
-                    flex: 1;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 6px;
-                }
-
-                .phases-count {
-                    font-size: 0.8rem;
-                    color: var(--text-color);
-                    opacity: 0.7;
-                }
-
-                /* Card states */
-                .anime-goal-card.completed {
-                    border-color: rgba(46, 204, 113, 0.3);
-                }
-
-                .anime-goal-card.overdue-card {
-                    border-color: rgba(255, 77, 77, 0.3);
-                }
-
-                .goals-grid {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-                    gap: 20px;
-                    overflow-y: auto;
-                    padding: 5px;
-                    padding-bottom: 60px; /* More breathing space at bottom */
-                }
-
-                .anime-goal-card {
-                    background: var(--card-bg);
-                    padding: 24px;
-                    padding-bottom: 20px;
-                    border-radius: 14px;
-                    border: 1px solid var(--border-color);
-                    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                    cursor: pointer;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 14px;
-                    position: relative;
-                    min-height: 200px;
-                    overflow: hidden;
-                }
-
-                .anime-goal-card:hover {
-                    transform: translateY(-3px);
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-                    border-color: rgba(73, 136, 196, 0.2);
-                    background: var(--card-elevated);
-                }
-
-                .goal-card-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                    gap: 10px;
-                }
-
-                .goal-title {
-                    font-size: 1.25rem;
-                    font-weight: 700;
-                    color: var(--text-color);
-                    line-height: 1.3;
-                    text-shadow: 0 2px 4px rgba(0,0,0,0.1);
-                }
-
-                .goal-priority {
-                    font-size: 0.7rem;
-                    padding: 4px 10px;
-                    border-radius: 20px;
-                    text-transform: uppercase;
-                    font-weight: 800;
-                    letter-spacing: 0.5px;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-                }
-                .goal-priority.p-0 { background: rgba(139, 92, 246, 0.2); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.3); }
-                .goal-priority.p-1 { background: rgba(59, 130, 246, 0.2); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); }
-                .goal-priority.p-2 { background: rgba(255, 77, 77, 0.2); color: #ff4d4d; border: 1px solid rgba(255, 77, 77, 0.3); }
-
-                .goal-description {
-                    font-size: 0.95rem;
-                    color: var(--text-color);
-                    opacity: 0.7;
-                    line-height: 1.6;
-                    display: -webkit-box;
-                    -webkit-line-clamp: 3;
-                    -webkit-box-orient: vertical;
-                    overflow: hidden;
-                    flex: 1;
-                    min-height: 48px;
-                }
-
-                .goal-progress-section {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 8px;
-                }
-
-                .progress-info {
-                    display: flex;
-                    justify-content: space-between;
-                    font-size: 0.8rem;
-                    font-weight: 600;
-                    color: var(--text-color);
-                    opacity: 0.8;
-                }
-
-                .goal-progress-bar-bg {
-                    height: 6px;
-                    background: var(--nav-hover-bg);
-                    border-radius: 3px;
-                    overflow: hidden;
-                }
-
-                .goal-progress-bar-fill {
-                    height: 100%;
-                    background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
-                    border-radius: 3px;
-                    transition: width 0.5s ease;
-                }
-
-                .goal-card-footer {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    padding-top: 15px;
-                    border-top: 1px solid var(--border-color);
-                    margin-top: 5px;
-                }
-
-                .goal-meta {
-                    display: flex;
-                    gap: 15px;
-                    font-size: 0.85rem;
-                    color: var(--text-color);
-                    opacity: 0.6;
-                    align-items: center;
-                }
-
-                .goal-category {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                }
-                .goal-category::before {
-                    content: '';
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 50%;
-                    background: var(--primary-color);
-                }
-
-                .goal-deadline.overdue {
-                    color: #ff4d4d;
-                    font-weight: 600;
-                }
-
-                .icon-btn.delete {
-                    background: transparent;
-                    border: none;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                    cursor: pointer;
-                    padding: 6px;
-                    border-radius: 6px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: all 0.2s;
-                }
-                .icon-btn.delete:hover {
-                    background: rgba(255, 77, 77, 0.1);
-                    color: #ff4d4d;
-                    opacity: 1;
-                }
-
-                .empty-state {
-                    grid-column: 1 / -1;
-                    text-align: center;
-                    padding: 80px;
-                    color: var(--text-color);
-                    opacity: 0.4;
-                    font-size: 1.1rem;
-                }
-
-                @media (max-width: 768px) {
-                    .goals-container {
-                        padding: 16px;
-                    }
-
-                    .goals-header {
-                        flex-direction: column;
-                        align-items: flex-start;
-                        gap: 16px;
-                    }
-
-                    .goals-title h1 {
-                        font-size: 1.5rem;
-                    }
-
-                    .header-actions {
-                        width: 100%;
-                    }
-
-                    .new-goal-btn {
-                        width: 100%;
-                    }
-
-                    .goals-stats {
-                        grid-template-columns: repeat(2, 1fr);
-                        gap: 10px;
-                    }
-
-                    .stat-card {
-                        padding: 12px;
-                    }
-
-                    .goals-grid {
-                        grid-template-columns: 1fr;
-                        gap: 12px;
-                    }
-
-                    .goal-card {
-                        padding: 16px;
-                    }
-                }
-            `}</style>
+const EmptyState = ({ tab, hasAny, onNew }) => {
+    if (tab === 'someday') {
+        return (
+            <div className="gl-empty">
+                <span className="gl-empty-icon">🌙</span>
+                <h3>Nothing parked</h3>
+                <p>Goals you want "one day" can wait here, out of the way, without being forgotten.</p>
+            </div>
+        );
+    }
+    if (tab === 'achieved') {
+        return (
+            <div className="gl-empty">
+                <span className="gl-empty-icon">🏆</span>
+                <h3>Your trophy shelf</h3>
+                <p>Every goal you finish lands here, with the date you did it.</p>
+            </div>
+        );
+    }
+    return (
+        <div className="gl-empty">
+            <span className="gl-empty-icon">🎯</span>
+            <h3>{hasAny ? 'No active goals' : 'What do you want to finish this year?'}</h3>
+            <p>Pick one thing that matters. Shuuchuu will help you break it down and keep moving.</p>
+            <div className="gl-empty-actions">
+                <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={onNew}><Plus size={17} /> New goal</button>
+                <button type="button" className="tk-btn tk-btn-ghost tk-btn-lg" disabled title="The AI planner arrives with GOAL-1">
+                    <Sparkles size={16} /> Plan with AI <span className="gl-soon">Soon</span>
+                </button>
+            </div>
         </div>
     );
 };

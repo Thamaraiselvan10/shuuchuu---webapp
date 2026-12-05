@@ -1,0 +1,5 @@
+/* Wordmark (BRAND-1). Prefix: wm-. Colour comes from the parent (currentColor); the leaf follows the accent. */
+.wm { display: block; overflow: visible; height: auto; flex: none; }
+.wm-lg { width: 220px; }
+.wm-sm { width: 96px; }
+.wm-h { display: block; height: 28px; width: auto; overflow: visible; }

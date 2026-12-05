@@ -1,0 +1,70 @@
+/* ConfirmDialog (UI-1). Prefix cf-. Buttons come from tasks.css (tk-btn). */
+
+.tk-btn-danger {
+    background: var(--danger);
+    color: #fff;
+}
+.tk-btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+.tk-btn-danger:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+
+.cf-modal .modal-body { padding: 22px; }
+
+.cf {
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    column-gap: 14px;
+    row-gap: 16px;
+}
+
+.cf-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--primary-rgb), 0.14);
+    color: var(--primary-color);
+}
+.cf-icon.is-danger {
+    background: rgba(var(--danger-rgb), 0.14);
+    color: var(--danger);
+}
+
+.cf-text { min-width: 0; }
+
+.cf-title {
+    margin: 2px 0 6px;
+    font-family: var(--font-heading);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--text-color);
+}
+
+.cf-body {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--text-muted);
+}
+.cf-body strong { color: var(--text-color); font-weight: 600; }
+
+.cf-type {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+.cf-type strong { color: var(--text-color); }
+
+.cf-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+}

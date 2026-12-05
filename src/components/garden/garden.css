@@ -1,0 +1,47 @@
+/* ==========================================================================
+   Cozy garden (GAME-2). Prefix: gd-. The frame, tabs and rows are shared (game.css, gm-).
+   Warm and quiet: soft greens and amber on the app's own colours, so light and dark both work.
+   ========================================================================== */
+
+.gd-tools { display: inline-flex; align-items: center; gap: 4px; }
+.gd-tools .gd-count { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #e8b23a; color: #3a2a06; font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.gd-sep { width: 1px; height: 20px; background: var(--border-color); margin: 0 4px; }
+
+.gd-section { margin: 6px 2px 0; font-size: 12.5px; font-weight: 700; text-transform: none; color: var(--text-muted); }
+
+.gd-gift { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, #e8b23a 45%, transparent); background: color-mix(in srgb, #e8b23a 10%, transparent); }
+.gd-gift.is-quiet { border-color: var(--gl-line, rgba(255, 255, 255, 0.08)); background: transparent; }
+.gd-gift-art { width: 42px; height: 42px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 13px; background: color-mix(in srgb, #e8b23a 22%, transparent); font-size: 22px; }
+.gd-gift.is-quiet .gd-gift-art { background: var(--tk-track, rgba(255, 255, 255, 0.06)); }
+.gd-gift-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gd-gift-text strong { font-size: 13.5px; }
+.gd-gift-text em { font-style: normal; font-size: 11.5px; line-height: 1.4; color: var(--text-muted); }
+
+.gd-sun { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--gl-line, rgba(255, 255, 255, 0.08)); }
+.gd-sun-drops { display: inline-flex; gap: 4px; }
+.gd-drop { width: 14px; height: 14px; border-radius: 50%; background: #f4c430; box-shadow: 0 0 0 3px color-mix(in srgb, #f4c430 28%, transparent); }
+.gd-drop.is-empty { background: var(--tk-track, rgba(255, 255, 255, 0.08)); box-shadow: none; }
+.gd-sun p { margin: 0; flex: 1; font-size: 11.5px; line-height: 1.4; color: var(--text-muted); }
+
+.gd-seed .gm-emoji { position: relative; }
+.gd-seed.is-picked { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) inset; }
+.gd-seed-n { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 12px; color: var(--text-muted); margin-right: 2px; }
+
+.gd-land { border-style: dashed; }
+.gd-land.is-next { border-color: var(--primary-color); }
+.gd-soon { flex-shrink: 0; font-size: 10.5px; font-weight: 800; text-transform: none; color: var(--text-muted); border: 1px solid var(--border-color); border-radius: 999px; padding: 2px 8px; }
+.gd-goal { height: 6px; border-radius: 999px; background: var(--tk-track, rgba(255, 255, 255, 0.08)); overflow: hidden; margin-top: 4px; }
+.gd-goal i { display: block; height: 100%; border-radius: inherit; background: var(--primary-color); }
+
+.gd-almanac-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 4px; font-size: 13.5px; }
+.gd-almanac-head svg { color: var(--primary-color); }
+.gd-page { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; border: 1px solid var(--gl-line, rgba(255, 255, 255, 0.08)); }
+.gd-page-found { background: color-mix(in srgb, var(--gd-tint, #8fc46f) 7%, transparent); }
+.gd-page-unknown { border-style: dashed; opacity: 0.7; }
+.gd-page-art { width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 13px; background: var(--tk-track, rgba(255, 255, 255, 0.06)); font-size: 23px; font-weight: 800; color: var(--text-muted); }
+.gd-page-found .gd-page-art { background: color-mix(in srgb, var(--gd-tint, #8fc46f) 22%, transparent); }
+.gd-page-growing .gd-page-art { filter: grayscale(0.7); opacity: 0.8; }
+.gd-page-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gd-page-text strong { font-size: 13.5px; }
+.gd-page-text em { font-style: normal; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
+.gd-tier { flex-shrink: 0; align-self: flex-start; font-size: 10px; font-weight: 800; text-transform: none; color: var(--text-muted); }

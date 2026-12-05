@@ -1,890 +1,395 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { startOfWeek, format, getDay } from 'date-fns';
+import { Plus, BookOpen, ChevronDown, Play, RotateCcw, X } from 'lucide-react';
 import { useHabits } from '../context/HabitsContext';
 import { useToast } from '../context/ToastContext';
 import { useCelebration } from '../context/CelebrationContext';
-import Button from '../components/Button';
-import Modal from '../components/Modal';
-import Input from '../components/Input';
-import Quote from '../components/Quote';
-import { subDays, format, isSameDay } from 'date-fns';
+import { useSettings } from '../context/SettingsContext';
+import HabitRow from '../components/habits/HabitRow';
+import HabitBuilder from '../components/habits/HabitBuilder';
+import { HabitIdeasRow, HabitIdeaReader } from '../components/habits/HabitIdeas';
+import { TIME_OF_DAY, dayKey, milestoneFor, scheduleLabel, strugglingHabits } from '../utils/habitInsights';
+import '../components/tasks/tasks.css';
+import '../components/goals/goals.css';
+import '../components/wellness/wellness.css';
+import '../components/habits/habits.css';
+
+/*
+ * Habits (brief: docs/phase-one/briefs/habits.md).
+ * Today first, grouped by time of day. Forgiving streaks, habit strength,
+ * fresh starts and a weekly review that suggests making hard habits easier.
+ */
+
+const read = (key, fallback) => {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+};
+const write = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ }
+};
+
+/** Short, soft "pop" for a check-in (respects the sound setting). */
+const playPop = (settings) => {
+    if (settings && settings.soundEnabled === false) return;
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const vol = Math.min(0.2, 0.25 * (settings?.soundVolume ?? 0.5));
+        [[660, 0], [990, 0.07]].forEach(([freq, at]) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            const t = ctx.currentTime + at;
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(vol, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+            osc.start(t);
+            osc.stop(t + 0.25);
+        });
+        setTimeout(() => ctx.close(), 600);
+    } catch {
+        // audio unavailable
+    }
+};
+
+const currentPeriod = () => {
+    const h = new Date().getHours();
+    return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+};
+
+const freshStartLine = () => {
+    const now = new Date();
+    if (now.getDate() === 1) return `A new month. ${format(now, 'MMMM')} is a fresh start.`;
+    if (getDay(now) === 1) return 'Monday: a fresh start for the week.';
+    return 'Small steps, on the right days.';
+};
+
+const Ring = ({ done, total }) => {
+    const r = 26;
+    const c = 2 * Math.PI * r;
+    const p = total ? done / total : 0;
+    return (
+        <svg className="hb-ring" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r={r} className="hb-ring-track" />
+            <circle cx="32" cy="32" r={r} className="hb-ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - p)} />
+        </svg>
+    );
+};
 
 const Habits = () => {
-    const { habits, createHabit, deleteHabit, toggleHabitLog } = useHabits();
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [newHabit, setNewHabit] = useState({ title: '', category: 'Health' });
-    const [showMilestone, setShowMilestone] = useState(null);
-
+    const navigate = useNavigate();
     const { showToast } = useToast();
     const { triggerCelebration } = useCelebration();
+    const { settings } = useSettings() || {};
+    const {
+        habits, allHabits, loading, createHabit, updateHabit, setHabitLog,
+        pauseHabit, resumeHabit, unarchiveHabit,
+    } = useHabits();
 
-    // Category icons mapping
-    const categoryIcons = {
-        'Health': '💪',
-        'Productivity': '🚀',
-        'Mindfulness': '🧘',
-        'Learning': '📚',
-        'Fitness': '🏃',
-        'Social': '👥',
-        'Creative': '🎨',
-        'Finance': '💰'
+    const [builder, setBuilder] = useState({ open: false, data: null });
+    const [introOpen, setIntroOpen] = useState(false);
+    const [introStart, setIntroStart] = useState(0);
+    // HABIT-6: idea row. Open for new users, collapsed once there are 3+ habits, until the user chooses.
+    const [ideasPref, setIdeasPref] = useState(() => read('habits_ideas_collapsed', null));
+    const [justChecked, setJustChecked] = useState(null);
+    const [openLists, setOpenLists] = useState(() => read('habits_open_lists', { notToday: false, paused: false, archived: false }));
+    const [hidden, setHidden] = useState(() => read('habits_cards_hidden', {}));
+
+    const today = dayKey();
+    const weekKey = dayKey(startOfWeek(new Date(), { weekStartsOn: 1 }));
+
+    useEffect(() => write('habits_open_lists', openLists), [openLists]);
+    useEffect(() => write('habits_cards_hidden', hidden), [hidden]);
+    useEffect(() => { if (ideasPref !== null) write('habits_ideas_collapsed', ideasPref); }, [ideasPref]);
+
+    // First visit: intro slides (HABIT-1).
+    useEffect(() => {
+        if (!loading && !read('habits_intro_seen', false)) openIntro(0);
+    }, [loading]);
+    const openIntro = (start = 0) => { setIntroStart(start); setIntroOpen(true); };
+    const closeIntro = () => {
+        write('habits_intro_seen', true);
+        setIntroOpen(false);
     };
 
-    // Statistics calculations
-    const totalHabits = habits.length;
-    const completedToday = habits.filter(h => h.completedToday).length;
-    const bestStreak = habits.length > 0 ? Math.max(...habits.map(h => h.maxStreak || 0)) : 0;
-    const avgCompletionRate = habits.length > 0
-        ? Math.round((completedToday / totalHabits) * 100)
-        : 0;
+    const due = useMemo(() => habits.filter(h => h.stats.dueToday || h.stats.todayKind), [habits]);
+    const notToday = useMemo(() => habits.filter(h => !h.stats.dueToday && !h.stats.todayKind), [habits]);
+    const paused = useMemo(() => allHabits.filter(h => h.status === 'paused'), [allHabits]);
+    const archived = useMemo(() => allHabits.filter(h => h.status === 'archived'), [allHabits]);
 
-    // Streak milestones
-    const streakMilestones = [7, 14, 21, 30, 60, 100, 365];
-    const getMilestoneMessage = (streak) => {
-        if (streak >= 365) return { emoji: '👑', msg: 'Legendary! 1 Year!' };
-        if (streak >= 100) return { emoji: '🏆', msg: '100 Days!' };
-        if (streak >= 60) return { emoji: '💎', msg: '60 Days!' };
-        if (streak >= 30) return { emoji: '🔥', msg: '1 Month!' };
-        if (streak >= 21) return { emoji: '⭐', msg: '21 Days!' };
-        if (streak >= 14) return { emoji: '🌟', msg: '2 Weeks!' };
-        if (streak >= 7) return { emoji: '✨', msg: '1 Week!' };
-        return null;
+    const countable = due.filter(h => h.stats.todayKind !== 'skip');
+    const doneCount = countable.filter(h => h.completedToday).length;
+
+    const groups = useMemo(() => TIME_OF_DAY.map(t => ({
+        ...t,
+        items: due.filter(h => (h.time_of_day || 'anytime') === t.id),
+    })).filter(g => g.items.length), [due]);
+
+    const broken = habits.filter(h => h.stats.broken && !h.completedToday);
+    const struggling = strugglingHabits(habits);
+    const showReview = [0, 1].includes(getDay(new Date())) && hidden.review !== weekKey && habits.length > 0;
+    const showWelcome = broken.length > 0 && hidden.welcome !== today;
+
+    const flash = (id) => {
+        setJustChecked(id);
+        setTimeout(() => setJustChecked(c => (c === id ? null : c)), 700);
     };
 
-    const handleCreate = async () => {
-        if (!newHabit.title.trim()) return;
-        try {
-            await createHabit(newHabit);
-            setNewHabit({ title: '', category: 'Health' });
-            setIsModalOpen(false);
-            showToast('Habit created successfully!', 'success');
-        } catch (error) {
-            showToast('Failed to create habit', 'error');
+    /* ---------- Actions ---------- */
+
+    const check = async (h, kind = 'done') => {
+        const before = h.stats;
+        await setHabitLog(h.id, new Date(), kind);
+        playPop(settings);
+        flash(h.id);
+
+        const weekCompletes = before.unit === 'week' && before.week.done + 1 === before.week.target;
+        const newStreak = before.unit === 'day' ? before.streak + 1 : before.streak + (weekCompletes ? 1 : 0);
+        const milestone = (before.unit === 'day' || weekCompletes) ? milestoneFor(newStreak, before.unit) : null;
+        const othersLeft = countable.filter(x => x.id !== h.id && !x.completedToday).length;
+
+        if (milestone) {
+            triggerCelebration('habit_milestone', `${h.title}: ${milestone}`);
+        } else if (othersLeft === 0 && countable.length > 1) {
+            triggerCelebration('habits');
+        } else if (kind === 'more') {
+            showToast(h.full_version ? `Did more: ${h.full_version} 💪` : 'Did more today 💪', 'success');
+        } else {
+            showToast(h.identity ? `+1 vote for someone who ${h.identity}` : 'Done. Tiny counts.', 'success');
         }
     };
 
-    const handleKeyDown = (e) => {
-        if (e.key === 'Enter') {
-            handleCreate();
+    // "Did more" works straight away: not checked in yet = a full check-in at the "more" level.
+    const more = async (h) => {
+        if (!h.completedToday) return check(h, 'more');
+        await setHabitLog(h.id, new Date(), 'more');
+        playPop(settings);
+        flash(h.id);
+        showToast(h.full_version ? `Did more: ${h.full_version} 💪` : 'Did more today 💪', 'success');
+    };
+
+    // Clicking an active "Did more" steps back to a normal check-in.
+    const less = async (h) => {
+        await setHabitLog(h.id, new Date(), 'done');
+    };
+
+    const clear = async (h) => {
+        const prev = h.stats.todayKind;
+        await setHabitLog(h.id, new Date(), null);
+        showToast(`Cleared today for ${h.title}`, 'info', { action: { label: 'Undo', onClick: () => setHabitLog(h.id, new Date(), prev) } });
+    };
+
+    const skip = async (h) => {
+        const prev = h.stats.todayKind;
+        await setHabitLog(h.id, new Date(), 'skip');
+        showToast('Rest day. Your streak is safe.', 'info', { action: { label: 'Undo', onClick: () => setHabitLog(h.id, new Date(), prev) } });
+    };
+
+    const pause = async (h) => {
+        await pauseHabit(h.id);
+        showToast(`${h.title} paused. Its history is kept.`, 'info', { action: { label: 'Undo', onClick: () => resumeHabit({ ...h, paused_at: null }) } });
+    };
+
+    const saveHabit = async (data) => {
+        if (builder.data) {
+            await updateHabit(builder.data.id, data);
+            showToast('Habit updated', 'success');
+        } else {
+            await createHabit(data);
+            showToast(`${data.title} starts today. Two minutes is enough.`, 'success');
         }
     };
 
-    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-    const [habitToDelete, setHabitToDelete] = useState(null);
-
-    // Undo Confirmation State
-    const [undoModalOpen, setUndoModalOpen] = useState(false);
-    const [habitToUndo, setHabitToUndo] = useState(null);
-
-    const handleDelete = (e, id) => {
-        e.stopPropagation();
-        setHabitToDelete(id);
-        setDeleteModalOpen(true);
-    };
-
-    const confirmDelete = async () => {
-        if (habitToDelete) {
-            try {
-                await deleteHabit(habitToDelete);
-                setDeleteModalOpen(false);
-                setHabitToDelete(null);
-                showToast('Habit deleted', 'success');
-            } catch (error) {
-                showToast('Failed to delete habit', 'error');
-            }
-        }
-    };
-
-
-    const handleCheckIn = async (e, id) => {
-        e.stopPropagation();
-        const habit = habits.find(h => h.id === id);
-
-        // If habit is already completed, ask for confirmation before undoing
-        if (habit && habit.completedToday) {
-            setHabitToUndo(habit);
-            setUndoModalOpen(true);
-            return;
-        }
-
-        await executeToggle(id);
-    };
-
-    const executeToggle = async (id) => {
-        try {
-            await toggleHabitLog(id, new Date());
-            const habit = habits.find(h => h.id === id);
-
-            // Check for milestone (only when completing, not undoing)
-            if (habit && !habit.completedToday) {
-                // We just toggled it, so if it WAS NOT completed before toggle (which is this case),
-                // we check the NEW state... actually toggleHabitLog updates the backend.
-                // refreshHabits is called... wait, we need the updated habit.
-                // But simplified: we just assume success and show toast.
-
-                // Note: The habit object here is stale (pre-update). 
-                // So if it was NOT completedToday, it is NOW completed.
-                const newStreak = (habit.streak || 0) + 1;
-                const milestone = getMilestoneMessage(newStreak);
-                if (milestone && streakMilestones.includes(newStreak)) {
-                    setShowMilestone({ ...milestone, streak: newStreak, habitTitle: habit.title });
-                    setTimeout(() => setShowMilestone(null), 3000);
-                }
-
-                // Check for Celebration Popup (Streak System Engine)
-                const uncompletedActiveHabits = habits.filter(h => !h.completedToday);
-                if (uncompletedActiveHabits.length === 1) {
-                    triggerCelebration('habits');
-                }
-
-                showToast(`Habit completed! Streak: ${newStreak}`, 'success');
-            } else {
-                showToast(`Habit updated!`, 'success');
-            }
-        } catch (error) {
-            showToast('Failed to update habit', 'error');
-        }
-    };
-
-    const confirmUndo = async () => {
-        if (habitToUndo) {
-            await executeToggle(habitToUndo.id); // Toggle it off
-            setUndoModalOpen(false);
-            setHabitToUndo(null);
-        }
-    };
-
-
-    // Generate last 7 days for the mini-heatmap
-    const last7Days = Array.from({ length: 7 }, (_, i) => subDays(new Date(), 6 - i));
+    const toggleList = (key) => setOpenLists(prev => ({ ...prev, [key]: !prev[key] }));
+    const open = (h) => navigate(`/habits/${h.id}`);
+    const period = currentPeriod();
 
     return (
-        <div className="habits-container">
-            {/* Milestone Celebration Popup */}
-            {showMilestone && (
-                <div className="milestone-popup">
-                    <div className="milestone-content">
-                        <span className="milestone-emoji">{showMilestone.emoji}</span>
-                        <div className="milestone-text">
-                            <strong>{showMilestone.habitTitle}</strong>
-                            <span>{showMilestone.msg}</span>
+        <div className="gl-page hb-page">
+            <div className="gl-scroll">
+                <header className="tk-header">
+                    <div>
+                        <h1 className="tk-title">Habits</h1>
+                        <p className="tk-date">{freshStartLine()}</p>
+                    </div>
+                    <div className="hb-head-actions">
+                        <button type="button" className="tk-btn tk-btn-ghost" onClick={() => openIntro(0)}><BookOpen size={15} /> How habits work</button>
+                        <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => setBuilder({ open: true, data: null })}>
+                            <Plus size={17} /> New habit
+                        </button>
+                    </div>
+                </header>
+
+                {!loading && (
+                    <HabitIdeasRow
+                        collapsed={ideasPref ?? habits.length >= 3}
+                        onToggle={() => setIdeasPref(!(ideasPref ?? habits.length >= 3))}
+                        onOpen={openIntro}
+                    />
+                )}
+
+                {!loading && habits.length === 0 && paused.length === 0 ? (
+                    <div className="gl-empty">
+                        <span className="gl-empty-icon">🌱</span>
+                        <h3>Start with one tiny habit</h3>
+                        <p>Pick something you can do in two minutes, and tie it to something you already do every day. That's the whole trick.</p>
+                        <div className="gl-empty-actions">
+                            <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => setBuilder({ open: true, data: null })}><Plus size={17} /> Build my first habit</button>
+                            <button type="button" className="tk-btn tk-btn-ghost tk-btn-lg" onClick={() => openIntro(0)}><BookOpen size={16} /> How habits work</button>
                         </div>
                     </div>
-                </div>
-            )}
-
-            <div style={{ marginBottom: '5px' }}>
-                <Quote category="goals" />
-            </div>
-
-            <div className="habits-header">
-                <div className="header-left">
-                    <h1>Habit Tracker</h1>
-                    <span className="habit-count">{habits.length} Habits</span>
-                </div>
-                <Button onClick={() => setIsModalOpen(true)} className="new-habit-btn">+ New Habit</Button>
-            </div>
-
-            {/* Statistics Dashboard */}
-            <div className="habits-stats-dashboard">
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(139, 92, 246, 0.2)' }}>📊</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{totalHabits}</span>
-                        <span className="stat-label">Total Habits</span>
-                    </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(46, 204, 113, 0.2)' }}>✅</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{completedToday}/{totalHabits}</span>
-                        <span className="stat-label">Done Today</span>
-                    </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(255, 107, 107, 0.2)' }}>🔥</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{bestStreak}</span>
-                        <span className="stat-label">Best Streak</span>
-                    </div>
-                </div>
-                <div className="stat-card">
-                    <div className="stat-icon" style={{ background: 'rgba(52, 152, 219, 0.2)' }}>📈</div>
-                    <div className="stat-info">
-                        <span className="stat-value">{avgCompletionRate}%</span>
-                        <span className="stat-label">Today's Rate</span>
-                    </div>
-                </div>
-            </div>
-
-            <div className="habits-grid">
-                {habits.length === 0 ? (
-                    <div className="empty-state">
-                        <p>No habits yet. Start building a streak today!</p>
-                    </div>
                 ) : (
-                    habits.map(habit => {
-                        const milestone = getMilestoneMessage(habit.streak || 0);
-                        return (
-                            <div key={habit.id} className={`anime-habit-card ${habit.completedToday ? 'completed-glow' : ''}`}>
-                                <div className="habit-card-header">
-                                    <div className="habit-info">
-                                        <div className="habit-category-badge">
-                                            <span className="category-icon">{categoryIcons[habit.category] || '📌'}</span>
-                                            <span>{habit.category}</span>
-                                        </div>
-                                        <h3>{habit.title}</h3>
-                                    </div>
-                                    <button onClick={(e) => handleDelete(e, habit.id)} className="icon-btn delete" title="Delete Habit">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                            <path d="M3 6h18"></path>
-                                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
-                                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
-                                        </svg>
-                                    </button>
-                                </div>
-
-                                {/* 7-Day Heatmap Grid */}
-                                <div className="heatmap-section">
-                                    <div className="heatmap-label">Last 7 days</div>
-                                    <div className="heatmap-grid">
-                                        {last7Days.map((date, i) => {
-                                            const isToday = i === 6;
-                                            const isCompleted = isToday && habit.completedToday;
-                                            // For past days, we show filled if within streak count
-                                            const streakFilled = !isToday && (habit.streak || 0) > (6 - i);
-                                            return (
-                                                <div
-                                                    key={i}
-                                                    className={`heatmap-cell ${isCompleted || streakFilled ? 'filled' : ''} ${isToday ? 'today' : ''}`}
-                                                    title={format(date, 'EEE, MMM d')}
-                                                >
-                                                    <span className="heatmap-day">{format(date, 'EEE')[0]}</span>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                {/* Streak Display */}
-                                <div className="habit-visuals">
-                                    <div className="streak-display">
-                                        <div className="streak-pill">
-                                            <span role="img" aria-label="fire">🔥</span>
-                                            <span>{habit.streak || 0} Day Streak</span>
-                                        </div>
-                                        {milestone && (
-                                            <div className="milestone-badge" title={milestone.msg}>
-                                                {milestone.emoji}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="habit-actions">
-                                    <button
-                                        onClick={(e) => handleCheckIn(e, habit.id)}
-                                        className={`check-in-btn ${habit.completedToday ? 'completed' : ''}`}
-                                    >
-                                        {habit.completedToday ? (
-                                            <>
-                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                                <span>Done Today!</span>
-                                            </>
-                                        ) : (
-                                            <span>✓ Check In</span>
-                                        )}
-                                    </button>
-                                </div>
+                    <>
+                        <section className="hb-today-card">
+                            <Ring done={doneCount} total={countable.length} />
+                            <div className="hb-today-text">
+                                <span className="tk-eyebrow">Today</span>
+                                <strong>
+                                    {countable.length === 0 ? 'Nothing due today. Enjoy the rest.'
+                                        : doneCount === countable.length ? `All ${countable.length} done. That's who you are now.`
+                                            : `${doneCount} of ${countable.length} done`}
+                                </strong>
+                                {countable.length > 0 && doneCount < countable.length && (
+                                    <span className="hb-today-sub">{countable.length - doneCount === 1 ? 'One to go. Even the two-minute version counts.' : 'Start with the easiest one.'}</span>
+                                )}
                             </div>
-                        );
-                    })
+                        </section>
+
+                        {showWelcome && (
+                            <div className="hb-card hb-welcome" role="status">
+                                <div>
+                                    <strong>Welcome back.</strong>{' '}
+                                    {broken.length === 1
+                                        ? <>Your streak on <em>{broken[0].title}</em>{' '}reset, but all {broken[0].stats.totalDone} check-ins still count.</>
+                                        : <>A few streaks reset, but every check-in you've done still counts.</>}
+                                    {' '}Today is a fresh start.
+                                </div>
+                                <button type="button" className="tk-icon-btn" onClick={() => setHidden(p => ({ ...p, welcome: today }))} aria-label="Dismiss"><X size={15} /></button>
+                            </div>
+                        )}
+
+                        {showReview && (
+                            <div className="hb-card hb-review-card">
+                                <div className="hb-review-head">
+                                    <span className="tk-eyebrow">Weekly review</span>
+                                    <button type="button" className="tk-icon-btn" onClick={() => setHidden(p => ({ ...p, review: weekKey }))} aria-label="Done reviewing"><X size={15} /></button>
+                                </div>
+                                {struggling.length === 0 ? (
+                                    <p>Every habit is on track. Keep the same plan this week.</p>
+                                ) : (
+                                    <>
+                                        <p>These have been hard lately. A habit that keeps getting missed is usually too big or badly cued, not a sign you lack discipline.</p>
+                                        <ul className="hb-review-items">
+                                            {struggling.slice(0, 3).map(h => (
+                                                <li key={h.id}>
+                                                    <span>{h.emoji || '🌱'} <strong>{h.title}</strong> · {Math.round(h.stats.rate30 * 100)}% of scheduled days</span>
+                                                    <button type="button" className="tk-btn tk-btn-soft" onClick={() => setBuilder({ open: true, data: h })}>Make it easier</button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </>
+                                )}
+                            </div>
+                        )}
+
+                        {groups.length > 0 && !hidden.actionsTip && (
+                            <div className="hb-tip" role="note">
+                                <span>
+                                    <strong>Check in</strong> when you did the two-minute version. That's enough, and it keeps your streak.{' '}
+                                    <strong>Did more</strong> is for good days when you did the full version. Both count; Did more just shows you went further.
+                                </span>
+                                <button type="button" className="tk-icon-btn" onClick={() => setHidden(p => ({ ...p, actionsTip: true }))} aria-label="Got it"><X size={15} /></button>
+                            </div>
+                        )}
+
+                        {groups.map(g => (
+                            <section key={g.id} className={`hb-group ${g.id === period ? 'is-now' : ''}`}>
+                                <h2 className="hb-group-title">
+                                    <span>{g.emoji} {g.label}</span>
+                                    {g.id === period && <span className="hb-now">Now</span>}
+                                </h2>
+                                <ul className="hb-list">
+                                    {g.items.map(h => (
+                                        <HabitRow
+                                            key={h.id}
+                                            habit={h}
+                                            justChecked={justChecked === h.id}
+                                            onCheck={check}
+                                            onMore={more}
+                                            onLess={less}
+                                            onSkip={skip}
+                                            onClear={clear}
+                                            onOpen={open}
+                                            onPause={pause}
+                                        />
+                                    ))}
+                                </ul>
+                            </section>
+                        ))}
+
+                        {notToday.length > 0 && (
+                            <Collapsible title="Not today" count={notToday.length} open={openLists.notToday} onToggle={() => toggleList('notToday')}>
+                                {notToday.map(h => (
+                                    <li key={h.id} className={`hb-mini gl-c-${h.color || 'teal'}`}>
+                                        <button type="button" onClick={() => open(h)}>
+                                            <span>{h.emoji || '🌱'}</span> {h.title}
+                                            <em>{h.stats.unit === 'week' ? `${h.stats.week.done}/${h.stats.week.target} this week ✓` : scheduleLabel(h)}</em>
+                                        </button>
+                                    </li>
+                                ))}
+                            </Collapsible>
+                        )}
+
+                        {paused.length > 0 && (
+                            <Collapsible title="Paused" count={paused.length} open={openLists.paused} onToggle={() => toggleList('paused')}>
+                                {paused.map(h => (
+                                    <li key={h.id} className={`hb-mini gl-c-${h.color || 'teal'}`}>
+                                        <button type="button" onClick={() => open(h)}><span>{h.emoji || '🌱'}</span> {h.title}<em>Paused, history kept</em></button>
+                                        <button type="button" className="tk-btn tk-btn-soft" onClick={() => resumeHabit(h)}><Play size={13} /> Resume</button>
+                                    </li>
+                                ))}
+                            </Collapsible>
+                        )}
+
+                        {archived.length > 0 && (
+                            <Collapsible title="Archived" count={archived.length} open={openLists.archived} onToggle={() => toggleList('archived')}>
+                                {archived.map(h => (
+                                    <li key={h.id} className={`hb-mini gl-c-${h.color || 'teal'}`}>
+                                        <button type="button" onClick={() => open(h)}><span>{h.emoji || '🌱'}</span> {h.title}<em>{h.stats.totalDone} check-ins</em></button>
+                                        <button type="button" className="tk-btn tk-btn-ghost" onClick={() => unarchiveHabit(h.id)}><RotateCcw size={13} /> Restore</button>
+                                    </li>
+                                ))}
+                            </Collapsible>
+                        )}
+                    </>
                 )}
             </div>
 
-            <Modal
-                isOpen={isModalOpen}
-                onClose={() => setIsModalOpen(false)}
-                title="Create New Habit"
-            >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                    <Input
-                        placeholder="Habit Title"
-                        value={newHabit.title}
-                        onChange={(e) => setNewHabit({ ...newHabit, title: e.target.value })}
-                        onKeyDown={handleKeyDown}
-                        autoFocus
-                    />
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                        {['Health', 'Productivity', 'Mindfulness', 'Learning'].map(cat => (
-                            <button
-                                key={cat}
-                                onClick={() => setNewHabit({ ...newHabit, category: cat })}
-                                style={{
-                                    padding: '5px 10px',
-                                    borderRadius: '15px',
-                                    border: '1px solid var(--border-color)',
-                                    background: newHabit.category === cat ? 'var(--primary-color)' : 'transparent',
-                                    color: newHabit.category === cat ? 'white' : 'var(--text-color)',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                {cat}
-                            </button>
-                        ))}
-                    </div>
-                    <Button onClick={handleCreate}>Create Habit</Button>
-                </div>
-            </Modal>
-
-            <Modal
-                isOpen={deleteModalOpen}
-                onClose={() => setDeleteModalOpen(false)}
-                title="Delete Habit"
-            >
-                <div style={{ padding: '20px', textAlign: 'center' }}>
-                    <p style={{ marginBottom: '20px', color: 'var(--text-color)' }}>Are you sure you want to delete this habit?</p>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
-                        <Button onClick={() => setDeleteModalOpen(false)} style={{ background: 'var(--card-bg)', color: 'var(--text-color)' }}>Cancel</Button>
-                        <Button onClick={confirmDelete} style={{ background: '#ff4444', color: 'white' }}>Delete</Button>
-                    </div>
-                </div>
-            </Modal>
-
-            <Modal
-                isOpen={undoModalOpen}
-                onClose={() => setUndoModalOpen(false)}
-                title="Undo Habit?"
-            >
-                <div style={{ padding: '20px', textAlign: 'center' }}>
-                    <p style={{ marginBottom: '10px', color: 'var(--text-color)', fontSize: '1.2rem' }}>🤔</p>
-                    <p style={{ marginBottom: '20px', color: 'var(--text-color)' }}>
-                        Are you sure? You didn't finish <strong>{habitToUndo?.title}</strong> today?
-                    </p>
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
-                        <Button onClick={() => setUndoModalOpen(false)} style={{ background: 'var(--primary-color)', color: 'white' }}>No, I did it!</Button>
-                        <Button onClick={confirmUndo} style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>Yes, undo it</Button>
-                    </div>
-                </div>
-            </Modal>
-
-            <style>{`
-                .habits-container {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                    height: 100%;
-                    padding: 20px 40px;
-                    overflow: hidden;
-                    background: var(--bg-gradient);
-                }
-
-                .habits-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    padding-bottom: 20px;
-                    border-bottom: var(--glass-border);
-                    margin-bottom: 10px;
-                }
-
-                .header-left {
-                    display: flex;
-                    align-items: center;
-                    gap: 15px;
-                }
-
-                .habits-header h1 {
-                    font-size: 1.8rem;
-                    font-weight: 700;
-                    color: var(--text-color);
-                    margin: 0;
-                    letter-spacing: -0.5px;
-                }
-
-                .habit-count {
-                    background: rgba(var(--primary-rgb), 0.15);
-                    color: var(--primary-color);
-                    padding: 4px 10px;
-                    border-radius: 6px;
-                    font-size: 0.85rem;
-                    font-weight: 700;
-                    border: 1px solid rgba(var(--primary-rgb), 0.2);
-                }
-
-                .new-habit-btn {
-                    height: 36px;
-                    border-radius: 8px;
-                    padding: 0 18px;
-                    font-size: 0.9rem;
-                    background: var(--primary-color);
-                    color: white;
-                    border: none;
-                    box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.2);
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.3s;
-                }
-                .new-habit-btn:hover {
-                    transform: translateY(-1px);
-                    box-shadow: 0 6px 16px rgba(var(--primary-rgb), 0.3);
-                    filter: brightness(1.1);
-                }
-
-                /* Statistics Dashboard */
-                .habits-stats-dashboard {
-                    display: grid;
-                    grid-template-columns: repeat(4, 1fr);
-                    gap: 15px;
-                    margin-bottom: 20px;
-                }
-
-                .habits-stats-dashboard .stat-card {
-                    background: var(--card-bg);
-                    padding: 15px;
-                    border-radius: 12px;
-                    border: 1px solid var(--border-color);
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                    transition: all 0.2s ease;
-                }
-
-                .habits-stats-dashboard .stat-card:hover {
-                    background: var(--card-elevated);
-                    border-color: rgba(73, 136, 196, 0.2);
-                }
-
-                .habits-stats-dashboard .stat-icon {
-                    width: 45px;
-                    height: 45px;
-                    border-radius: 12px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 1.3rem;
-                }
-
-                .habits-stats-dashboard .stat-info {
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                .habits-stats-dashboard .stat-value {
-                    font-size: 1.4rem;
-                    font-weight: 800;
-                    color: var(--text-color);
-                }
-
-                .habits-stats-dashboard .stat-label {
-                    font-size: 0.75rem;
-                    color: var(--text-color);
-                    opacity: 0.6;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                }
-
-                /* Milestone Popup */
-                .milestone-popup {
-                    position: fixed;
-                    top: 100px;
-                    left: 50%;
-                    transform: translateX(-50%);
-                    z-index: 9999;
-                    animation: milestoneSlide 0.5s ease-out;
-                }
-
-                @keyframes milestoneSlide {
-                    from { transform: translateX(-50%) translateY(-50px); opacity: 0; }
-                    to { transform: translateX(-50%) translateY(0); opacity: 1; }
-                }
-
-                .milestone-content {
-                    background: linear-gradient(145deg, #8b5cf6, #6366f1);
-                    padding: 20px 30px;
-                    border-radius: 16px;
-                    display: flex;
-                    align-items: center;
-                    gap: 15px;
-                    box-shadow: 0 20px 40px rgba(139, 92, 246, 0.4);
-                }
-
-                .milestone-emoji {
-                    font-size: 2.5rem;
-                    animation: bounce 0.5s ease infinite alternate;
-                }
-
-                @keyframes bounce {
-                    from { transform: translateY(0); }
-                    to { transform: translateY(-5px); }
-                }
-
-                .milestone-text {
-                    display: flex;
-                    flex-direction: column;
-                    color: white;
-                }
-
-                .milestone-text strong {
-                    font-size: 1.1rem;
-                }
-
-                .milestone-text span {
-                    font-size: 0.9rem;
-                    opacity: 0.9;
-                }
-
-                /* Category Badge */
-                .habit-category-badge {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                    background: var(--nav-hover-bg);
-                    padding: 4px 10px;
-                    border-radius: 20px;
-                    width: fit-content;
-                    margin-bottom: 5px;
-                }
-
-                .category-icon {
-                    font-size: 0.9rem;
-                }
-
-                .habit-category-badge span:last-child {
-                    font-size: 0.7rem;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                    color: var(--text-color);
-                    opacity: 0.7;
-                }
-
-                /* Heatmap Grid */
-                .heatmap-section {
-                    margin: 10px 0;
-                }
-
-                .heatmap-label {
-                    font-size: 0.7rem;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                    margin-bottom: 6px;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                }
-
-                .heatmap-grid {
-                    display: flex;
-                    gap: 6px;
-                }
-
-                .heatmap-cell {
-                    width: 32px;
-                    height: 32px;
-                    border-radius: 8px;
-                    background: var(--nav-hover-bg);
-                    border: 1px solid var(--border-color);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: all 0.2s ease;
-                }
-
-                .heatmap-cell.filled {
-                    background: linear-gradient(145deg, var(--secondary-color), #2ecc71);
-                    border-color: var(--secondary-color);
-                }
-
-                .heatmap-cell.today {
-                    border: 2px solid var(--primary-color);
-                }
-
-                .heatmap-cell.today.filled {
-                    border-color: var(--secondary-color);
-                    box-shadow: 0 0 10px rgba(46, 204, 113, 0.4);
-                }
-
-                .heatmap-day {
-                    font-size: 0.65rem;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                    font-weight: 600;
-                }
-
-                .heatmap-cell.filled .heatmap-day {
-                    color: white;
-                    opacity: 1;
-                }
-
-                /* Streak Display */
-                .streak-display {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                }
-
-                .milestone-badge {
-                    width: 32px;
-                    height: 32px;
-                    background: linear-gradient(145deg, rgba(255, 215, 0, 0.2), rgba(255, 193, 7, 0.3));
-                    border-radius: 50%;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-size: 1.1rem;
-                    border: 1px solid rgba(255, 215, 0, 0.3);
-                    animation: glow 2s ease-in-out infinite alternate;
-                }
-
-                @keyframes glow {
-                    from { box-shadow: 0 0 5px rgba(255, 215, 0, 0.3); }
-                    to { box-shadow: 0 0 15px rgba(255, 215, 0, 0.5); }
-                }
-
-                .habits-grid {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-                    gap: 20px;
-                    overflow-y: auto;
-                    padding: 5px;
-                    padding-bottom: 40px;
-                }
-
-                .anime-habit-card {
-                    background: var(--card-bg);
-                    padding: 20px;
-                    border-radius: 12px;
-                    border: 1px solid var(--border-color);
-                    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                    display: flex;
-                    flex-direction: column;
-                    gap: 15px;
-                    position: relative;
-                }
-
-                .anime-habit-card:hover {
-                    transform: translateY(-3px);
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-                    border-color: rgba(73, 136, 196, 0.2);
-                    background: var(--card-elevated);
-                }
-
-                .anime-habit-card.completed-glow {
-                    border-color: rgba(39, 174, 96, 0.4);
-                    box-shadow: 0 0 15px rgba(39, 174, 96, 0.15);
-                }
-
-                .habit-card-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                }
-
-                .habit-info {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 5px;
-                }
-
-                .habit-category {
-                    font-size: 0.75rem;
-                    text-transform: uppercase;
-                    letter-spacing: 1px;
-                    color: var(--text-color);
-                    opacity: 0.5;
-                    font-weight: 600;
-                }
-
-                .habit-info h3 {
-                    margin: 0;
-                    font-size: 1.2rem;
-                    font-weight: 700;
-                    color: var(--text-color);
-                }
-
-                .habit-visuals {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                }
-
-                .streak-pill {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                    background: var(--nav-hover-bg);
-                    padding: 6px 12px;
-                    border-radius: 20px;
-                    font-size: 0.9rem;
-                    font-weight: 600;
-                    color: var(--text-color);
-                    border: 1px solid var(--border-color);
-                }
-
-                .habit-actions {
-                    margin-top: auto;
-                }
-
-                .check-in-btn {
-                    width: 100%;
-                    padding: 12px;
-                    border-radius: 12px;
-                    border: none;
-                    background: var(--nav-hover-bg);
-                    color: var(--text-color);
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 8px;
-                    font-size: 1rem;
-                }
-
-                .check-in-btn:hover {
-                    background: var(--nav-hover-bg);
-                    filter: brightness(1.1);
-                }
-
-                .check-in-btn.completed {
-                    background: var(--secondary-color);
-                    color: white;
-                    box-shadow: 0 4px 12px rgba(var(--secondary-rgb), 0.3);
-                }
-
-                .icon-btn.delete {
-                    background: transparent;
-                    border: none;
-                    color: var(--text-color);
-                    opacity: 0.3;
-                    cursor: pointer;
-                    padding: 6px;
-                    border-radius: 6px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: all 0.2s;
-                }
-                .icon-btn.delete:hover {
-                    background: rgba(255, 77, 77, 0.1);
-                    color: #ff4d4d;
-                    opacity: 1;
-                }
-
-                .habit-form {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 15px;
-                }
-
-                .form-group {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 5px;
-                }
-                .form-group label {
-                    font-weight: 500;
-                    font-size: 0.9rem;
-                    color: var(--text-color);
-                }
-
-                .anime-select {
-                    padding: 10px;
-                    border-radius: 8px;
-                    border: 1px solid rgba(0,0,0,0.1);
-                    background: rgba(255,255,255,0.5);
-                    font-family: inherit;
-                    outline: none;
-                    width: 100%;
-                    box-sizing: border-box;
-                }
-                .anime-select:focus {
-                    border-color: var(--primary-color);
-                    background: rgba(255,255,255,0.8);
-                }
-
-                .form-actions {
-                    margin-top: 10px;
-                    display: flex;
-                    justify-content: flex-end;
-                }
-
-                .empty-state {
-                    grid-column: 1 / -1;
-                    text-align: center;
-                    padding: 80px;
-                    color: var(--text-color);
-                    opacity: 0.4;
-                    font-size: 1.1rem;
-                }
-
-                @media (max-width: 768px) {
-                    .habits-container {
-                        padding: 16px;
-                    }
-
-                    .habits-header {
-                        flex-direction: column;
-                        align-items: flex-start;
-                        gap: 16px;
-                    }
-
-                    .habits-title h1 {
-                        font-size: 1.5rem;
-                    }
-
-                    .header-actions {
-                        width: 100%;
-                    }
-
-                    .new-habit-btn {
-                        width: 100%;
-                    }
-
-                    .habits-stats-dashboard {
-                        grid-template-columns: repeat(2, 1fr);
-                        gap: 10px;
-                    }
-
-                    .stat-card {
-                        padding: 12px;
-                    }
-
-                    .stat-icon {
-                        width: 36px;
-                        height: 36px;
-                        font-size: 1.1rem;
-                    }
-
-                    .stat-value {
-                        font-size: 1.2rem;
-                    }
-
-                    .habit-grid {
-                        grid-template-columns: 1fr;
-                        gap: 12px;
-                    }
-
-                    .habit-card {
-                        padding: 16px;
-                    }
-
-                    .habit-log-btn {
-                        width: 44px;
-                        height: 44px;
-                        font-size: 1.2rem;
-                    }
-                }
-
-                @media (prefers-color-scheme: dark) {
-                    .anime-select {
-                        background: rgba(0,0,0,0.3);
-                        color: white;
-                        border-color: rgba(255,255,255,0.1);
-                    }
-                }
-            `}</style>
+            <HabitBuilder
+                isOpen={builder.open}
+                initialData={builder.data}
+                otherHabits={allHabits}
+                onClose={() => setBuilder({ open: false, data: null })}
+                onSave={saveHabit}
+                onOpenIntro={() => openIntro(0)}
+            />
+            <HabitIdeaReader isOpen={introOpen} start={introStart} onClose={closeIntro} onBuild={() => { closeIntro(); if (!builder.open) setBuilder({ open: true, data: null }); }} />
         </div>
     );
 };
+
+const Collapsible = ({ title, count, open, onToggle, children }) => (
+    <section className="hb-collapse">
+        <button type="button" className="hb-collapse-head" onClick={onToggle} aria-expanded={open}>
+            <ChevronDown size={16} className={open ? 'is-open' : ''} />
+            {title} <span className="tk-pill">{count}</span>
+        </button>
+        {open && <ul className="hb-mini-list">{children}</ul>}
+    </section>
+);
 
 export default Habits;

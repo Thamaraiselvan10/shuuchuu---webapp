@@ -1,0 +1,25 @@
+/* ==========================================================================
+   Quiet celebrations (UI-3): the moment card. Brief: docs/phase-one/briefs/celebrations.md
+   Prefix: ce-. Sits inside Modal v2 (size sm). Accent colour, theme-aware.
+   ========================================================================== */
+
+.ce-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 6px 4px 2px; --ce-c: var(--primary-color, #2bb3a8); }
+.ce-art { width: 112px; height: 112px; color: var(--ce-c); margin-bottom: 4px; }
+.ce-ring-bg { fill: none; stroke: currentColor; stroke-opacity: 0.16; stroke-width: 4; }
+.ce-ring { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; stroke-dasharray: 327; stroke-dashoffset: 327; animation: ce-ring 0.75s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s forwards; }
+.ce-leaf { fill: currentColor; fill-opacity: 0.9; transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0) rotate(-14deg); animation: ce-leaf 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.5s forwards; }
+.ce-vein { fill: none; stroke: var(--card-bg, #fff); stroke-opacity: 0.7; stroke-width: 2; stroke-linecap: round; opacity: 0; animation: ce-fade 0.3s ease 0.95s forwards; }
+.ce-title { margin: 0; font-family: var(--font-heading); font-size: 22px; font-weight: 700; color: var(--text-color); }
+.ce-line { margin: 0 0 12px; max-width: 320px; color: var(--text-muted); font-size: 14px; line-height: 1.55; }
+.ce-btn { min-width: 150px; justify-content: center; }
+
+@keyframes ce-ring { to { stroke-dashoffset: 0; } }
+@keyframes ce-leaf { to { transform: scale(1) rotate(0deg); } }
+@keyframes ce-fade { to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .ce-ring, .ce-leaf, .ce-vein { animation: none; stroke-dashoffset: 0; transform: none; opacity: 1; }
+    .ce-ring { transform: rotate(-90deg); }
+    .ce-card { animation: ce-fade-in 0.25s ease; }
+    @keyframes ce-fade-in { from { opacity: 0; } to { opacity: 1; } }
+}

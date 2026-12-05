@@ -1,0 +1,122 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Timer } from 'lucide-react';
+import { useRewards } from '../../context/RewardsContext';
+import { useTimerContext } from '../../context/TimerContext';
+import '../tasks/tasks.css';
+import '../momentum/momentum.css';
+import './game.css';
+
+/*
+ * Shared frame for the Momentum games (cozy room, cozy garden). It owns the parts every game
+ * needs: the rewards-off card, the header (back to Momentum, title, wallet), the stage with the
+ * focus-pause card, a slot for the contextual toolbar, a tabbed side panel, and first-visit
+ * coach marks. Games only supply their own stage, toolbar and tab content.
+ */
+
+const coachKey = (id) => `game_coach_${id}`;
+const readCoach = (id) => { try { return localStorage.getItem(coachKey(id)) === '1'; } catch { return false; } };
+
+const CoachMarks = ({ id, steps }) => {
+    const [i, setI] = useState(0);
+    const [done, setDone] = useState(() => readCoach(id));
+    if (done || !steps?.length) return null;
+    const finish = () => { try { localStorage.setItem(coachKey(id), '1'); } catch { /* storage unavailable */ } setDone(true); };
+    const s = steps[i];
+    const last = i === steps.length - 1;
+    return (
+        <div className="gm-coach" role="dialog" aria-label="Quick tour">
+            <h3>{s.title}</h3>
+            <p>{s.body}</p>
+            <div className="gm-coach-foot">
+                <span className="gm-coach-step">{i + 1} of {steps.length}</span>
+                <button type="button" className="gm-coach-skip" onClick={finish}>Skip</button>
+                <button type="button" className="tk-btn tk-btn-primary" onClick={() => (last ? finish() : setI(i + 1))}>{last ? 'Got it' : 'Next'}</button>
+            </div>
+        </div>
+    );
+};
+
+/**
+ * Props: title, status (one line), pausedTitle (e.g. "Your room waits while you focus."), offText,
+ * stage (the 3D scene), toolbar (node), tabs [{ id, label, icon, badge }], tab, onTab, side (node),
+ * coachId + coach [{ title, body }], note (node over the stage), onLeave (called before going back).
+ */
+export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar, tabs, tab, onTab, side, coachId, coach, note, onLeave }) => {
+    const navigate = useNavigate();
+    const rewards = useRewards();
+    const { isActive } = useTimerContext();
+
+    if (!rewards.enabled) {
+        return (
+            <div className="gm-page"><section className="mo-card mo-off"><h1>Momentum is turned off</h1>
+                <p className="mo-muted">{offText}</p>
+                <button type="button" className="tk-btn tk-btn-primary" onClick={() => navigate('/settings')}>Open Settings</button></section></div>
+        );
+    }
+
+    const back = () => { onLeave?.(); navigate('/momentum'); };
+
+    return (
+        <div className="gm-page">
+            <header className="gm-head">
+                <button type="button" className="gm-back" onClick={back}><ArrowLeft size={16} /> Momentum</button>
+                <div className="gm-title">
+                    <h1>{title}</h1>
+                    <p>{status}</p>
+                </div>
+                <span className="gm-wallet" title="Coins to spend"><span className="mo-coin" style={{ width: 20, height: 20 }} /> {rewards.balance}</span>
+            </header>
+
+            <div className="gm-body">
+                <div className="gm-stage">
+                    {isActive ? (
+                        <div className="gm-paused">
+                            <Timer size={28} />
+                            <strong>{pausedTitle}</strong>
+                            <p>It'll be right here when the session ends.</p>
+                            <button type="button" className="tk-btn tk-btn-ghost" onClick={() => navigate('/focus')}>Back to focus</button>
+                        </div>
+                    ) : (
+                        <>
+                            {stage}
+                            {note}
+                            {coachId && <CoachMarks id={coachId} steps={coach} />}
+                        </>
+                    )}
+                    {!isActive && toolbar}
+                </div>
+
+                <aside className="gm-side">
+                    <div className="mo-seg gm-tabs" role="tablist">
+                        {tabs.map(t => {
+                            const Icon = t.icon;
+                            return (
+                                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => onTab(t.id)}>
+                                    {Icon && <Icon size={14} />} {t.label} {t.badge ? <span className="gm-dot">{t.badge}</span> : null}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {side}
+                </aside>
+            </div>
+        </div>
+    );
+};
+
+/** Is the user on the reduced-motion setting? */
+export const prefersReducedMotion = () => {
+    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+};
+
+/** Tab visible right now (animation loops pause when it isn't). */
+export const useTabVisible = () => {
+    const [v, setV] = useState(() => typeof document === 'undefined' || !document.hidden);
+    useEffect(() => {
+        const on = () => setV(!document.hidden);
+        document.addEventListener('visibilitychange', on);
+        return () => document.removeEventListener('visibilitychange', on);
+    }, []);
+    return v;
+};

@@ -1,65 +1,89 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { habitService } from '../services/habitService';
+import { habitStats } from '../utils/habitInsights';
 
 const HabitsContext = createContext();
 
 export const useHabits = () => useContext(HabitsContext);
 
+/*
+ * Habits state. `habits` = active habits (what other sections count),
+ * `allHabits` includes paused and archived. Each habit carries `stats`
+ * (streak, strength, due today, ...) plus the older fields other pages
+ * read: `streak`, `maxStreak`, `completedToday`.
+ */
 export const HabitsProvider = ({ children }) => {
-    const [habits, setHabits] = useState([]);
+    const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [day, setDay] = useState(() => new Date().toDateString());
 
     const refreshHabits = useCallback(async () => {
         try {
-            setLoading(true);
-            const data = await habitService.getAll();
-            setHabits(data);
+            setRows(await habitService.getAll());
             setError(null);
         } catch (err) {
-            console.error('Failed to load habits:', err);
-            setError('Failed to load habits');
+            console.error('Failed to load habits', err);
+            setError(err);
         } finally {
             setLoading(false);
         }
     }, []);
 
+    useEffect(() => { refreshHabits(); }, [refreshHabits]);
+
+    // Recompute "today" after midnight.
     useEffect(() => {
-        refreshHabits();
-    }, [refreshHabits]);
+        const t = setInterval(() => {
+            const d = new Date().toDateString();
+            setDay(prev => (prev === d ? prev : d));
+        }, 60 * 1000);
+        return () => clearInterval(t);
+    }, []);
 
-    const createHabit = async (habitData) => {
+    const allHabits = useMemo(() => rows.map(h => {
+        const stats = habitStats(h);
+        return {
+            ...h,
+            stats,
+            streak: stats.streak,
+            maxStreak: stats.best,
+            completedToday: stats.todayKind === 'done' || stats.todayKind === 'more',
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [rows, day]);
+
+    const habits = useMemo(() => allHabits.filter(h => h.status === 'active'), [allHabits]);
+
+    const run = async (fn) => {
         try {
-            await habitService.create(habitData);
+            await fn();
+        } finally {
             await refreshHabits();
-        } catch (err) {
-            console.error('Failed to create habit', err);
-            throw err;
         }
     };
 
-    const deleteHabit = async (id) => {
-        try {
-            await habitService.delete(id);
-            await refreshHabits();
-        } catch (err) {
-            console.error('Failed to delete habit', err);
-            throw err;
-        }
+    const createHabit = async (data) => {
+        let id;
+        await run(async () => { id = await habitService.create(data); });
+        return id;
     };
-
-    const toggleHabitLog = async (id, date = new Date()) => {
-        try {
-            await habitService.toggleLog(id, date);
-            await refreshHabits();
-        } catch (err) {
-            console.error('Failed to toggle habit', err);
-            throw err;
-        }
-    };
+    const updateHabit = (id, updates) => run(() => habitService.update(id, updates));
+    const deleteHabit = (id) => run(() => habitService.delete(id));
+    const setHabitLog = (id, date, kind) => run(() => habitService.setLog(id, date, kind));
+    const toggleHabitLog = (id, date = new Date()) => run(() => habitService.toggleLog(id, date));
+    const pauseHabit = (id) => run(() => habitService.pause(id));
+    const resumeHabit = (habit) => run(() => habitService.resume(habit));
+    const archiveHabit = (id) => run(() => habitService.update(id, { status: 'archived' }));
+    const unarchiveHabit = (id) => run(() => habitService.update(id, { status: 'active', paused_at: null }));
 
     return (
-        <HabitsContext.Provider value={{ habits, loading, error, refreshHabits, createHabit, deleteHabit, toggleHabitLog }}>
+        <HabitsContext.Provider value={{
+            habits, allHabits, loading, error, refreshHabits,
+            createHabit, updateHabit, deleteHabit,
+            setHabitLog, toggleHabitLog,
+            pauseHabit, resumeHabit, archiveHabit, unarchiveHabit,
+        }}>
             {children}
         </HabitsContext.Provider>
     );

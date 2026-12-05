@@ -1,702 +1,609 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { format } from 'date-fns';
-import { diaryService } from '../services/diaryService';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+    addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, isToday, parseISO, startOfMonth, startOfWeek, subMonths,
+} from 'date-fns';
+import {
+    Plus, ChevronDown, ChevronLeft, ChevronRight, Lock, ShieldCheck, Search, BarChart3, BookOpen, Sticker, Trash2,
+    FileDown, Shuffle, Check, X, Mic, Settings2,
+} from 'lucide-react';
 import { useToast } from '../context/ToastContext';
-import Modal from '../components/Modal';
-import Button from '../components/Button';
-
-const Diary = () => {
-  const [entries, setEntries] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedEntry, setSelectedEntry] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ title: '', content: '', mood: 'neutral' });
-  const { showToast } = useToast();
-
-  const contentRef = useRef(null);
-
-  const handleTitleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (contentRef.current) {
-        contentRef.current.focus();
-      }
-      
-    }
-  };
-
-  const handleContentKeyDown = (e) => {
-    // Allow Ctrl+Enter to save
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      handleSave();
-    }
-  };
-
-  useEffect(() => {
-    loadEntries();
-  }, []);
-
-  useEffect(() => {
-    // Check for unsaved draft
-    const draft = localStorage.getItem('diary_draft');
-    if (draft) {
-      try {
-        const parsed = JSON.parse(draft);
-        if (parsed.title || parsed.content) {
-          setEditForm(parsed);
-          setIsEditing(true);
-          showToast('Restored unsaved draft', 'info');
-        }
-      } catch (e) {
-        console.error("Error parsing diary draft", e);
-      }
-    }
-
-    if (searchQuery) {
-      handleSearch();
-    } else {
-      loadEntries();
-    }
-  }, [searchQuery]);
-
-  // Auto-save effect
-  useEffect(() => {
-    if (isEditing) {
-      localStorage.setItem('diary_draft', JSON.stringify(editForm));
-    }
-  }, [editForm, isEditing]);
-
-  const loadEntries = async () => {
-    try {
-      const result = await diaryService.getAll();
-      setEntries(result);
-    } catch (err) {
-      console.error('Failed to load diary entries', err);
-      showToast('Failed to load entries', 'error');
-    }
-  };
-
-  const handleSearch = async () => {
-    try {
-      const result = await diaryService.search(searchQuery);
-      setEntries(result);
-    } catch (err) {
-      console.error('Failed to search diary', err);
-    }
-  };
-
-  const handleCreateNew = () => {
-    setSelectedEntry(null);
-    setEditForm({ title: '', content: '', mood: 'neutral' });
-    setIsEditing(true);
-  };
-
-  const handleSave = async () => {
-    // Allow save if either title or content exists
-    if (!editForm.content.trim() && !editForm.title.trim()) {
-      showToast('Please write something before saving!', 'error');
-      return;
-    }
-
-    try {
-      if (selectedEntry) {
-        await diaryService.update(selectedEntry.id, editForm);
-        showToast('Memory updated successfully!', 'success');
-      } else {
-        await diaryService.create(editForm);
-        showToast('New memory saved!', 'success');
-      }
-
-      setIsEditing(false);
-      setSelectedEntry(null);
-      localStorage.removeItem('diary_draft'); // Clear draft on save
-      loadEntries();
-    } catch (error) {
-      console.error('Save failed:', error);
-      showToast('Failed to save entry', 'error');
-    }
-  };
-
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [entryToDelete, setEntryToDelete] = useState(null);
-
-  const handleDelete = (id) => {
-    setEntryToDelete(id);
-    setDeleteModalOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (entryToDelete) {
-      await diaryService.delete(entryToDelete);
-      if (selectedEntry && selectedEntry.id === entryToDelete) {
-        setSelectedEntry(null);
-        setIsEditing(false);
-      }
-      setDeleteModalOpen(false);
-      setEntryToDelete(null);
-      loadEntries();
-    }
-  };
-
-  const handleSelectEntry = (entry) => {
-    setSelectedEntry(entry);
-    setEditForm({
-      title: entry.title,
-      content: entry.content,
-      mood: entry.mood
-    });
-    setIsEditing(false);
-  };
-
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (!isDragging) return;
-      const newX = e.clientX - dragStart.x;
-      const newY = e.clientY - dragStart.y;
-      setPosition({ x: newX, y: newY });
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-    };
-
-    if (isDragging) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
-    }
-
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isDragging, dragStart]);
-
-  const handleMouseDown = (e) => {
-    // Prevent drag if clicking interactive elements
-    if (e.target.closest('button') || e.target.closest('input') || e.target.closest('textarea') || e.target.closest('.mood-option') || e.target.closest('.entry-item-styled')) return;
-
-    setIsDragging(true);
-    setDragStart({
-      x: e.clientX - position.x,
-      y: e.clientY - position.y
-    });
-  };
-
-  return (
-    <div className="diary-book-container">
-      <div
-        className="book"
-        onMouseDown={handleMouseDown}
-        style={{
-          transform: `translate(${position.x}px, ${position.y}px)`,
-          cursor: isDragging ? 'grabbing' : 'grab',
-          transition: isDragging ? 'none' : 'transform 0.1s ease-out'
-        }}
-      >
-        <div className="book-cover">
-          <div className="book-spine"></div>
-          <div className="page left-page">
-            <div className="page-content-wrapper">
-              <div className="diary-header">
-                <h2>My Journal</h2>
-                <button className="new-entry-btn" onClick={handleCreateNew}>+ Write</button>
-              </div>
-
-              <div className="search-bar">
-                <input
-                  type="text"
-                  placeholder="Search memories..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-
-              <div className="entries-list-styled">
-                {entries.map(entry => (
-                  <div
-                    key={entry.id}
-                    className={`entry-item-styled ${selectedEntry?.id === entry.id ? 'active' : ''}`}
-                    onClick={() => handleSelectEntry(entry)}
-                  >
-                    <div className="entry-date-styled">{format(new Date(entry.created_at), 'MMM d')}</div>
-                    <div className="entry-info-styled">
-                      <div className="entry-title-styled">{entry.title || 'Dear Diary...'}</div>
-                      <div className="entry-mood-icon">{getMoodIcon(entry.mood)}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="page right-page">
-            <div className="page-content-wrapper">
-              {isEditing ? (
-                <div className="diary-editor">
-                  <div className="editor-header">
-                    <div className="date-display">{format(new Date(), 'MMMM do, yyyy')}</div>
-                    <div className="mood-picker">
-                      {['happy', 'neutral', 'sad', 'productive', 'stressed'].map(mood => (
-                        <span
-                          key={mood}
-                          className={`mood-option ${editForm.mood === mood ? 'selected' : ''}`}
-                          onClick={() => setEditForm({ ...editForm, mood })}
-                          title={mood}
-                        >
-                          {getMoodIcon(mood)}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <input
-                    className="title-input"
-                    placeholder="Title of your memory..."
-                    value={editForm.title}
-                    onChange={e => setEditForm({ ...editForm, title: e.target.value })}
-                    onKeyDown={handleTitleKeyDown}
-                    autoFocus
-                  />
-                  <textarea
-                    ref={contentRef}
-                    className="handwriting-textarea"
-                    placeholder="Dear Diary, today was..."
-                    value={editForm.content}
-                    onChange={e => setEditForm({ ...editForm, content: e.target.value })}
-                    onKeyDown={handleContentKeyDown}
-                  />
-                  <div className="page-actions">
-                    <button className="text-btn cancel" onClick={() => setIsEditing(false)}>Cancel</button>
-                    <button className="text-btn save" onClick={handleSave}>Save Entry</button>
-                  </div>
-                </div>
-              ) : selectedEntry ? (
-                <div className="diary-view">
-                  <div className="view-header-styled">
-                    <div className="date-stamp">{format(new Date(selectedEntry.created_at), 'MMMM do, yyyy')}</div>
-                    <div className="mood-stamp">{getMoodIcon(selectedEntry.mood)}</div>
-                  </div>
-                  <h1 className="handwriting-title">{selectedEntry.title}</h1>
-                  <div className="handwriting-content">
-                    {selectedEntry.content.split('\n').map((para, i) => <p key={i}>{para}</p>)}
-                  </div>
-                  <div className="page-actions">
-                    <button className="text-btn" onClick={() => setIsEditing(true)}>Edit</button>
-                    <button className="text-btn delete" onClick={() => handleDelete(selectedEntry.id)}>Tear Page</button>
-                  </div>
-                </div>
-              ) : (
-                <div className="empty-book-state">
-                  <div className="ink-blot"></div>
-                  <p>Select a memory to read<br />or start a new page.</p>
-                  <button className="text-btn" onClick={handleCreateNew} style={{ marginTop: '20px', fontSize: '1.2rem', textDecoration: 'underline' }}>Start Writing</button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <Modal
-        isOpen={deleteModalOpen}
-        onClose={() => setDeleteModalOpen(false)}
-        title="Delete Entry"
-      >
-        <div style={{ padding: '20px', textAlign: 'center' }}>
-          <p style={{ marginBottom: '20px', color: 'var(--text-color)' }}>Are you sure you want to delete this memory?</p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
-            <Button onClick={() => setDeleteModalOpen(false)} style={{ background: 'var(--card-bg)', color: 'var(--text-color)' }}>Cancel</Button>
-            <Button onClick={confirmDelete} style={{ background: '#ff4444', color: 'white' }}>Delete</Button>
-          </div>
-        </div>
-      </Modal>
-
-      <style>{`
-                @import url('https://fonts.googleapis.com/css2?family=Indie+Flower&family=Patrick+Hand&display=swap');
-
-                .diary-book-container {
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    height: calc(100vh - 100px);
-                    perspective: 1500px;
-                }
-
-                .book {
-                    width: 900px;
-                    height: 600px;
-                    position: relative;
-                    box-shadow: 0 20px 50px rgba(0,0,0,0.2);
-                    border-radius: 10px;
-                    background: #fdf6e3; /* Paper color */
-                }
-
-                .book-cover {
-                    width: 100%;
-                    height: 100%;
-                    display: flex;
-                    border-radius: 10px;
-                    overflow: hidden;
-                    background: #fff;
-                }
-
-                .book-spine {
-                    width: 40px;
-                    height: 100%;
-                    background: linear-gradient(to right, #d4c5a9, #e6dcc8, #d4c5a9);
-                    box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
-                    z-index: 10;
-                    position: absolute;
-                    left: 50%;
-                    transform: translateX(-50%);
-                }
-
-                .page {
-                    flex: 1;
-                    padding: 30px 40px;
-                    background: #fdf6e3;
-                    position: relative;
-                    overflow: hidden;
-                }
-
-                .page::before {
-                    content: '';
-                    position: absolute;
-                    top: 0;
-                    bottom: 0;
-                    width: 100%;
-                    pointer-events: none;
-                    background-image: linear-gradient(#e5e5e5 1px, transparent 1px);
-                    background-size: 100% 30px; /* Line height */
-                    opacity: 0.5;
-                }
-
-                .left-page {
-                    border-right: 1px solid rgba(0,0,0,0.05);
-                    padding-right: 60px; /* Space for spine */
-                }
-
-                .right-page {
-                    border-left: 1px solid rgba(0,0,0,0.05);
-                    padding-left: 60px; /* Space for spine */
-                }
-
-                .page-content-wrapper {
-                    position: relative;
-                    z-index: 1;
-                    height: 100%;
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                /* Left Page Styles */
-                .diary-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 20px;
-                    font-family: 'Patrick Hand', cursive;
-                }
-
-                .diary-header h2 {
-                    font-size: 2rem;
-                    color: #5d4037;
-                    margin: 0;
-                }
-
-                .new-entry-btn {
-                    background: none;
-                    border: 2px solid #5d4037;
-                    border-radius: 20px;
-                    padding: 5px 15px;
-                    font-family: 'Patrick Hand', cursive;
-                    font-weight: bold;
-                    color: #5d4037;
-                    cursor: pointer;
-                    transition: all 0.2s;
-                    z-index: 5;
-                }
-
-                .new-entry-btn:hover {
-                    background: #5d4037;
-                    color: #fdf6e3;
-                }
-
-                .search-bar input {
-                    width: 100%;
-                    padding: 8px;
-                    background: transparent;
-                    border: none;
-                    border-bottom: 2px solid #d7ccc8;
-                    font-family: 'Patrick Hand', cursive;
-                    font-size: 1.2rem;
-                    color: #5d4037;
-                    outline: none;
-                }
-
-                .entries-list-styled {
-                    margin-top: 20px;
-                    overflow-y: auto;
-                    flex: 1;
-                }
-
-                .entry-item-styled {
-                    display: flex;
-                    align-items: center;
-                    padding: 10px 0;
-                    border-bottom: 1px dashed #d7ccc8;
-                    cursor: pointer;
-                    transition: all 0.2s;
-                }
-
-                .entry-item-styled:hover {
-                    background: rgba(93, 64, 55, 0.05);
-                    padding-left: 5px;
-                }
-
-                .entry-item-styled.active {
-                    background: rgba(93, 64, 55, 0.1);
-                    padding-left: 10px;
-                    font-weight: bold;
-                }
-
-                .entry-date-styled {
-                    font-family: 'Patrick Hand', cursive;
-                    font-size: 1.1rem;
-                    color: #8d6e63;
-                    width: 60px;
-                }
-
-                .entry-info-styled {
-                    flex: 1;
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                }
-
-                .entry-title-styled {
-                    font-family: 'Indie Flower', cursive;
-                    font-size: 1.3rem;
-                    color: #3e2723;
-                }
-
-                /* Right Page Styles */
-                .diary-editor {
-                    display: flex;
-                    flex-direction: column;
-                    height: 100%;
-                }
-
-                .handwriting-textarea {
-                    width: 100%;
-                    flex: 1;
-                    background: transparent;
-                    border: none;
-                    font-family: 'Indie Flower', cursive;
-                    font-size: 1.5rem;
-                    line-height: 30px; /* Match grid */
-                    color: #3e2723;
-                    outline: none;
-                    resize: none;
-                    padding: 0;
-                    margin-top: 10px;
-                }
-
-                .title-input {
-                    width: 100%;
-                    background: transparent;
-                    border: none;
-                    border-bottom: 2px solid #5d4037;
-                    font-family: 'Indie Flower', cursive;
-                    font-size: 2rem;
-                    color: #3e2723;
-                    outline: none;
-                    margin-bottom: 10px;
-                    flex-shrink: 0;
-                }
-
-                .editor-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 15px;
-                    border-bottom: 1px dashed #d7ccc8;
-                    padding-bottom: 10px;
-                }
-
-                .date-display {
-                    font-family: 'Patrick Hand', cursive;
-                    font-size: 1.2rem;
-                    color: #8d6e63;
-                }
-
-                .mood-picker {
-                    display: flex;
-                    gap: 10px;
-                }
-
-                .mood-option {
-                    cursor: pointer;
-                    font-size: 1.5rem;
-                    opacity: 0.5;
-                    transition: 0.2s;
-                }
-
-                .mood-option.selected {
-                    opacity: 1;
-                    transform: scale(1.2);
-                }
-
-                .page-actions {
-                    display: flex;
-                    justify-content: flex-end;
-                    gap: 15px;
-                    margin-top: 10px;
-                }
-                .text-btn {
-                    background: none;
-                    border: none;
-                    font-family: 'Patrick Hand', cursive;
-                    font-size: 1.1rem;
-                    color: #5d4037;
-                    cursor: pointer;
-                    text-decoration: none;
-                    padding: 5px 10px;
-                    border-radius: 5px;
-                    transition: background 0.2s;
-                }
-                .text-btn:hover {
-                    background: rgba(93, 64, 55, 0.1);
-                }
-
-                .text-btn.save {
-                    font-weight: bold;
-                    color: #2e7d32;
-                }
-
-                .text-btn.delete {
-                    color: #c62828;
-                }
-                .text-btn.delete:hover {
-                    background: rgba(198, 40, 40, 0.1);
-                }
-
-                .diary-view {
-                    height: 100%;
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                .view-header-styled {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    border-bottom: 2px solid #5d4037;
-                    padding-bottom: 10px;
-                    margin-bottom: 15px;
-                }
-
-                .date-stamp {
-                    font-family: 'Patrick Hand', cursive;
-                    font-size: 1rem;
-                    color: #5d4037;
-                    opacity: 0.8;
-                }
-
-                .handwriting-title {
-                    font-family: 'Indie Flower', cursive;
-                    font-size: 2rem;
-                    color: #3e2723;
-                    margin: 0 0 15px 0;
-                    line-height: 1.2;
-                }
-
-                .handwriting-content {
-                    font-family: 'Indie Flower', cursive;
-                    font-size: 1.35rem;
-                    line-height: 30px;
-                    color: #3e2723;
-                    flex: 1;
-                    overflow-y: auto;
-                    padding-top: 7px; /* Align first line with grid */
-                }
-
-                .empty-book-state {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    justify-content: center;
-                    height: 100%;
-                    font-family: 'Indie Flower', cursive;
-                    font-size: 1.5rem;
-                    color: #8d6e63;
-                    text-align: center;
-                }
-
-                /* Mobile View: Stack pages, no drag */
-                @media (max-width: 768px) {
-                    .diary-book-container {
-                        perspective: none;
-                        padding: 16px;
-                        height: auto;
-                        min-height: calc(100vh - 80px);
-                    }
-
-                    .book {
-                        width: 100%;
-                        height: auto;
-                        min-height: 80vh;
-                        box-shadow: none;
-                        transform: none !important;
-                        cursor: default !important;
-                    }
-
-                    .book-cover {
-                        flex-direction: column;
-                    }
-
-                    .book-spine {
-                        display: none;
-                    }
-
-                    .page {
-                        padding: 20px;
-                        border: none;
-                    }
-
-                    .left-page, .right-page {
-                        width: 100%;
-                        border: none;
-                        padding-right: 20px;
-                        padding-left: 20px;
-                    }
-
-                    .diary-header {
-                        margin-bottom: 12px;
-                    }
-
-                    .entries-list-styled {
-                        max-height: 300px; /* Limit list height on mobile when stacked */
-                    }
-                }
-            `}</style>
-    </div>
-  );
+import { useConfirm } from '../context/ConfirmContext';
+import { deleteWithUndo } from '../utils/undo';
+import NoteEditor from '../components/notes/NoteEditor';
+import LockScreen from '../components/diary/LockScreen';
+import { VaultSetup, VaultSettings } from '../components/diary/VaultModal';
+import MoodBar from '../components/diary/MoodBar';
+import { StickerLayer, StickerTray, StickerMaker, makePlacement } from '../components/diary/Stickers';
+import { Insights, TodayCard, SupportCard, ExportModal } from '../components/diary/DiaryPanels';
+import { diaryService } from '../services/diaryService';
+import { calendarService } from '../services/calendarService';
+import { htmlToText } from '../services/noteService';
+import * as vaultApi from '../services/diaryVault';
+import { onAppHidden, saveTextFile, sync } from '../platform';
+import { FORMATS, MOODS, TEMPLATES, moodOf, promptFor } from '../data/diaryData';
+import { daysWrittenThisMonth, needsSupport, yearStart, dayKey } from '../utils/diaryInsights';
+import { expandEvents } from '../utils/calendarInsights';
+import { buildMarkdown, buildHtml } from '../utils/diaryExport';
+import '../components/tasks/tasks.css';
+import '../components/goals/goals.css';
+import '../components/notes/notes.css';
+import '../components/diary/diary.css';
+
+/*
+ * Diary (brief: docs/phase-one/briefs/diary.md).
+ * A private, warm place to notice and name how life feels.
+ */
+
+const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+
+const PLACEHOLDERS = {
+    free: 'Write whatever is on your mind. Nobody else will read this.',
+    prompt: 'Start anywhere. A sentence is enough.',
+    gratitude: 'Small things count: a warm cup of tea, a kind message…',
+    evening: 'A few lines for each is plenty.',
 };
 
-const getMoodIcon = (mood) => {
-  switch (mood) {
-    case 'happy': return '😊';
-    case 'neutral': return '😐';
-    case 'sad': return '😢';
-    case 'productive': return '🚀';
-    case 'stressed': return '😫';
-    default: return '😐';
-  }
+/** The user's own words, without the template's headings ("Three good things", "Why it happened:"). */
+const userText = (e) => {
+    const tpl = new Set(htmlToText(TEMPLATES[e.entry_type] || '').split('\n').map(s => s.trim()).filter(Boolean));
+    return htmlToText(e.content).split('\n').map(s => s.trim())
+        .filter(s => s && !tpl.has(s))
+        .map(s => s.replace(/^(\d\.|Why it happened:)\s*/, ''))
+        .filter(Boolean)
+        .join(' · ');
+};
+
+const isEmptyEntry = (e) => e && !e.mood_score && !(e.stickers || []).length && !e.title?.trim()
+    && htmlToText(e.content).trim() === htmlToText(TEMPLATES[e.entry_type] || '').trim();
+
+const Diary = () => {
+    const { showToast } = useToast();
+    const confirm = useConfirm();
+    const [vault, setVault] = useState(undefined);          // undefined = loading, null = no lock
+    const [unlocked, setUnlocked] = useState(vaultApi.isUnlocked());
+    const [entries, setEntries] = useState([]);
+    const [photos, setPhotos] = useState([]);
+    const [draft, setDraft] = useState(null);
+    const [editorKey, setEditorKey] = useState(0);
+    const [saveState, setSaveState] = useState('saved');
+    const [panel, setPanel] = useState('entry');            // entry | insights
+    const [search, setSearch] = useState('');
+    const [moodFilter, setMoodFilter] = useState(0);
+    const [month, setMonth] = useState(() => new Date());
+    const [newOpen, setNewOpen] = useState(false);
+    const [trayOpen, setTrayOpen] = useState(false);
+    const [makerOpen, setMakerOpen] = useState(false);
+    const [setupOpen, setSetupOpen] = useState(false);
+    const [syncedVault, setSyncedVault] = useState(false);   // sync found another diary PIN on the account (this PC kept its own)
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [exportOpen, setExportOpen] = useState(false);
+    const [supportHidden, setSupportHidden] = useState({});
+    const [signals, setSignals] = useState({});
+    const [protectHidden, setProtectHidden] = useState(() => read('diary_protect_hidden', false));
+    const draftRef = useRef(null);
+    draftRef.current = draft;
+    const pending = useRef(false);
+    const timer = useRef(null);
+    const lastActivity = useRef(Date.now());
+
+    const locked = Boolean(vault) && !unlocked;
+
+    /* ---------- Load ---------- */
+
+    const load = useCallback(async () => {
+        const v = await diaryService.getVault();
+        setVault(v);
+        sync.status().then(st => setSyncedVault(Boolean(st?.vaultConflict)));
+        if (v && !vaultApi.isUnlocked()) { setEntries([]); return; }
+        const [list, st] = await Promise.all([diaryService.getAll(), diaryService.getStickers()]);
+        setEntries(list);
+        setPhotos(st);
+    }, []);
+    useEffect(() => { load(); }, [load]);
+
+    // Deep link from Wellness' evening routine: /diary?new=evening (after unlocking, if protected).
+    const [params, setParams] = useSearchParams();
+    useEffect(() => {
+        const type = params.get('new');
+        if (!type || vault === undefined || (vault && !unlocked)) return;
+        setParams({}, { replace: true });
+        if (FORMATS.some(f => f.id === type)) createEntry(type);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [params, vault, unlocked]);
+
+    /* ---------- Save (autosave 700 ms after the last change) ---------- */
+
+    const flush = useCallback(async () => {
+        clearTimeout(timer.current);
+        if (!pending.current || !draftRef.current) return;
+        pending.current = false;
+        const d = draftRef.current;
+        await diaryService.save(d, { vault: Boolean(vault) });
+        const wordCount = (htmlToText(d.content).match(/\S+/g) || []).length;
+        setEntries(prev => prev.map(e => (e.id === d.id ? { ...e, ...d, word_count: wordCount } : e)));
+        setSaveState('saved');
+    }, [vault]);
+
+    const update = useCallback((patch, { save = true } = {}) => {
+        setDraft(d => (d ? { ...d, ...patch } : d));
+        if (!save) return;
+        pending.current = true;
+        setSaveState('saving');
+        clearTimeout(timer.current);
+        timer.current = setTimeout(flush, 700);
+    }, [flush]);
+
+    useEffect(() => () => { flush(); }, [flush]);
+
+    /* ---------- Lock ---------- */
+
+    const lockNow = useCallback(async () => {
+        if (!vault || !vaultApi.isUnlocked()) return;
+        await flush();
+        vaultApi.lock();
+        setUnlocked(false);
+        setDraft(null);
+        setEntries([]);
+        setTrayOpen(false);
+    }, [vault, flush]);
+
+    // Auto-lock: after N quiet minutes, and when the app is minimized or hidden.
+    useEffect(() => {
+        if (!vault || !unlocked) return undefined;
+        const mark = () => { lastActivity.current = Date.now(); };
+        const events = ['pointerdown', 'keydown', 'mousemove', 'wheel'];
+        events.forEach(ev => window.addEventListener(ev, mark, { passive: true }));
+        const minutes = vault.auto_lock_min || 5;
+        const t = setInterval(() => { if (Date.now() - lastActivity.current > minutes * 60000) lockNow(); }, 10000);
+        const off = onAppHidden(() => lockNow());
+        const onVis = () => { if (document.hidden) lockNow(); };
+        document.addEventListener('visibilitychange', onVis);
+        mark();
+        return () => {
+            events.forEach(ev => window.removeEventListener(ev, mark));
+            clearInterval(t);
+            off();
+            document.removeEventListener('visibilitychange', onVis);
+        };
+    }, [vault, unlocked, lockNow]);
+
+    const unlock = async (pin) => {
+        const ok = await vaultApi.unlockWithPin(vault, pin);
+        if (ok) { setUnlocked(true); await load(); }
+        return ok;
+    };
+    const recover = async (code, newPin) => {
+        const rec = await vaultApi.recoverWithCode(vault, code, newPin);
+        if (!rec) return false;
+        await diaryService.updateVault(rec);
+        setUnlocked(true);
+        await load();
+        showToast('PIN reset. Welcome back.', 'success');
+        return true;
+    };
+    const createVault = async (pin) => {
+        await flush();
+        const { record, recoveryCode } = await vaultApi.createVault(pin);
+        await diaryService.saveVault({ ...record, auto_lock_min: 5 });
+        const n = await diaryService.encryptAll();
+        setUnlocked(true);
+        await load();
+        showToast(`Diary protected. ${n} entr${n === 1 ? 'y' : 'ies'} encrypted.`, 'success');
+        return recoveryCode;
+    };
+    const changePin = async (pin) => {
+        const rec = await vaultApi.rewrapPin(pin);
+        await diaryService.updateVault(rec);
+        await load();
+    };
+    const adoptSynced = async (syncedPin) => {
+        await flush();
+        const rec = await sync.getVaultConflict();
+        if (!rec || !(await diaryService.adoptSyncedVault(rec, syncedPin))) return false;
+        await sync.resolveVaultConflict();
+        setSyncedVault(false);
+        await load();
+        showToast('This PC now uses the PIN from your other devices.', 'success');
+        return true;
+    };
+    const setAutoLock = async (min) => { await diaryService.updateVault({ auto_lock_min: min }); await load(); };
+    const turnOff = async () => {
+        await flush();
+        await diaryService.decryptAll();
+        vaultApi.lock();
+        setUnlocked(false);
+        setSettingsOpen(false);
+        await load();
+        showToast('Protection is off. Entries are stored without encryption.', 'info');
+    };
+
+    /* ---------- Entries ---------- */
+
+    const select = async (id) => {
+        await flush();
+        const prev = draftRef.current;
+        if (prev && prev.id !== id && isEmptyEntry(prev)) {
+            await diaryService.delete(prev.id);
+            setEntries(list => list.filter(e => e.id !== prev.id));
+        }
+        const e = entries.find(x => x.id === id);
+        setDraft(e ? { ...e } : null);
+        setEditorKey(k => k + 1);
+        setPanel('entry');
+        setTrayOpen(false);
+    };
+
+    const createEntry = async (type, day = dayKey()) => {
+        setNewOpen(false);
+        await flush();
+        const id = await diaryService.save({
+            entry_date: day, entry_type: type, content: TEMPLATES[type] || '',
+            prompt: type === 'prompt' ? promptFor(day) : '',
+        }, { vault: Boolean(vault) });
+        const list = await diaryService.getAll();
+        setEntries(list);
+        const prev = draftRef.current;
+        if (prev && isEmptyEntry(prev)) { await diaryService.delete(prev.id); setEntries(l => l.filter(e => e.id !== prev.id)); }
+        const e = list.find(x => x.id === id);
+        setDraft(e ? { ...e } : null);
+        setEditorKey(k => k + 1);
+        setPanel('entry');
+        setMonth(parseISO(day));
+    };
+
+    // Costly (the writing is gone for good): confirm. A locked diary can't reach this at all.
+    const removeEntry = async (e) => {
+        const ok = await confirm({
+            title: `Delete the entry from ${format(parseISO(e.entry_date), 'EEEE, MMM d')}?`,
+            body: "The entry and its stickers are removed. This can't be undone.",
+            tone: 'danger',
+            confirmLabel: 'Delete entry',
+            cancelLabel: 'Keep it',
+        });
+        if (!ok) return;
+        await diaryService.delete(e.id);
+        if (draft?.id === e.id) setDraft(null);
+        setEntries(list => list.filter(x => x.id !== e.id));
+        showToast('Entry deleted.', 'info');
+    };
+
+    // A photo sticker is small and reversible: delete at once, Undo restores the same id (so stickers placed in entries come back).
+    const removeSticker = async (p) => {
+        const captured = await diaryService.captureSticker(p.id);
+        await deleteWithUndo({
+            message: 'Sticker deleted.',
+            remove: async () => { await diaryService.deleteSticker(p.id); setPhotos(await diaryService.getStickers()); },
+            restore: async () => { await diaryService.restoreSticker(captured); setPhotos(await diaryService.getStickers()); },
+        });
+    };
+
+    const openDay = (day, id) => {
+        const match = id ? entries.find(e => e.id === id) : entries.find(e => e.entry_date === day);
+        if (match) select(match.id);
+        else createEntry('free', day);
+    };
+
+    /* ---------- Derived ---------- */
+
+    const filtered = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return entries.filter(e => {
+            if (moodFilter && e.mood_score !== moodFilter) return false;
+            if (!q) return true;
+            return (e.title || '').toLowerCase().includes(q) || htmlToText(e.content).toLowerCase().includes(q)
+                || (e.emotions || []).some(x => x.includes(q)) || (e.tags || []).some(x => x.includes(q.replace('#', '')));
+        });
+    }, [entries, search, moodFilter]);
+
+    const grouped = useMemo(() => {
+        const map = new Map();
+        filtered.forEach(e => {
+            const k = (e.entry_date || '').slice(0, 7);
+            if (!map.has(k)) map.set(k, []);
+            map.get(k).push(e);
+        });
+        return [...map.entries()];
+    }, [filtered]);
+
+    const byDay = useMemo(() => {
+        const m = {};
+        entries.forEach(e => { (m[e.entry_date] ||= []).push(e); });
+        return m;
+    }, [entries]);
+
+    const customTags = useMemo(() => [...new Set(entries.flatMap(e => e.tags || []))], [entries]);
+    const written = daysWrittenThisMonth(entries);
+    const text = draft ? htmlToText(draft.content) : '';
+    const showSupport = draft && !supportHidden[draft.id] && needsSupport(text);
+
+    useEffect(() => {
+        if (panel === 'insights' && !locked) diaryService.getSignals(yearStart()).then(setSignals);
+    }, [panel, locked]);
+
+    const loadDayContext = useCallback(async (day) => {
+        const [ctx, evs] = await Promise.all([diaryService.getDayContext(day), calendarService.getEvents()]);
+        const from = parseISO(day);
+        const events = expandEvents(evs || [], from, addDays(from, 1)).map(o => o.title);
+        return { ...ctx, events };
+    }, []);
+
+    /* ---------- Export ---------- */
+
+    const exportDiary = async (scope, fmt) => {
+        const nowKey = dayKey();
+        const list = entries.filter(e => !e.locked && (scope === 'all' || (scope === 'year' ? e.entry_date.slice(0, 4) === nowKey.slice(0, 4) : e.entry_date.slice(0, 7) === nowKey.slice(0, 7))));
+        const content = fmt === 'md' ? buildMarkdown(list) : buildHtml(list);
+        const res = await saveTextFile({
+            defaultName: `diary-${scope}-${nowKey}.${fmt}`,
+            content,
+            filters: fmt === 'md' ? [{ name: 'Markdown', extensions: ['md'] }] : [{ name: 'Web page', extensions: ['html'] }],
+            mime: fmt === 'md' ? 'text/markdown' : 'text/html',
+        });
+        if (res?.saved) { setExportOpen(false); showToast(`Saved ${list.length} entr${list.length === 1 ? 'y' : 'ies'}${res.filePath ? ` to ${res.filePath}` : ''}`, 'success'); }
+    };
+
+    /* ---------- Mini calendar ---------- */
+
+    const calDays = useMemo(() => {
+        const start = startOfWeek(startOfMonth(month), { weekStartsOn: 1 });
+        const end = endOfWeek(endOfMonth(month), { weekStartsOn: 1 });
+        const out = [];
+        for (let d = start; d <= end; d = addDays(d, 1)) out.push(d);
+        return out;
+    }, [month]);
+
+    /* ---------- Render ---------- */
+
+    if (vault === undefined) return <div className="gl-page dy-page" />;
+
+    if (locked) {
+        return (
+            <div className="gl-page dy-page is-locked">
+                <LockScreen onUnlock={unlock} onRecover={recover} />
+            </div>
+        );
+    }
+
+    const fmtInfo = draft ? FORMATS.find(f => f.id === draft.entry_type) : null;
+
+    return (
+        <div className="gl-page dy-page">
+            {/* Left: calendar, search, timeline */}
+            <aside className="dy-side">
+                <div className="dy-side-head">
+                    <h1 className="dy-title">Diary</h1>
+                    <span className="dy-written">{written} day{written === 1 ? '' : 's'} written this month</span>
+                </div>
+
+                <div className="dy-new-wrap">
+                    <button type="button" className="tk-btn tk-btn-primary dy-new" onClick={() => setNewOpen(o => !o)} aria-expanded={newOpen}>
+                        <Plus size={15} /> New entry <ChevronDown size={13} />
+                    </button>
+                    {newOpen && (
+                        <div className="nt-pop dy-new-pop" onMouseLeave={() => setNewOpen(false)}>
+                            {FORMATS.map(f => (
+                                <button key={f.id} type="button" onClick={() => createEntry(f.id)}>
+                                    <span className="nt-pop-emoji">{f.emoji}</span>
+                                    <span className="dy-new-text"><strong>{f.label}</strong><em>{f.hint}</em></span>
+                                </button>
+                            ))}
+                            <button type="button" disabled title="Voice entries arrive with the speech engine (VA-1)">
+                                <Mic size={15} /> <span className="dy-new-text"><strong>Voice entry <span className="gl-soon">Soon</span></strong></span>
+                            </button>
+                        </div>
+                    )}
+                </div>
+
+                <div className="dy-cal">
+                    <div className="dy-cal-head">
+                        <button type="button" className="tk-icon-btn" onClick={() => setMonth(m => subMonths(m, 1))} aria-label="Previous month"><ChevronLeft size={15} /></button>
+                        <strong>{format(month, 'MMMM yyyy')}</strong>
+                        <button type="button" className="tk-icon-btn" onClick={() => setMonth(m => addMonths(m, 1))} aria-label="Next month"><ChevronRight size={15} /></button>
+                    </div>
+                    <div className="dy-cal-grid">
+                        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="dy-cal-dow">{d}</span>)}
+                        {calDays.map(d => {
+                            const k = dayKey(d);
+                            const list = byDay[k] || [];
+                            const moods = list.map(e => e.mood_score).filter(Boolean);
+                            const m = moods.length ? moodOf(moods.reduce((a, b) => a + b, 0) / moods.length) : null;
+                            const future = d > new Date() && !isToday(d);
+                            return (
+                                <button
+                                    key={k}
+                                    type="button"
+                                    className={`dy-cal-day ${isSameMonth(d, month) ? '' : 'is-out'} ${isToday(d) ? 'is-today' : ''} ${list.length ? 'has-entry' : ''} ${draft?.entry_date === k ? 'is-sel' : ''}`}
+                                    style={m ? { '--dy-m': m.color } : undefined}
+                                    disabled={future}
+                                    onClick={() => openDay(k)}
+                                    title={list.length ? `${list.length} entr${list.length === 1 ? 'y' : 'ies'}${m ? ` · ${m.label}` : ''}` : 'Write about this day'}
+                                >
+                                    {format(d, 'd')}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="nt-search dy-search">
+                    <Search size={14} />
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search words, feelings, #tags" aria-label="Search diary" />
+                    {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear"><X size={13} /></button>}
+                </div>
+                <div className="dy-mood-filter" role="radiogroup" aria-label="Filter by mood">
+                    {MOODS.map(m => (
+                        <button key={m.score} type="button" role="radio" aria-checked={moodFilter === m.score} className={moodFilter === m.score ? 'is-on' : ''}
+                            onClick={() => setMoodFilter(f => (f === m.score ? 0 : m.score))} title={`Only ${m.label} days`}>{m.emoji}</button>
+                    ))}
+                </div>
+
+                <div className="dy-timeline">
+                    {grouped.length === 0 && (
+                        <p className="dy-empty-list">{entries.length ? 'No entries match.' : 'Your entries will collect here, one day at a time.'}</p>
+                    )}
+                    {grouped.map(([ym, list]) => (
+                        <section key={ym}>
+                            <span className="dy-tl-month">{format(parseISO(`${ym}-01`), 'MMMM yyyy')}</span>
+                            <ul>
+                                {list.map(e => {
+                                    const m = moodOf(e.mood_score);
+                                    const f = FORMATS.find(x => x.id === e.entry_type);
+                                    return (
+                                        <li key={e.id}>
+                                            <button type="button" className={`dy-tl-item ${draft?.id === e.id ? 'is-on' : ''}`} onClick={() => select(e.id)} style={m ? { '--dy-m': m.color } : undefined}>
+                                                <span className="dy-tl-date"><strong>{format(parseISO(e.entry_date), 'd')}</strong>{format(parseISO(e.entry_date), 'EEE')}</span>
+                                                <span className="dy-tl-body">
+                                                    <span className="dy-tl-title">{e.title || (e.entry_type === 'prompt' && e.prompt) || userText(e).slice(0, 70) || f?.label}</span>
+                                                    <span className="dy-tl-meta">{f?.emoji} {[...(e.emotions || []).slice(0, 2), ...(e.tags || []).slice(0, 2).map(t => `#${t}`)].join(' · ') || `${e.word_count || 0} words`}</span>
+                                                </span>
+                                                <span className="dy-tl-mood">{m?.emoji || ''}</span>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </section>
+                    ))}
+                </div>
+            </aside>
+
+            {/* Right: entry or insights */}
+            <main className="dy-main">
+                <header className="dy-main-head">
+                    <div className="gl-seg" role="radiogroup" aria-label="View">
+                        <button type="button" role="radio" aria-checked={panel === 'entry'} className={`gl-seg-btn ${panel === 'entry' ? 'is-on' : ''}`} onClick={() => setPanel('entry')}><BookOpen size={14} /> Entry</button>
+                        <button type="button" role="radio" aria-checked={panel === 'insights'} className={`gl-seg-btn ${panel === 'insights' ? 'is-on' : ''}`} onClick={async () => { await flush(); setPanel('insights'); }}><BarChart3 size={14} /> Insights</button>
+                    </div>
+                    <div className="dy-head-actions">
+                        <button type="button" className="tk-btn tk-btn-ghost" onClick={async () => { await flush(); setExportOpen(true); }}><FileDown size={14} /> Export</button>
+                        {vault ? (
+                            <>
+                                <button type="button" className="tk-icon-btn" onClick={() => setSettingsOpen(true)} title="Privacy settings"><Settings2 size={16} /></button>
+                                <button type="button" className="tk-btn tk-btn-ghost" onClick={lockNow} title="Lock now"><Lock size={14} /> Lock</button>
+                            </>
+                        ) : (
+                            <button type="button" className="tk-btn tk-btn-soft" onClick={() => setSetupOpen(true)}><ShieldCheck size={14} /> Protect</button>
+                        )}
+                    </div>
+                </header>
+
+                {!vault && !protectHidden && (
+                    <div className="dy-protect">
+                        <ShieldCheck size={16} />
+                        <span>Make it truly private: lock your diary with a PIN and encrypt your entries.</span>
+                        <button type="button" className="tk-btn tk-btn-soft" onClick={() => setSetupOpen(true)}>Protect</button>
+                        <button type="button" className="tk-icon-btn" onClick={() => { write('diary_protect_hidden', true); setProtectHidden(true); }} aria-label="Hide"><X size={14} /></button>
+                    </div>
+                )}
+
+                {panel === 'insights' ? (
+                    <div className="dy-scroll"><Insights entries={entries} signals={signals} onOpenDay={openDay} /></div>
+                ) : draft ? (
+                    <div className="dy-entry">
+                        <div className="dy-entry-main">
+                            <div className="dy-entry-head">
+                                <input type="date" className="dy-date" value={draft.entry_date} max={dayKey()}
+                                    onChange={(e) => e.target.value && update({ entry_date: e.target.value })} aria-label="Entry date" />
+                                <span className="dy-format">{fmtInfo?.emoji} {fmtInfo?.label}</span>
+                                <span className={`nt-saved ${saveState}`}>{saveState === 'saving' ? 'Saving…' : <><Check size={12} /> {vault ? 'Saved, encrypted' : 'Saved'}</>}</span>
+                                <span className="dy-entry-actions">
+                                    <span className="dy-tray-wrap">
+                                        <button type="button" className="tk-icon-btn" onClick={() => setTrayOpen(o => !o)} title="Stickers"><Sticker size={16} /></button>
+                                        {trayOpen && (
+                                            <StickerTray
+                                                photos={photos}
+                                                onClose={() => setTrayOpen(false)}
+                                                onPick={(kind, value) => { update({ stickers: [...(draft.stickers || []), makePlacement(kind, value)] }); setTrayOpen(false); }}
+                                                onMake={() => { setTrayOpen(false); setMakerOpen(true); }}
+                                                onDeletePhoto={removeSticker}
+                                            />
+                                        )}
+                                    </span>
+                                    <button type="button" className="tk-icon-btn" onClick={() => removeEntry(draft)} title="Delete entry"><Trash2 size={16} /></button>
+                                </span>
+                            </div>
+                            <input className="dy-entry-title" value={draft.title} onChange={(e) => update({ title: e.target.value })}
+                                placeholder={draft.entry_type === 'checkin' ? 'Quick check-in' : `${format(parseISO(draft.entry_date), 'EEEE')}${isToday(parseISO(draft.entry_date)) ? '' : `, ${format(parseISO(draft.entry_date), 'MMM d')}`} · give it a title (optional)`} maxLength={120} aria-label="Title" />
+
+                            <MoodBar mood={draft.mood_score} emotions={draft.emotions || []} tags={draft.tags || []} customTags={customTags} onChange={(patch) => update(patch)} />
+
+                            {showSupport && <SupportCard onDismiss={() => setSupportHidden(h => ({ ...h, [draft.id]: true }))} />}
+
+                            {draft.entry_type === 'checkin' ? (
+                                <div className="dy-checkin">
+                                    <textarea className="gl-input" rows={3} placeholder="A few words, if you want. That's it, you're done."
+                                        value={htmlToText(draft.content)} onChange={(e) => update({ content: e.target.value ? `<p>${e.target.value.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '' })} />
+                                </div>
+                            ) : (
+                                <div className="dy-editor">
+                                    <NoteEditor
+                                        key={`${draft.id}-${editorKey}`}
+                                        content={draft.content}
+                                        allowNoteLinks={false}
+                                        placeholder={PLACEHOLDERS[draft.entry_type] || PLACEHOLDERS.free}
+                                        onChange={(html) => update({ content: html })}
+                                        header={draft.entry_type === 'prompt' && draft.prompt ? (
+                                            <div className="dy-prompt">
+                                                <span>💭</span>
+                                                <p>{draft.prompt}</p>
+                                                <button type="button" className="tk-icon-btn" title="Another question" onClick={() => {
+                                                    const n = (draft._shuffle || 0) + 1;
+                                                    update({ prompt: promptFor(draft.entry_date, n), _shuffle: n });
+                                                }}><Shuffle size={14} /></button>
+                                            </div>
+                                        ) : null}
+                                        overlay={(draft.stickers || []).length ? (
+                                            <StickerLayer placements={draft.stickers} photos={photos} onChange={(list, opt) => update({ stickers: list }, { save: !opt?.transient })} />
+                                        ) : null}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                        <TodayCard
+                            day={draft.entry_date}
+                            load={loadDayContext}
+                            onInsert={(summary) => {
+                                update({ content: `${draft.content || ''}<p><em>That day: ${summary.replace(/</g, '&lt;')}</em></p>` });
+                                setEditorKey(k => k + 1);
+                            }}
+                        />
+                    </div>
+                ) : (
+                    <div className="dy-welcome">
+                        <span className="dy-welcome-emoji">📔</span>
+                        <h2>{byDay[dayKey()] ? 'You wrote today. Want to add more?' : 'How was today?'}</h2>
+                        <p>Pick a way in. Even one line is worth it.</p>
+                        <div className="dy-formats">
+                            {FORMATS.map(f => (
+                                <button key={f.id} type="button" className="dy-format-card" onClick={() => createEntry(f.id)}>
+                                    <span>{f.emoji}</span><strong>{f.label}</strong><em>{f.id === 'prompt' ? `“${promptFor(dayKey())}”` : f.hint}</em>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </main>
+
+            <VaultSetup isOpen={setupOpen} onClose={() => setSetupOpen(false)} onCreate={createVault} onDone={() => setSetupOpen(false)} />
+            <VaultSettings isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} autoLock={vault?.auto_lock_min || 5} onAutoLock={setAutoLock} onChangePin={changePin} onTurnOff={turnOff} syncedVault={syncedVault && unlocked} onAdoptSynced={adoptSynced} />
+            <ExportModal isOpen={exportOpen} onClose={() => setExportOpen(false)} onExport={exportDiary}
+                counts={{
+                    all: entries.length,
+                    year: entries.filter(e => e.entry_date.slice(0, 4) === dayKey().slice(0, 4)).length,
+                    month: entries.filter(e => e.entry_date.slice(0, 7) === dayKey().slice(0, 7)).length,
+                }} />
+            <StickerMaker isOpen={makerOpen} onClose={() => setMakerOpen(false)}
+                onSave={async (src) => {
+                    const id = await diaryService.addSticker(src);
+                    setPhotos(await diaryService.getStickers());
+                    setMakerOpen(false);
+                    if (draftRef.current) update({ stickers: [...(draftRef.current.stickers || []), makePlacement('photo', id)] });
+                    showToast('Sticker saved', 'success');
+                }} />
+        </div>
+    );
 };
 
 export default Diary;

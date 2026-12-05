@@ -1,0 +1,180 @@
+/* ==========================================================================
+   Profile redesign
+   Brief: docs/phase-one/briefs/profile-settings.md
+   Prefix: pf-. The expressive page: the identity card and the year ribbon carry
+   the personality; everything else stays quiet. Follows the chosen accent theme.
+   ========================================================================== */
+
+.pf-page { --gl-c: var(--primary-color); --gl-c-soft: rgba(var(--primary-rgb), 0.16); }
+.pf-wrap { width: 100%; max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 34px; }
+
+/* ---------- Identity ---------- */
+
+.pf-hero {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 28px;
+    align-items: center;
+    padding: 30px 32px;
+    border-radius: 26px;
+    border: 1px solid var(--gl-line);
+    background:
+        radial-gradient(70% 140% at 0% 0%, rgba(var(--primary-rgb), 0.28), transparent 62%),
+        radial-gradient(50% 120% at 100% 100%, rgba(var(--primary-rgb), 0.12), transparent 60%),
+        var(--card-bg);
+    box-shadow: var(--gl-shadow);
+}
+.pf-avatar { display: inline-flex; flex-shrink: 0; border-radius: 50%; }
+.pf-avatar.has-ring { padding: 4px; background: conic-gradient(from 210deg, var(--primary-color), var(--secondary-color), var(--primary-color)); }
+.pf-avatar-inner {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 4px solid var(--card-bg);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--gl-c) 85%, #fff), color-mix(in srgb, var(--gl-c) 70%, #000));
+    color: #fff;
+    font-family: var(--font-heading);
+    font-weight: 700;
+}
+.pf-avatar-inner img { width: 100%; height: 100%; object-fit: cover; }
+.pf-hero-main { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.pf-name { margin: 0; font-family: var(--font-heading); font-size: 38px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; color: var(--text-color); overflow-wrap: anywhere; }
+.pf-about { margin: 0; max-width: 56ch; font-family: Georgia, 'Times New Roman', serif; font-size: 18px; font-style: italic; line-height: 1.55; color: var(--text-color); opacity: 0.88; }
+.pf-about.is-empty { font-style: normal; font-family: inherit; font-size: 15px; color: var(--text-muted); opacity: 1; }
+.pf-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; font-size: 13.5px; color: var(--text-muted); }
+.pf-identity ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-identity li { padding: 3px 11px; border-radius: 999px; background: rgba(var(--primary-rgb), 0.16); color: var(--text-color); font-size: 13px; font-weight: 600; }
+.pf-since { margin: 6px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.pf-hero-actions { display: flex; flex-direction: column; gap: 8px; align-self: start; }
+.pf-hero-actions .tk-btn { justify-content: flex-start; }
+
+/* ---------- Sections ---------- */
+
+.pf-section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pf-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.pf-section-head h2 { margin: 0; font-family: var(--font-heading); font-size: 20px; letter-spacing: -0.01em; color: var(--text-color); }
+.pf-section-head span { font-size: 13px; color: var(--text-muted); }
+.pf-muted { margin: 0; max-width: 60ch; font-size: 14px; line-height: 1.6; color: var(--text-muted); }
+.pf-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; }
+
+/* ---------- Year ribbon ---------- */
+
+.pf-ribbon { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; padding: 14px 16px 12px; border-radius: 18px; background: var(--card-bg); border: 1px solid var(--gl-line); }
+.pf-ribbon-labels { position: relative; margin-top: 20px; font-size: 11px; color: var(--text-muted); }
+.pf-ribbon-labels span { position: absolute; left: 0; display: flex; align-items: center; line-height: 1; }
+.pf-months { position: relative; height: 18px; font-size: 11px; color: var(--text-muted); }
+.pf-months span { position: absolute; top: 0; }
+.pf-ribbon-hit { position: relative; cursor: pointer; }
+.pf-ribbon-hit svg { display: block; width: 100%; }
+.pf-cell { transition: fill-opacity 0.15s ease; }
+.pf-s-focus { fill: var(--primary-color); background: var(--primary-color); }
+.pf-s-tasks { fill: #3ecf8e; background: #3ecf8e; }
+.pf-s-habits { fill: #2bb3a8; background: #2bb3a8; }
+.pf-s-diary { fill: #e0a96d; background: #e0a96d; }
+.pf-cell.is-off { fill: var(--gl-track); fill-opacity: 0.7; }
+.pf-ribbon-line { position: absolute; top: -2px; bottom: -2px; min-width: 2px; background: rgba(255, 255, 255, 0.22); border-radius: 2px; pointer-events: none; box-shadow: 0 0 0 1px var(--text-color); }
+[data-theme='light'] .pf-ribbon-line { background: rgba(0, 0, 0, 0.1); }
+.pf-ribbon-tip {
+    position: absolute;
+    top: calc(100% + 10px);
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 190px;
+    padding: 9px 12px;
+    border-radius: 11px;
+    background: var(--card-elevated);
+    border: 1px solid var(--gl-line-strong);
+    box-shadow: 0 16px 34px -14px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    white-space: normal;
+}
+.pf-ribbon-tip strong { font-size: 12.5px; color: var(--text-color); }
+.pf-ribbon-tip span { font-size: 12px; color: var(--text-color); }
+.pf-ribbon-tip em { font-style: normal; font-size: 11px; color: var(--text-muted); }
+.pf-legend { list-style: none; margin: 0; padding: 0 4px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+.pf-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.pf-key { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.pf-legend-note { margin-left: auto; }
+
+/* ---------- Story ---------- */
+
+.pf-story { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 0; border-top: 1px solid var(--gl-line); }
+.pf-story > div { display: flex; flex-direction: column-reverse; gap: 4px; padding: 16px 12px 16px 0; border-bottom: 1px solid var(--gl-line); }
+.pf-story dt { font-size: 13px; color: var(--text-muted); }
+.pf-story dd { margin: 0; font-family: var(--font-heading); font-size: 36px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; color: var(--text-color); font-variant-numeric: tabular-nums; }
+
+/* ---------- Works for you / why ---------- */
+
+.pf-insights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.pf-insights li { display: flex; align-items: flex-start; gap: 12px; }
+.pf-ins-icon { flex-shrink: 0; width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: rgba(var(--primary-rgb), 0.16); color: var(--primary-color); }
+.pf-insights p { margin: 5px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--text-color); max-width: 58ch; }
+.pf-why blockquote { margin: 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--primary-color); font-family: Georgia, 'Times New Roman', serif; font-size: 19px; font-style: italic; line-height: 1.5; color: var(--text-color); }
+.pf-why .tk-btn { align-self: flex-start; }
+.pf-values { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-values li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 13px; border-radius: 999px; border: 1.5px solid var(--primary-color); color: var(--text-color); font-size: 13.5px; font-weight: 600; }
+.pf-values.is-edit li { padding-right: 6px; }
+.pf-values li button { width: 18px; height: 18px; border: none; border-radius: 50%; background: var(--gl-track); color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+
+/* ---------- Phase two ---------- */
+
+.pf-soon { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pf-soon-tile { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 16px; border: 1.5px dashed var(--gl-line-strong); color: var(--text-muted); }
+.pf-soon-tile > strong { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--text-color); }
+.pf-soon-tile p { margin: 0; font-size: 12.75px; line-height: 1.5; }
+.pf-soon-tile code { align-self: flex-start; padding: 3px 10px; border-radius: 8px; background: var(--gl-hover); font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.08em; }
+.pf-shelf { display: flex; gap: 6px; }
+.pf-shelf span { width: 34px; height: 46px; border-radius: 7px; border: 1.5px dashed var(--gl-line-strong); display: inline-flex; align-items: center; justify-content: center; }
+.pf-shelf em { font-style: normal; font-size: 20px; }
+.pf-count { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(var(--primary-rgb), 0.14); color: var(--primary-color); font-size: 11.5px; font-weight: 800; }
+.pf-soon-tile .tk-btn { align-self: flex-start; margin-top: 4px; }
+.pf-privacy { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
+
+/* ---------- Edit sheet ---------- */
+
+.pf-sheet-wrap { position: fixed; inset: 0; z-index: 3500; display: flex; justify-content: flex-end; background: rgba(8, 10, 14, 0.4); animation: gl-fade 0.18s ease; }
+.pf-sheet {
+    width: min(440px, 100%);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--card-elevated);
+    border-left: 1px solid var(--gl-line-strong);
+    box-shadow: -24px 0 50px -20px rgba(0, 0, 0, 0.55);
+    animation: pf-slide 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes pf-slide { from { transform: translateX(32px); opacity: 0; } }
+.pf-sheet header { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px 12px; }
+.pf-sheet header h2 { margin: 0; font-family: var(--font-heading); font-size: 20px; color: var(--text-color); }
+.pf-sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 22px 18px; display: flex; flex-direction: column; gap: 18px; }
+.pf-sheet footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--gl-line); }
+.pf-photo-row { display: flex; align-items: center; gap: 8px; }
+.pf-photo-row label { cursor: pointer; }
+.pf-mascots { display: flex; gap: 8px; margin-top: 6px; }
+.pf-mascots button { width: 52px; height: 52px; padding: 0; border: 2px solid transparent; border-radius: 50%; overflow: hidden; background: var(--gl-hover); cursor: pointer; }
+.pf-mascots button.is-on { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.2); }
+.pf-mascots button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.pf-mascots img { width: 100%; height: 100%; object-fit: cover; }
+.pf-value-add { display: flex; align-items: center; gap: 6px; }
+.pf-value-add .gl-input { flex: 1; }
+.pf-error { margin: 0; font-size: 12.5px; color: var(--gl-amber); }
+
+/* ---------- Responsive + motion ---------- */
+
+@media (max-width: 960px) {
+    .pf-hero { grid-template-columns: 1fr; text-align: left; padding: 24px; }
+    .pf-hero-actions { flex-direction: row; }
+    .pf-two { grid-template-columns: 1fr; gap: 30px; }
+    .pf-soon { grid-template-columns: 1fr; }
+    .pf-name { font-size: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pf-sheet, .pf-sheet-wrap { animation: none; }
+}

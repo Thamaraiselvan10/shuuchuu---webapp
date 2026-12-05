@@ -1,0 +1,412 @@
+/* ==========================================================================
+   Sidebar (NAV-1). Brief: docs/phase-one/briefs/sidebar.md   Prefix: sb-
+   Quiet by design: no gradients, no item shadows, no hover slide, no all-caps.
+   The one bold element is the live Focus ring. Everything reads from the app's tokens,
+   so every accent theme works in light and dark.
+   ========================================================================== */
+
+.sb {
+    --sb-bg: var(--sidebar-bg);
+    --sb-ink: var(--text-muted);
+    --sb-ink-strong: var(--text-color);
+    --sb-active-bg: rgba(var(--primary-rgb), 0.12);
+    --sb-active-ink: var(--primary-color);
+    --sb-dot: rgba(var(--primary-rgb), 0.85);
+    --sb-hover: color-mix(in srgb, var(--text-color) 7%, transparent);
+    --sb-group-ink: color-mix(in srgb, var(--text-muted) 70%, transparent);
+    --sb-break: #5fbf8f;
+    --sb-rail: 64px;
+    --sb-wide: 232px;
+    --sb-row: 36px;
+    --sb-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme='light'] .sb {
+    /* The accent as text on white needs a little more weight of ink for the gold and teal themes. */
+    --sb-active-ink: color-mix(in srgb, var(--primary-color) 78%, var(--text-color));
+    --sb-break: #2f9a68;
+}
+
+/* ---------- Space in the layout ---------- */
+
+.sb-slot {
+    flex: 0 0 auto;
+    width: 64px;
+    transition: width 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sb-slot.is-rail { width: 64px; }
+.sb-slot.is-wide { width: 232px; }
+.sb-slot.is-none { width: 0; }
+
+@media (max-width: 719px) {
+    .sb-slot,
+    .sb-slot.is-rail,
+    .sb-slot.is-wide { width: 0; }
+}
+
+/* ---------- The panel ---------- */
+
+.sb {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 200;
+    width: var(--sb-rail);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: var(--sb-bg);
+    border-right: 1px solid var(--border-color);
+    font-family: var(--font-main);
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: width 200ms var(--sb-ease), transform 200ms var(--sb-ease), visibility 0s;
+}
+.sb.is-expanded { width: var(--sb-wide); }
+/* Overlay must be opaque: the header title would otherwise show through. */
+.sb.is-overlay { background: var(--card-bg); box-shadow: 10px 0 28px rgba(0, 0, 0, 0.16); }
+.sb.is-hidden {
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 200ms var(--sb-ease), visibility 0s linear 200ms;
+}
+
+.sb-edge { position: fixed; top: 0; bottom: 0; left: 0; width: 10px; z-index: 199; }
+.sb-scrim { position: fixed; inset: 0; z-index: 190; background: rgba(0, 0, 0, 0.35); }
+
+/* ---------- Wordmark and pin ---------- */
+
+.sb-top {
+    position: relative;
+    flex: 0 0 auto;
+    height: 56px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+}
+/* The small wordmark is one SVG. Its first "h" is centred on the icon axis (x = 32 px), so in the rail
+   only the h shows and expanding just fades the "s" and "uuchuu" in beside it. Nothing moves. */
+.sb-word {
+    display: block;
+    margin-left: 6.87px; /* icon axis 32 px, minus the 10 px padding, minus the h centre inside the 96.2 px svg (15.13 px) */
+    color: var(--sb-ink-strong);
+    line-height: 0;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+}
+.sb-word:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 4px; }
+.sb-word .wm-sm { width: 96.2px; }
+.sb-word .wm-s,
+.sb-word .wm-rest { opacity: 0; transition: opacity 120ms ease; }
+.sb.is-expanded .sb-word .wm-s,
+.sb.is-expanded .sb-word .wm-rest { opacity: 1; transition: opacity 160ms ease 80ms; }
+
+.sb-pin {
+    position: absolute;
+    top: 14px;
+    right: 10px;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--sb-ink);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+.sb.is-expanded .sb-pin { opacity: 1; visibility: visible; transition: opacity 160ms ease 80ms, background-color 120ms ease, color 120ms ease; }
+.sb-pin:hover { background: var(--sb-hover); color: var(--sb-ink-strong); }
+.sb-pin.is-on { color: var(--sb-active-ink); }
+
+/* ---------- Items ---------- */
+
+.sb-scroll {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 2px 10px 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+.sb-scroll::-webkit-scrollbar { display: none; }
+
+/* The group name keeps its height in the rail, so groups are separated by space alone and
+   nothing moves when the panel widens. */
+.sb-group-name {
+    height: 24px;
+    padding: 0 10px;
+    display: flex;
+    align-items: flex-end;
+    padding-bottom: 3px;
+    box-sizing: border-box;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--sb-group-ink);
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+.sb.is-expanded .sb-group-name { opacity: 1; transition: opacity 160ms ease 80ms; }
+.sb-group:first-child .sb-group-name { display: none; }
+
+.sb-item {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--sb-row);
+    border-radius: var(--radius-md);
+    color: var(--sb-ink);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 120ms ease, background-color 120ms ease, opacity 200ms ease;
+}
+.sb-item:hover { color: var(--sb-ink-strong); background: var(--sb-hover); }
+.sb-item.is-active,
+.sb-item.is-active:hover { color: var(--sb-active-ink); background: transparent; }
+.sb-item:focus-visible,
+.sb-pin:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+
+/* Icons live on one vertical axis (the middle of the 64 px rail) in both states. */
+.sb-icon {
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    height: var(--sb-row);
+    display: grid;
+    place-items: center;
+}
+.sb-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+.sb.is-expanded .sb-label,
+.sb.is-expanded .sb-meta,
+.sb.is-expanded .sb-soon { opacity: 1; transition: opacity 160ms ease 80ms; }
+
+.sb-meta {
+    flex: 0 0 auto;
+    padding-right: 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--sb-ink);
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+.sb-item.is-live .sb-meta { color: var(--primary-color); }
+.sb-item.is-live .sb-meta.is-break { color: var(--sb-break); }
+
+.sb-soon {
+    flex: 0 0 auto;
+    margin-right: 10px;
+    padding: 1px 8px;
+    border: 1px solid color-mix(in srgb, var(--text-muted) 35%, transparent);
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+/* "Needs you now": one soft dot (never red). On the icon in the rail, at the row end when wide. */
+.sb-mark {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sb-dot);
+}
+.sb-mark.has-count {
+    width: auto;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 4px;
+    border-radius: 7px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+}
+.sb-mark.is-corner { position: absolute; top: 7px; right: 8px; }
+.sb-mark.has-count.is-corner { top: 4px; right: 4px; }
+.sb-mark.is-end { margin-left: auto; margin-right: 16px; }
+.sb:not(.is-expanded) .sb-mark.is-end { display: none; }
+.sb.is-expanded .sb-mark.is-corner { display: none; }
+.sb-label + .sb-mark.is-end { margin-left: 0; }
+
+.sb-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---------- The sliding pill: one 200 ms transform answers a change of section ---------- */
+
+.sb-pill {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 10px;
+    right: 10px;
+    border-radius: var(--radius-md);
+    background: var(--sb-active-bg);
+    opacity: 0;
+    pointer-events: none;
+}
+.sb-pill.is-shown { opacity: 1; }
+.sb-pill.is-ready { transition: transform 200ms var(--sb-ease), opacity 120ms ease; }
+.sb-pill::before,
+.sb-footer-item.is-active::before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: 9px;
+    width: 3px;
+    height: 18px;
+    border-radius: 0 3px 3px 0;
+    background: var(--primary-color);
+}
+
+/* ---------- The one bold thing: the live Focus ring ---------- */
+
+.sb-ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 32px;
+    height: 32px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    overflow: visible;
+}
+.sb-ring-track,
+.sb-ring-bar { fill: none; stroke-width: 2; }
+.sb-ring-track { stroke: currentColor; opacity: 0.16; }
+.sb-ring-bar { stroke: var(--primary-color); stroke-linecap: round; transition: stroke-dashoffset 600ms var(--sb-ease); }
+.sb-ring.is-break .sb-ring-bar { stroke: var(--sb-break); }
+
+/* While a focus session runs, the room goes quiet around the work. */
+.sb.is-focusing .sb-item:not(.is-focus-item):not(:hover):not(:focus-visible) { opacity: 0.55; }
+
+/* ---------- Footer ---------- */
+
+.sb-foot {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px 10px;
+    border-top: 1px solid var(--border-color);
+}
+.sb-footer-item.is-active,
+.sb-footer-item.is-active:hover { background: var(--sb-active-bg); }
+.sb-identity .sb-label { font-size: 0.8rem; font-weight: 500; }
+.sb-identity .sb-meta { color: var(--sb-ink); }
+
+.sb-avatar {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: rgba(var(--primary-rgb), 0.16);
+    color: var(--sb-active-ink);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+}
+.sb-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.sb-avatar-empty { width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: 0.55; }
+
+/* ---------- Tooltip ---------- */
+
+.sb-tip {
+    position: fixed;
+    z-index: 260;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 240px;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+    border-radius: var(--radius-sm);
+    background: var(--card-elevated);
+    color: var(--text-color);
+    box-shadow: var(--glass-shadow);
+    font-family: var(--font-main);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    white-space: normal;
+    pointer-events: none;
+}
+.sb-tip strong { font-weight: 600; }
+.sb-tip-reason { color: var(--text-muted); }
+.sb-tip kbd { align-self: flex-start; font: inherit; font-size: 0.72rem; color: var(--text-muted); }
+
+/* ---------- Header button (small windows, and auto-hide) ---------- */
+
+.sb-open-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+.sb-open-btn:hover { background: color-mix(in srgb, var(--text-color) 8%, transparent); }
+.sb-open-btn.is-auto { display: flex; }
+@media (max-width: 719px) {
+    .sb-open-btn { display: flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sb,
+    .sb.is-hidden,
+    .sb-slot,
+    .sb-pill.is-ready,
+    .sb-item,
+    .sb-label,
+    .sb-meta,
+    .sb-soon,
+    .sb-word .wm-s,
+    .sb-word .wm-rest,
+    .sb-group-name,
+    .sb-pin,
+    .sb-ring-bar { transition: none !important; }
+}

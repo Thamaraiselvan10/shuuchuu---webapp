@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Extensions: Coming soon (EXT-1). Prefix: ex-.
+   Brief: docs/phase-one/briefs/extensions.md
+   Calm and honest: no install buttons, no countdowns. One accent for state.
+   ========================================================================== */
+
+.ex-page {
+    --ex-line: var(--tk-line-strong, rgba(128, 128, 128, 0.22));
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 6px 4px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    color: var(--text-color);
+}
+
+/* ---------- Hero ---------- */
+
+.ex-hero {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 26px 28px;
+    border-radius: 26px;
+    border: 1px solid var(--ex-line);
+    background:
+        radial-gradient(110% 160% at 100% 0%, rgba(var(--primary-rgb), 0.2) 0%, rgba(var(--primary-rgb), 0.05) 45%, transparent 70%),
+        var(--card-bg);
+    box-shadow: var(--tk-shadow, 0 18px 40px -24px rgba(0, 0, 0, 0.6));
+}
+.ex-hero-art {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 20px;
+    background: var(--tk-info-soft, rgba(var(--primary-rgb), 0.14));
+    color: var(--primary-color);
+    transform: rotate(-6deg);
+}
+.ex-hero-title { margin: 0 0 4px; font-family: var(--font-heading); font-size: clamp(26px, 3.4vw, 38px); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.ex-hero-lede { margin: 0; max-width: 560px; font-size: 15px; line-height: 1.55; color: var(--text-muted); }
+.ex-hero-count { margin: 10px 0 0; font-size: 13.5px; font-weight: 600; color: var(--primary-color); }
+
+/* ---------- Shelves and cards ---------- */
+
+.ex-shelf-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.ex-shelf-head h2 { margin: 0; font-family: var(--font-heading); font-size: 20px; font-weight: 700; }
+.ex-shelf-head span { font-size: 13.5px; color: var(--text-muted); }
+.ex-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+
+.ex-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 18px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--ex-line);
+    background: var(--card-bg);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ex-card.is-interested { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) inset; }
+.ex-card-top { display: flex; align-items: center; justify-content: space-between; }
+.ex-icon { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--tk-info-soft, rgba(var(--primary-rgb), 0.14)); color: var(--primary-color); flex: none; }
+.ex-badge { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--ex-line); font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+.ex-name { margin: 2px 0 0; font-family: var(--font-heading); font-size: 18px; font-weight: 700; }
+.ex-promise { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+
+.ex-plugs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ex-plugs-label { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-right: 2px; }
+.ex-chip { padding: 2px 9px; border-radius: 999px; background: var(--tk-hover, rgba(128, 128, 128, 0.08)); border: 1px solid var(--ex-line); font-size: 12px; font-weight: 600; }
+
+.ex-features { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: var(--text-color); opacity: 0.88; }
+.ex-features li::marker { color: var(--primary-color); }
+
+.ex-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ex-line); }
+.ex-use { display: inline-flex; align-items: center; gap: 8px; padding: 6px 4px; border: none; background: none; color: var(--text-color); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ex-use-box { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 7px; border: 1.5px solid var(--text-muted); color: #fff; transition: background 0.15s ease, border-color 0.15s ease; }
+.ex-use.is-on .ex-use-box { background: var(--primary-color); border-color: var(--primary-color); }
+.ex-use:focus-visible, .ex-see:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 8px; }
+.ex-see { display: inline-flex; align-items: center; gap: 2px; border: none; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--primary-color); cursor: pointer; }
+.ex-see:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Something else ---------- */
+
+.ex-ask { padding: 22px 24px; border-radius: 22px; border: 1px dashed var(--ex-line); }
+.ex-ask h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-family: var(--font-heading); font-size: 18px; }
+.ex-ask h2 svg { color: var(--tk-amber, #f0b44c); }
+.ex-ask p { margin: 0 0 12px; font-size: 14px; color: var(--text-muted); }
+.ex-ask-form { display: flex; gap: 10px; flex-wrap: wrap; }
+.ex-ask-form input { flex: 1 1 260px; min-width: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--ex-line); background: var(--input-bg); color: var(--input-text); font: inherit; font-size: 14.5px; }
+.ex-ask-form input:focus { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.ex-ask .ex-fine { margin: 10px 0 0; font-size: 12.5px; }
+.ex-error { margin: 8px 0 0; font-size: 13px; color: var(--tk-coral, #f08a6c); }
+.ex-ideas { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ex-ideas li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--tk-hover, rgba(128, 128, 128, 0.07)); font-size: 14px; }
+.ex-ideas li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ex-ideas button { border: none; background: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: 8px; display: inline-flex; }
+.ex-ideas button:hover { color: var(--text-color); background: var(--tk-hover, rgba(128, 128, 128, 0.12)); }
+
+.ex-trust { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; text-align: center; font-size: 13.5px; color: var(--text-muted); }
+.ex-trust svg { flex: none; color: var(--tk-success, #3ecf8e); }
+
+/* ---------- Detail sheet ---------- */
+
+.ex-sheet { display: flex; flex-direction: column; gap: 14px; }
+.ex-sheet-lede { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 15px; font-weight: 600; }
+.ex-sheet-detail { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-muted); }
+.ex-mock { border-radius: 16px; border: 1px solid var(--ex-line, rgba(128, 128, 128, 0.22)); background: var(--card-elevated, var(--card-bg)); overflow: hidden; }
+.ex-mock-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--ex-line, rgba(128, 128, 128, 0.22)); font-size: 12.5px; font-weight: 700; }
+.ex-mock-bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); opacity: 0.35; }
+.ex-mock-bar span { margin-left: 8px; }
+.ex-mock-bar em { margin-left: auto; font-style: normal; font-size: 11px; color: var(--text-muted); }
+.ex-mock ul { list-style: none; margin: 0; padding: 6px 4px; }
+.ex-mock li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; font-size: 13.5px; }
+.ex-mock li + li { border-top: 1px solid var(--ex-line, rgba(128, 128, 128, 0.18)); }
+.ex-mock li strong { font-weight: 600; color: var(--primary-color); text-align: right; }
+.ex-sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 6px; }
+
+@media (max-width: 560px) {
+    .ex-hero { flex-direction: column; align-items: flex-start; padding: 22px 20px; }
+    .ex-shelf-head { flex-direction: column; gap: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ex-card, .ex-use-box { transition: none; }
+}

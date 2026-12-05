@@ -1,0 +1,137 @@
+/* ==========================================================================
+   Account (AUTH-1): the sheet and the Settings row. Prefix: acc-.
+   Brief: docs/phase-one/briefs/cloud-sync.md (Step 3). Calm, like Welcome (ob-).
+   ========================================================================== */
+
+.acc-sheet, .acc-settings, .acc-sync, .acc-diary {
+    --acc-line: color-mix(in srgb, var(--text-color) 14%, transparent);
+    --acc-soft: color-mix(in srgb, var(--text-color) 7%, transparent);
+}
+
+.acc-body { padding: 4px 0 2px; }
+.acc-form { display: flex; flex-direction: column; gap: 14px; }
+.acc-intro { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-muted); }
+.acc-email { color: var(--text-color); font-weight: 650; word-break: break-all; }
+
+.acc-field { display: flex; flex-direction: column; gap: 6px; }
+.acc-label { font-size: 13px; font-weight: 600; }
+.acc-hint { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+
+.acc-input {
+    width: 100%;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--acc-line);
+    background: color-mix(in srgb, var(--text-color) 4%, transparent);
+    color: var(--text-color);
+    font: inherit;
+    font-size: 15px;
+    box-sizing: border-box;
+}
+.acc-input::placeholder { color: var(--text-muted); opacity: 0.8; }
+.acc-input:focus { outline: 2px solid var(--primary-color); outline-offset: 1px; border-color: transparent; }
+.acc-input:disabled { opacity: 0.6; }
+
+.acc-pw { position: relative; display: block; }
+.acc-pw .acc-input { padding-right: 44px; }
+.acc-eye {
+    position: absolute; right: 4px; top: 4px;
+    width: 34px; height: 34px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.acc-eye:hover { background: var(--acc-soft); color: var(--text-color); }
+.acc-eye:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+
+.acc-strength { display: flex; align-items: center; gap: 10px; }
+.acc-bars { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.acc-bars i { width: 22px; height: 4px; border-radius: 4px; background: var(--acc-line); transition: background 0.2s ease; }
+.acc-bars i.is-on { background: var(--text-muted); }
+.acc-bars i.is-on.lv-2, .acc-bars i.is-on.lv-3 { background: var(--primary-color); }
+
+/* Six code boxes */
+.acc-code { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.acc-box {
+    width: 100%; min-width: 0; height: 52px; padding: 0;
+    text-align: center; font: inherit; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums;
+    color: var(--text-color); background: color-mix(in srgb, var(--text-color) 4%, transparent);
+    border: 1px solid var(--acc-line); border-radius: 12px; box-sizing: border-box; caret-color: var(--primary-color);
+}
+.acc-box:focus { outline: 2px solid var(--primary-color); outline-offset: 1px; border-color: transparent; }
+.acc-box.is-invalid { border-color: var(--danger); }
+.acc-box:disabled { opacity: 0.6; }
+
+/* Messages. The live region is always there so changes are announced. */
+.acc-live { min-height: 0; }
+.acc-error {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    padding: 10px 12px; border-radius: 10px;
+    background: rgba(var(--danger-rgb), 0.1); border: 1px solid rgba(var(--danger-rgb), 0.3);
+}
+.acc-error p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-color); }
+.acc-notice { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+
+/* Buttons and links (own copies: this sheet can open before any page's styles load) */
+.acc-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 42px; padding: 0 18px; border-radius: 12px; border: 1px solid transparent;
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    transition: background 0.18s ease, filter 0.18s ease, transform 0.18s ease;
+}
+.acc-btn:active:not(:disabled) { transform: scale(0.98); }
+.acc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.acc-btn:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.acc-btn-primary { background: var(--primary-color); color: #fff; box-shadow: 0 6px 18px -8px rgba(var(--primary-rgb), 0.8); }
+.acc-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.acc-btn-ghost { background: transparent; color: var(--text-color); border-color: var(--acc-line); }
+.acc-btn-ghost:hover:not(:disabled) { background: var(--acc-soft); }
+.acc-btn-sm { height: 34px; padding: 0 14px; border-radius: 10px; font-size: 13px; }
+
+.acc-links { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: -2px; }
+.acc-link {
+    border: 0; background: none; padding: 4px 2px; font: inherit; font-size: 13px; color: var(--text-muted);
+    cursor: pointer; border-radius: 6px;
+}
+.acc-link:hover:not(:disabled) { color: var(--text-color); text-decoration: underline; }
+.acc-link:disabled { cursor: default; opacity: 0.8; }
+.acc-link:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.acc-error .acc-link { color: var(--primary-color); font-weight: 600; padding-left: 0; }
+
+/* Signed in */
+.acc-who { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--acc-soft); }
+.acc-who > div { display: flex; flex-direction: column; min-width: 0; }
+.acc-who-label { font-size: 12px; color: var(--text-muted); }
+.acc-tick {
+    width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(var(--primary-rgb), 0.16); color: var(--primary-color);
+}
+.acc-row-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Settings row: account block */
+.acc-settings { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.acc-settings-email { font-size: 13px; color: var(--text-muted); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 480px) {
+    .acc-code { gap: 6px; }
+    .acc-box { height: 48px; font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .acc-btn, .acc-bars i { transition: none; }
+}
+
+/* Settings > Account & sync, signed in (step 4b) */
+.acc-sync, .acc-diary { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; max-width: 420px; text-align: left; }
+.acc-sync-line { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; line-height: 1.45; font-weight: 600; color: var(--text-color); }
+.acc-sync-line svg { color: var(--primary-color); flex-shrink: 0; }
+.acc-diary.acc-form { width: min(420px, 100%); align-items: stretch; text-align: left; }
+.acc-diary .acc-hint { text-align: left; }
+.acc-row-actions.is-start { justify-content: flex-start; flex-wrap: wrap; }
+.acc-btn-sm svg { margin-right: 6px; }
+.acc-btn.is-danger { color: var(--danger); border-color: rgba(var(--danger-rgb), 0.4); }
+.acc-btn.is-danger:hover:not(:disabled) { background: rgba(var(--danger-rgb), 0.1); }
+.acc-warn { padding: 9px 11px; border-radius: 10px; background: var(--acc-soft); }
+.acc-spin { animation: acc-spin 1s linear infinite; }
+@keyframes acc-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .acc-spin { animation: none; } }

@@ -1,323 +1,110 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../context/ProfileContext';
-import { useAuth } from '../context/AuthContext';
+import { useProfile, EMPTY_PROFILE } from '../context/ProfileContext';
+import { useHabits } from '../context/HabitsContext';
 import { useToast } from '../context/ToastContext';
-import Card from '../components/Card';
-import Button from '../components/Button';
-import Input from '../components/Input';
-import { Clock } from 'lucide-react';
+import { profileService } from '../services/profileService';
+import { rewardService } from '../services/rewardService';
+import { BADGES } from '../utils/rewardRules';
+import { useRewards } from '../context/RewardsContext';
+import { diaryService } from '../services/diaryService';
+import { isUnlocked } from '../services/diaryVault';
+import { betterDays, yearStart } from '../utils/diaryInsights';
+import { bestFocusWindow, buildYear, identityChips, steadiestHabit, topWeekday } from '../utils/profileInsights';
+import { IdentityCard, SoonSlots, StoryStats, WhyCard, WorksForYou, YearRibbon } from '../components/profile/ProfileParts';
+import ProfileSheet from '../components/profile/ProfileSheet';
+import '../components/tasks/tasks.css';
+import '../components/goals/goals.css';
+import '../components/profile/profile.css';
+
+/*
+ * Profile (brief: docs/phase-one/briefs/profile-settings.md).
+ * A mirror of who you're becoming: identity, your year at a glance, totals that
+ * never reset, and what works for you. Everything is computed locally.
+ */
 
 const Profile = () => {
-    const { profile, updateProfile } = useProfile();
-    const { currentUser, logout } = useAuth();
-    const [formData, setFormData] = useState({
-        name: '',
-        bio: '',
-        photo: ''
-    });
-
     const navigate = useNavigate();
-
+    const { profile, updateProfile } = useProfile();
+    const { allHabits } = useHabits();
     const { showToast } = useToast();
+    const [data, setData] = useState(null);
+    const [mood, setMood] = useState(null);
+    const [draft, setDraft] = useState(null); // while the edit sheet is open
 
+    useEffect(() => { profileService.load().then(setData); }, []);
+    const rewards = useRewards();
+    const [shelf, setShelf] = useState([]);
+    useEffect(() => { if (rewards.enabled) rewardService.listBadges().then(setShelf).catch(() => setShelf([])); }, [rewards.enabled, rewards.version]);
+
+    // "Better days" come from the Diary, only when it can be read (no lock, or unlocked right now).
     useEffect(() => {
-        setFormData(profile);
-    }, [profile]);
+        let alive = true;
+        (async () => {
+            try {
+                const vault = await diaryService.getVault();
+                if (vault && !isUnlocked()) return;
+                const [entries, signals] = await Promise.all([diaryService.getAll(), diaryService.getSignals(yearStart())]);
+                const top = betterDays(entries.filter(e => !e.locked), signals)[0];
+                if (alive && top) setMood(top.label);
+            } catch { /* diary unavailable: skip this insight */ }
+        })();
+        return () => { alive = false; };
+    }, []);
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-    };
+    const days = useMemo(() => (data ? buildYear(data.byDay) : []), [data]);
 
-    const handlePhotoUpload = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                setFormData(prev => ({ ...prev, photo: reader.result }));
-            };
-            reader.readAsDataURL(file);
-        }
-    };
+    const insights = useMemo(() => {
+        if (!data) return [];
+        const out = [];
+        const win = bestFocusWindow(data.sessions);
+        if (win) out.push({ kind: 'focus', text: `You focus best between ${win.from} and ${win.to}. About ${win.share}% of your focus time happens then.` });
+        const habit = steadiestHabit(allHabits);
+        if (habit) out.push({ kind: 'habit', text: `${habit.emoji || '🌱'} ${habit.title} is your steadiest habit: you showed up on ${habit.rate}% of its scheduled days lately.` });
+        const wd = topWeekday(days);
+        if (wd) out.push({ kind: 'weekday', text: `You show up most on ${wd.label}: ${wd.days} active ones in the last year.` });
+        if (mood) out.push({ kind: 'mood', text: `Your better days often include ${mood}.` });
+        return out;
+    }, [data, days, allHabits, mood]);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        updateProfile(formData);
-        showToast('Profile updated successfully!', 'success');
-        navigate('/');
-    };
+    const shown = draft ?? profile;
+    const chips = useMemo(() => identityChips(allHabits), [allHabits]);
 
-    const presetAvatars = [
-        { id: 'avatar1', name: 'Avatar 1', src: './avatars/avatar1.gif' },
-        { id: 'avatar2', name: 'Avatar 2', src: './avatars/avatar2.gif' },
-        { id: 'avatar3', name: 'Avatar 3', src: './avatars/avatar3.gif' },
-        { id: 'avatar4', name: 'Avatar 4', src: './avatars/avatar4.gif' },
-        { id: 'avatar5', name: 'Avatar 5', src: './avatars/avatar5.gif' },
-    ];
-
-    const handleSelectPreset = (avatarSrc) => {
-        setFormData(prev => ({ ...prev, photo: avatarSrc }));
-    };
-
-    const bioRef = useRef(null);
-
-    const handleNameKeyDown = (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            bioRef.current?.focus();
-        }
+    const openEdit = () => setDraft({ ...EMPTY_PROFILE, ...profile, values: [...(profile.values || [])] });
+    const cancelEdit = useCallback(() => setDraft(null), []);
+    const save = () => {
+        updateProfile({ ...draft, name: draft.name.trim(), bio: draft.bio.trim(), mission: draft.mission.trim() });
+        setDraft(null);
+        showToast('Profile saved', 'success');
     };
 
     return (
-        <div className="profile-page-container">
-            <div className="profile-card">
-                <div className="profile-header">
-                    <div className="profile-title-section">
-                        <h1>Edit Profile</h1>
-                        <p>Customize your personal presence</p>
-                    </div>
-                    {currentUser && (
-                        <div className="user-profile-meta">
-                            <div className="lifetime-focus-badge">
-                                <Clock size={14} />
-                                <span>{currentUser.minutes_used || 0} lifetime minutes (local)</span>
-                            </div>
-                        </div>
-                    )}
-                </div>
+        <div className="gl-page pf-page">
+            <div className="gl-scroll">
+                <div className="pf-wrap">
+                    <IdentityCard
+                        profile={shown}
+                        chips={chips}
+                        since={data?.firstDay}
+                        daysActive={data?.totals.daysActive || 0}
+                        onEdit={openEdit}
+                        onSettings={() => navigate('/settings')}
+                    />
 
-                <form onSubmit={handleSubmit} className="profile-form">
-                    <div className="photo-section">
-                        <div className="photo-container">
-                            <div className="photo-wrapper">
-                                {formData.photo ? (
-                                    <img src={formData.photo} alt="Profile" />
-                                ) : (
-                                    <div className="photo-placeholder">
-                                        <span>Click to upload or select a preset</span>
-                                    </div>
-                                )}
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handlePhotoUpload}
-                                    title="Choose a profile picture"
-                                />
-                            </div>
-                        </div>
+                    <YearRibbon days={days} onOpenDay={(key) => navigate(`/calendar?day=${key}`)} />
+
+                    {data && <StoryStats totals={data.totals} />}
+
+                    <div className="pf-two">
+                        <WorksForYou insights={insights} />
+                        <WhyCard profile={shown} onEdit={openEdit} />
                     </div>
 
-                    <div className="avatar-presets">
-                        <p className="presets-label">Or choose a preset mascot:</p>
-                        <div className="avatar-grid">
-                            {presetAvatars.map((avatar) => (
-                                <button
-                                    key={avatar.id}
-                                    type="button"
-                                    className={`preset-avatar-btn ${formData.photo === avatar.src ? 'selected' : ''}`}
-                                    onClick={() => handleSelectPreset(avatar.src)}
-                                    title={avatar.name}
-                                >
-                                    <img src={avatar.src} alt={avatar.name} />
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="form-sections">
-                        <Input
-                            label="Your Name"
-                            name="name"
-                            value={formData.name}
-                            onChange={handleChange}
-                            placeholder="Enter your name"
-                            onKeyDown={handleNameKeyDown}
-                            autoFocus
-                        />
-
-                        <div className="bio-section">
-                            <label className="input-label">Short Bio</label>
-                            <textarea
-                                ref={bioRef}
-                                name="bio"
-                                value={formData.bio}
-                                onChange={handleChange}
-                                placeholder="Tell us a bit about yourself..."
-                                rows="3"
-                                className="bio-textarea"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="form-actions">
-                        <Button type="submit" variant="primary">Save Changes</Button>
-                        <Button type="button" variant="secondary" onClick={() => navigate('/')}>Cancel</Button>
-                    </div>
-                </form>
-
-                <div className="logout-section" style={{ opacity: 0.3, pointerEvents: 'none' }}>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Local mode: Login features disabled</p>
+                    <SoonSlots shelf={shelf} total={BADGES.length} onOpenMomentum={rewards.enabled ? () => navigate('/momentum') : null} />
                 </div>
             </div>
 
-            <style>{`
-                .profile-page-container {
-                    padding: 30px;
-                    max-width: 900px;
-                    margin: 0 auto;
-                }
-
-                .profile-card {
-                    background: var(--card-bg, rgba(30, 32, 45, 0.4));
-                    backdrop-filter: blur(20px);
-                    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
-                    border-radius: 20px;
-                    padding: 30px;
-                }
-
-                .profile-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                    margin-bottom: 30px;
-                    border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
-                    padding-bottom: 20px;
-                }
-
-                .user-profile-meta {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                    align-items: flex-end;
-                }
-
-                .lifetime-focus-badge {
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    padding: 6px 12px;
-                    border-radius: 20px;
-                    font-size: 0.85rem;
-                    border: 1px solid rgba(255, 255, 255, 0.1);
-                    background: rgba(139, 92, 246, 0.1);
-                    color: #8b5cf6;
-                    border-color: rgba(139, 92, 246, 0.2);
-                }
-
-                .photo-section {
-                    display: flex;
-                    justify-content: center;
-                    margin-bottom: 20px;
-                }
-
-                .photo-wrapper {
-                    width: 120px;
-                    height: 120px;
-                    border-radius: 50%;
-                    border: 4px solid var(--primary-color);
-                    overflow: hidden;
-                    position: relative;
-                }
-
-                .photo-wrapper img {
-                    width: 100%;
-                    height: 100%;
-                    object-fit: cover;
-                }
-
-                .photo-wrapper input {
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 100%;
-                    opacity: 0;
-                    cursor: pointer;
-                }
-
-                .avatar-presets {
-                    text-align: center;
-                    margin-bottom: 30px;
-                }
-
-                .avatar-grid {
-                    display: flex;
-                    justify-content: center;
-                    gap: 15px;
-                }
-
-                .preset-avatar-btn {
-                    width: 40px;
-                    height: 40px;
-                    border-radius: 50%;
-                    border: 2px solid transparent;
-                    overflow: hidden;
-                    cursor: pointer;
-                    transition: all 0.2s;
-                    padding: 0;
-                }
-
-                .preset-avatar-btn.selected {
-                    border-color: var(--primary-color);
-                    transform: scale(1.1);
-                }
-
-                .preset-avatar-btn img {
-                    width: 100%;
-                    height: 100%;
-                    object-fit: cover;
-                }
-
-                .bio-textarea {
-                    width: 100%;
-                    background: rgba(255, 255, 255, 0.05);
-                    border: 1px solid var(--border-color);
-                    border-radius: 12px;
-                    padding: 12px;
-                    color: white;
-                    resize: none;
-                }
-
-                .form-actions {
-                    display: flex;
-                    gap: 15px;
-                    margin-top: 20px;
-                }
-
-                .logout-section {
-                    margin-top: 40px;
-                    text-align: center;
-                }
-                @media (max-width: 768px) {
-                    .profile-page-container {
-                        padding: 16px;
-                    }
-
-                    .profile-card {
-                        padding: 20px;
-                    }
-
-                    .profile-header {
-                        flex-direction: column;
-                        gap: 16px;
-                        align-items: flex-start;
-                    }
-
-                    .user-profile-meta {
-                        align-items: flex-start;
-                    }
-
-                    .form-actions {
-                        flex-direction: column;
-                        margin-top: 24px;
-                    }
-
-                    .form-actions button {
-                        width: 100%;
-                    }
-                }
-            `}</style>
+            <ProfileSheet isOpen={Boolean(draft)} profile={draft || shown} onDraft={setDraft} onSave={save} onCancel={cancelEdit} />
         </div>
     );
 };

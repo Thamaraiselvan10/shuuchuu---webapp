@@ -1,0 +1,5 @@
+{
+  "_note": "Cloud settings (SYNC-1 / AUTH-1), the ONE source of truth: read by auth.cjs (main process) and src/config/cloud.js (renderer). The publishable (anon) key is PUBLIC BY DESIGN: it only identifies the project, Row Level Security protects the data. NEVER put a service-role or secret key here. Project ref jmplqgwojpnszvpslshd (name shuuchuu, ap-south-1).",
+  "SUPABASE_URL": "https://jmplqgwojpnszvpslshd.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ZRkDWo29j6oPs9R2wt6uAg_niDqU1AC"
+}

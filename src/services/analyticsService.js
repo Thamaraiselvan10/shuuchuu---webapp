@@ -1,5 +1,4 @@
-import { dbQuery } from './db';
-
+import { dbQuery } from "../platform";
 export const analyticsService = {
     getSummaryStats: async () => {
         const today = new Date().toISOString().split('T')[0];

@@ -3,7 +3,6 @@ export const articles = [
         id: 1,
         title: "The Power of Deep Work",
         summary: "Master the art of focused success in a distracted world. Learn how to eliminate distractions and produce your best work.",
-        image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80",
         readTime: "8 min read",
         category: "Focus",
         content: `
@@ -42,7 +41,6 @@ export const articles = [
         id: 2,
         title: "Mindfulness for Productivity",
         summary: "Simple mindfulness techniques to boost your daily output and reduce stress. Stay present and effective.",
-        image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=800&q=80",
         readTime: "6 min read",
         category: "Mindfulness",
         content: `
@@ -67,7 +65,6 @@ export const articles = [
         id: 3,
         title: "Sleep: The Foundation of Focus",
         summary: "Why getting 8 hours of sleep is the best productivity hack you're ignoring. It's not laziness, it's biology.",
-        image: "https://images.unsplash.com/photo-1531353826977-0941b4779a1c?auto=format&fit=crop&w=800&q=80",
         readTime: "7 min read",
         category: "Health",
         content: `
@@ -98,7 +95,6 @@ export const articles = [
         id: 4,
         title: "Digital Minimalism",
         summary: "Choosing a focused life in a noisy world by decluttering your digital space. Reclaim your attention.",
-        image: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=800&q=80",
         readTime: "9 min read",
         category: "Lifestyle",
         content: `
@@ -123,7 +119,6 @@ export const articles = [
         id: 5,
         title: "The Pomodoro Technique",
         summary: "How to use time blocking to manage your energy and get more done. Work smarter, not harder.",
-        image: "https://images.unsplash.com/photo-1501139083538-0139583c060f?auto=format&fit=crop&q=80",
         readTime: "5 min read",
         category: "Technique",
         content: `
@@ -150,7 +145,6 @@ export const articles = [
         id: 6,
         title: "Healthy Habits for Remote Workers",
         summary: "Staying active and maintaining boundaries when your home is your office. Don't let work take over.",
-        image: "https://images.unsplash.com/photo-1593642532400-2682810df593?auto=format&fit=crop&w=800&q=80",
         readTime: "6 min read",
         category: "Health",
         content: `
@@ -174,7 +168,6 @@ export const articles = [
         id: 7,
         title: "Nutrition for Brain Power",
         summary: "Foods that fuel your focus and keep your energy levels stable all day. Eat for cognitive performance.",
-        image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=800&q=80",
         readTime: "5 min read",
         category: "Health",
         content: `
@@ -198,7 +191,6 @@ export const articles = [
         id: 8,
         title: "The Art of Saying No",
         summary: "Protecting your time and energy by setting healthy boundaries. Learn to prioritize yourself.",
-        image: "https://images.unsplash.com/photo-1625180282817-7ec5362e5097?auto=format&fit=crop&q=80",
         readTime: "5 min read",
         category: "Mindset",
         content: `
@@ -224,7 +216,6 @@ export const articles = [
         id: 9,
         title: "Morning Routines",
         summary: "How starting your day right can set the tone for maximum productivity. Win the morning, win the day.",
-        image: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80",
         readTime: "6 min read",
         category: "Routine",
         content: `
@@ -248,7 +239,6 @@ export const articles = [
         id: 10,
         title: "Overcoming Burnout",
         summary: "Recognizing the signs of burnout and steps to recover your passion. It's okay to take a step back.",
-        image: "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=800&q=80",
         readTime: "7 min read",
         category: "Health",
         content: `
@@ -273,7 +263,6 @@ export const articles = [
         id: 11,
         title: "The 2-Minute Rule",
         summary: "Stop procrastination by tackling small tasks immediately. A simple rule for a clearer mind.",
-        image: "https://images.unsplash.com/photo-1612054298419-d7bf7ed7dc4d?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
         readTime: "3 min read",
         category: "Technique",
         content: `
@@ -299,7 +288,6 @@ export const articles = [
         id: 12,
         title: "Hydration and Cognitive Function",
         summary: "Why drinking water is critical for your brain's performance. Stay hydrated, stay sharp.",
-        image: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=800&q=80",
         readTime: "4 min read",
         category: "Health",
         content: `
@@ -320,7 +308,6 @@ export const articles = [
         id: 13,
         title: "The Benefits of Journaling",
         summary: "How writing down your thoughts can clear your mind and improve focus. Unload your mental burden.",
-        image: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=800&q=80",
         readTime: "5 min read",
         category: "Mindset",
         content: `
@@ -343,7 +330,6 @@ export const articles = [
         id: 14,
         title: "Exercise as a Productivity Tool",
         summary: "Moving your body to boost your brain. Physical activity is not just for the body.",
-        image: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80",
         readTime: "6 min read",
         category: "Health",
         content: `
@@ -364,7 +350,6 @@ export const articles = [
         id: 15,
         title: "Designing Your Workspace",
         summary: "Creating an environment that fosters concentration and creativity. Your space shapes your work.",
-        image: "https://images.unsplash.com/photo-1449247709967-d4461a6a6103?auto=format&fit=crop&w=800&q=80",
         readTime: "6 min read",
         category: "Lifestyle",
         content: `
@@ -385,7 +370,6 @@ export const articles = [
         id: 16,
         title: "The Science of Breaks",
         summary: "Why taking regular breaks actually helps you get more done. Rest is part of the work.",
-        image: "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=800&q=80",
         readTime: "5 min read",
         category: "Technique",
         content: `
@@ -403,7 +387,6 @@ export const articles = [
         id: 17,
         title: "Reading for Growth",
         summary: "How reading expands your mind and improves your focus span. Leaders are readers.",
-        image: "https://images.unsplash.com/photo-1506880018603-83d5b814b5a6?auto=format&fit=crop&w=800&q=80",
         readTime: "6 min read",
         category: "Mindset",
         content: `
@@ -426,7 +409,6 @@ export const articles = [
         id: 18,
         title: "Music for Concentration",
         summary: "Using soundscapes to block out distractions and enter the flow state. Find your rhythm.",
-        image: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=800&q=80",
         readTime: "4 min read",
         category: "Technique",
         content: `
@@ -447,7 +429,6 @@ export const articles = [
         id: 19,
         title: "Goal Setting That Works",
         summary: "Moving beyond wishful thinking to actionable plans. Make your dreams a reality.",
-        image: "https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?auto=format&fit=crop&w=800&q=80",
         readTime: "7 min read",
         category: "Mindset",
         content: `
@@ -468,7 +449,6 @@ export const articles = [
         id: 20,
         title: "Gratitude and Happiness",
         summary: "How practicing gratitude can improve your mood and productivity. A positive mind is a productive mind.",
-        image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
         readTime: "5 min read",
         category: "Mindset",
         content: `

@@ -1,81 +1,97 @@
-import React, { createContext, useState, useContext, useCallback } from 'react';
+import React, { createContext, useState, useContext, useCallback, useEffect, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { setToastHandler, UNDO_MS } from '../utils/undo';
+import './toast.css';
 
 const ToastContext = createContext();
 
 export const useToast = () => useContext(ToastContext);
 
+const DEFAULT_MS = 3500;
+
+/*
+ * One toast. The countdown pauses while the pointer or keyboard focus is on it,
+ * and Undo toasts draw a thin line that drains over the window (UI-1).
+ */
+const Toast = ({ toast, onDone }) => {
+    const total = toast.duration;
+    const remaining = useRef(total);
+    const startedAt = useRef(Date.now());
+    const timer = useRef(null);
+    const [paused, setPaused] = useState(false);
+
+    useEffect(() => {
+        if (paused) return undefined;
+        startedAt.current = Date.now();
+        timer.current = setTimeout(() => onDone(toast.id), remaining.current);
+        return () => {
+            clearTimeout(timer.current);
+            remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt.current));
+        };
+    }, [paused, onDone, toast.id]);
+
+    const hasAction = Boolean(toast.action);
+    return (
+        <div
+            className={`toast toast-${toast.type}`}
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={() => setPaused(false)}
+        >
+            <div className="toast-row">
+                <span className="toast-text">{toast.message}</span>
+                {hasAction && (
+                    <button
+                        type="button"
+                        className="toast-action"
+                        onClick={() => { toast.action.onClick(); onDone(toast.id); }}
+                    >
+                        {toast.action.label}
+                    </button>
+                )}
+                <button type="button" className="toast-x" onClick={() => onDone(toast.id)} aria-label="Dismiss">&times;</button>
+            </div>
+            {hasAction && (
+                <span
+                    className={`toast-line ${paused ? 'is-paused' : ''}`}
+                    style={{ animationDuration: `${total}ms` }}
+                    aria-hidden="true"
+                />
+            )}
+        </div>
+    );
+};
+
 export const ToastProvider = ({ children }) => {
     const [toasts, setToasts] = useState([]);
 
-    const showToast = useCallback((message, type = 'info') => {
+    // Optional third argument: { action: { label, onClick }, duration }.
+    // Used for "Undo" toasts instead of confirmation dialogs (utils/undo.js).
+    const showToast = useCallback((message, type = 'info', options = {}) => {
         const id = uuidv4();
-        setToasts(prev => [...prev, { id, message, type }]);
-
-        setTimeout(() => {
-            setToasts(prev => prev.filter(t => t.id !== id));
-        }, 3000);
+        const action = options.action || null;
+        const duration = options.duration || (action ? UNDO_MS : DEFAULT_MS);
+        setToasts(prev => [...prev.slice(-3), { id, message, type, action, duration }]);
+        return id;
     }, []);
 
-    const removeToast = (id) => {
+    const removeToast = useCallback((id) => {
         setToasts(prev => prev.filter(t => t.id !== id));
-    };
+    }, []);
+
+    useEffect(() => {
+        setToastHandler(showToast);
+        return () => setToastHandler(null);
+    }, [showToast]);
 
     return (
         <ToastContext.Provider value={{ showToast }}>
             {children}
-            <div className="toast-container">
-                {toasts.map(toast => (
-                    <div key={toast.id} className={`toast toast-${toast.type}`} onClick={() => removeToast(toast.id)}>
-                        {toast.message}
-                    </div>
-                ))}
+            <div className="toast-container" aria-live="polite">
+                {toasts.map(toast => <Toast key={toast.id} toast={toast} onDone={removeToast} />)}
             </div>
-            <style>{`
-                .toast-container {
-                    position: fixed;
-                    top: 90px;
-                    right: 20px;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                    z-index: 100000;
-                }
-                .toast {
-                    padding: 12px 20px;
-                    border-radius: 8px;
-                    background: white;
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-                    color: #333;
-                    font-size: 0.9rem;
-                    font-weight: 500;
-                    cursor: pointer;
-                    animation: slideIn 0.3s ease;
-                    border-left: 4px solid #333;
-                    min-width: 250px;
-                }
-                .toast-success { border-left-color: #10B981; }
-                .toast-error { border-left-color: #EF4444; }
-                .toast-info { border-left-color: var(--primary-color); }
-                .toast-warning { border-left-color: #F59E0B; background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(245, 158, 11, 0.05)); }
-                
-                @keyframes slideIn {
-                    from { transform: translateX(100%); opacity: 0; }
-                    to { transform: translateX(0); opacity: 1; }
-                }
-
-                @media (prefers-color-scheme: dark) {
-                    .toast {
-                        background: #333;
-                        color: white;
-                        border-left-color: #fff;
-                    }
-                    .toast-success { border-left-color: #10B981; }
-                    .toast-error { border-left-color: #EF4444; }
-                    .toast-info { border-left-color: var(--primary-color); }
-                    .toast-warning { border-left-color: #F59E0B; background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(24, 24, 27, 0.95)); }
-                }
-            `}</style>
         </ToastContext.Provider>
     );
 };

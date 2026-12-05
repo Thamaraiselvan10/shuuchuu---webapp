@@ -1,0 +1,45 @@
+/* Thin transport over the authenticated Supabase client (SYNC-1 Step 4a-1). The client and
+ * its tokens never reach the UI. The engine talks to this contract only, so tests pass a fake cloud:
+ *
+ *   pull(since, limit)        since = { table: cursor|null, ... } -> { table: [rows with synced_at, deleted_at...] }
+ *   push(tbl, rows)           upsert full rows; the cloud keeps the newer updated_at -> number written
+ *   del(tbl, keys, at)        soft delete keys (array of natural-key objects) at time `at` -> number
+ *   pushSettings(data, at)    one settings row per user -> number
+ *   purge(tbl, col?, val?)    HARD delete the caller's rows (diary reset only: diary_entries, diary_vault, or one app_meta key)
+ *
+ * Every method rejects with a SyncError (code offline | auth | unreachable | other). Cloud functions are the
+ * public.sync_* ones described in docs/phase-one/SUPABASE_SETUP.md. */
+import { SyncError, mapCloudError } from './errors.js';
+
+const PURGEABLE = ['diary_entries', 'diary_vault', 'app_meta'];
+
+/** getClient() -> supabase client or null (signed out). */
+export const create = (getClient) => {
+    const rpc = async (fn, args) => {
+        const client = getClient();
+        if (!client) throw new SyncError('auth', 'Not signed in.');
+        let res;
+        try { res = await client.rpc(fn, args); } catch (e) { throw mapCloudError(e); }
+        if (res && res.error) throw mapCloudError(res.error);
+        return res ? res.data : null;
+    };
+    return {
+        pull: async (since, limit = 500) => (await rpc('sync_pull', { since, lim: limit })) || {},
+        push: async (tbl, rows) => (await rpc('sync_push', { tbl, rows })) || 0,
+        del: async (tbl, keys, at) => (await rpc('sync_delete', { tbl, keys, at })) || 0,
+        pushSettings: async (data, at) => (await rpc('sync_push_settings', { d: data, at })) || 0,
+        purge: async (tbl, col, val) => {
+            if (!PURGEABLE.includes(tbl) || (tbl === 'app_meta' && !col)) throw new SyncError('other', `Cannot purge ${tbl}.`);
+            const client = getClient();
+            if (!client) throw new SyncError('auth', 'Not signed in.');
+            try {
+                const q = client.from(tbl).delete();
+                const { error } = await (col ? q.eq(col, val) : q.not(tbl === 'app_meta' ? 'key' : 'id', 'is', null)); // RLS limits it to the caller's rows
+                if (error) throw mapCloudError(error);
+            } catch (e) { throw mapCloudError(e); }
+        },
+    };
+};
+
+/** The real transport: the client of the signed-in account (from auth.js). */
+export const createDefault = (auth) => create(() => auth.getSyncSession()?.client || null);
