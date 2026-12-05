@@ -1,158 +1,77 @@
 # Shuuchuu (Concentration) 🎯
 
-![Version](https://img.shields.io/badge/version-1.3.1-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg) ![Electron](https://img.shields.io/badge/Electron-29.0.0-orange.svg) ![React](https://img.shields.io/badge/React-18.2.0-blue.svg)
+![Version](https://img.shields.io/badge/version-0.9.0--beta.1-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg) ![React](https://img.shields.io/badge/React-18-blue.svg) ![Vite](https://img.shields.io/badge/Vite-4-purple.svg)
 
-**Shuuchuu** is a powerful, all-in-one productivity desktop application designed to help you master your focus, organize your life, and achieve your goals. Built with modern web technologies and wrapped in Electron, it provides a seamless and responsive experience on your desktop.
+**Shuuchuu** is an all-in-one productivity app for focus, tasks, goals, habits, notes and journaling. This repository is the **web version** of the Shuuchuu desktop app: the same features, running in the browser.
 
-## 🚀 Key Features
+- **Offline first.** All data lives in this browser (SQLite via `sql.js`, saved to IndexedDB). No account is needed.
+- **Optional account and cloud sync** (Supabase). The diary only syncs encrypted, with its own passphrase.
 
-### ⏱️ Focus Mastery
-- **Advanced Timer**: Customizable focus timer (Pomodoro style) to manage work/break intervals.
-- **Mini Timer**: Unobtrusive floating timer to keep you on track without distraction.
-- **Focus Rules**: Set strict rules to prevent distractions during focus sessions.
+## Features
 
-### 📝 Task & Project Management
-- **Task Dashboard**: specific Kanban-style or list-based task management with drag-and-drop support.
-- **Project Organization**: Group tasks into projects/categories for better organization.
-- **Prioritization**: tagging and priority levels.
+- **Today**: dashboard with the day at a glance and a "Close your day" ritual.
+- **Tasks**: today's focus, categories, estimates, rescheduling.
+- **Goals & Projects**: goal wizard, milestones, journey timeline.
+- **Habits**: habit builder, streaks, heatmap, habit ideas.
+- **Focus Time**: focus dial timer, task picker, session end card, focus lines.
+- **Calendar**: day / week / month / agenda views, drag to plan, week planner.
+- **Notes**: rich-text editor (TipTap), sketches, inbox sorting, labels.
+- **Diary**: mood, stickers, PIN lock (WebCrypto), Markdown / HTML export.
+- **Wellness**: breathing and well-being tools.
+- **Momentum**: levels, coins, quests, badges, plus the Cozy Room and Cozy Garden 3D games.
+- **Settings & Profile**: themes and accents, notifications with quiet hours, backup and restore (JSON file), command palette (Ctrl+K).
 
-### 🎯 Goals & Habits
-- **Goal Tracking**: Set long-term goals and break them down into actionable phases (`GoalDetails`, `PhaseModal`).
-- **Habit Tracker**: Monitor daily habits and streaks (`Habits`, `Wellness`).
-- **Visual Progress**: Visualize your journey with charts and statistics.
+### Not available on the web
+These desktop-only features are hidden in the browser: the floating mini timer, the global quick-capture hotkey, launch at login, and "Open data folder".
 
-### 📅 Planning & Journaling
-- **Calendar Integration**: Schedule tasks and view deadlines (`Calendar`).
-- **Daily Diary**: Built-in journaling to reflect on your day and progress (`Diary`, `Notes`).
-- **Daily Briefing**: Start your day with a clear overview of what lies ahead (`DailyBriefingModal`).
+## Tech stack
 
-### ⚙️ Personalization & Utilities
-- **Customizable UI**: Dark mode, themes, and personalized settings (`Settings`, `Profile`).
-- **Alarms**: Integrated alarm system (`AlarmManager`, `Alarms`).
-- **Offline Support**: Local database support with `sql.js` for data persistence.
-- **Cloud Sync**: Firebase integration for real-time data synchronization.
+React 18, Vite, React Router (HashRouter), `sql.js`, `@supabase/supabase-js`, TipTap, React Three Fiber / three.js, dnd-kit, date-fns, lucide-react.
 
----
+## Project structure
 
-## 🌟 How Shuuchuu Boosts Productivity
-
-**Shuuchuu** isn't just a list of features; it's a cohesive system designed to transform how you work and live.
-
-### 📈 Unparalleled Productivity
-By combining **Goals**, **Tasks**, and **Habits** into a single ecosystem, Shuuchuu eliminates the friction of switching between multiple apps. The **Focus Rules** and **Mini Timer** ensure you stay in the "zone," minimizing distractions and maximizing output.
-
-### ⏳ Mastery Over Time
-Time is your most valuable asset. The integrated **Pomodoro-style Timer** helps you break work into manageable chunks, preventing burnout. coupled with the **Calendar** and **Daily Briefing**, you can visualize your entire day at a glance, ensuring no deadline is missed and every minute is accounted for.
-
-### 🗂️ Strategic Task Management
-Move beyond simple to-do lists. With **Project Grouping**, **Prioritization Tags**, and **Phase-based Goal Breaking**, Shuuchuu encourages you to think strategically. Large, overwhelming goals become small, actionable steps, making completion inevitable rather than just aspirational.
-
----
-
-## 🛠️ Technical Architecture
-
-### Tech Stack
-
-- **Core**: [Electron](https://www.electronjs.org/) (Desktop Container)
-- **Frontend Framework**: [React](https://react.dev/)
-- **Build Tool**: [Vite](https://vitejs.dev/)
-- **Styling**: CSS Modules / Standard CSS
-- **State Management & Logic**: React Hooks & Context API
-- **Database**: 
-  - **Local**: `sql.js` (SQLite)
-  - **Cloud**: Firebase
-- **Routing**: React Router DOM
-- **Utilities**: 
-  - `dnd-kit` for drag-and-drop interactions.
-  - `recharts` for data visualization.
-  - `lucide-react` for iconography.
-  - `date-fns` for date manipulation.
-
-### Project Structure
-
-```bash
-├── src/
-│   ├── components/    # Reusable UI components (Modals, Cards, Buttons)
-│   ├── pages/         # Main application views (Dashboard, Tasks, Timer)
-│   ├── context/       # Global state management contexts
-│   ├── services/      # API services and business logic (TaskService, AlarmService)
-│   ├── data/          # Static data and configuring files
-│   ├── hooks/         # Custom React hooks
-│   └── layouts/       # Main app layouts
-├── electron/          # Main process files for Electron
-├── backend/           # Backend logic (if applicable)
-├── dist/              # Production build output
-└── public/            # Static assets
+```
+src/
+  platform/index.js     The web platform layer: every browser/OS-specific call goes through here
+  platform/web/         Browser database (database.js, idbStore.js), accounts (auth.js), cloud sync (sync/)
+  pages/ components/ context/ services/ utils/ data/ hooks/ layouts/
+config/cloud.json       Supabase URL + publishable key (public by design; Row Level Security protects data)
+scripts/                Check scripts (npm run check:*)
+public/                 Static assets (avatars, music, favicon)
 ```
 
----
+## Getting started
 
-## 💻 Getting Started
-
-### Prerequisites
-
-Ensure you have the following installed on your machine:
-- **Node.js**: (v16 or higher recommended)
-- **npm** or **yarn**
-
-### Installation
-
-1.  **Clone the repository**:
-    ```bash
-    git clone https://github.com/yourusername/shuuchuu.git
-    cd shuuchuu
-    ```
-
-2.  **Install dependencies**:
-    ```bash
-    npm install
-    ```
-
-3.  **Configure Environment Variables**:
-    -   Create a `.env` file in the root directory.
-    -   Copy the contents of `.env.example` into `.env`.
-    -   Fill in your Firebase configuration details:
-        ```env
-        VITE_FIREBASE_API_KEY=your_api_key
-        VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-        ...
-        ```
-
-### Development
-
-To run the application in development mode (hot-reload enabled):
+Requires Node.js 18 or newer.
 
 ```bash
-# Run both Vite (Frontend) and Electron
-npm run electron:dev
+npm install
+npm run dev        # http://localhost:5173
 ```
 
-If you only want to run the web frontend:
-```bash
-npm run dev
-```
-
-### Building for Production
-
-To create a distributable executable (EXE/DMG):
+### Checks
 
 ```bash
-npm run electron:build
+npm run check:onboarding   # onboarding rules
+npm run check:crypto       # diary encryption matches the desktop app
+npm run check:sync         # sync engine (two simulated devices)
+npm run check:tracking     # sync change tracking and backup/restore
 ```
-The output will be available in the `dist` folder.
 
----
+### Production build
 
-## 🤝 Contributing
+```bash
+npm run build      # output in dist/
+npm run preview    # serve the build locally
+```
 
-Contributions are welcome! Please follow these steps:
+Deploy `dist/` to any static host served over **HTTPS** (needed for the diary encryption). `firebase.json` is set up for Firebase Hosting (`firebase deploy`).
 
-1.  Fork the repository.
-2.  Create a new branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the branch (`git push origin feature/AmazingFeature`).
-5.  Open a Pull Request.
+### Notes
 
-## 📄 License
+- Keep the app open in one tab at a time; a second tab shows "Shuuchuu is open in another tab."
+- Browser data can be cleared by the user or the browser. Use Settings → Back up, or sign in to sync.
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## License
+
+This project is licensed under the MIT License.

@@ -1,53 +1,34 @@
 # Project Dependencies & Requirements
 
-This document outlines all the major dependencies currently used in the application, categorizing them by their primary function within the architecture. This is a centralized reference of the tools that power the project (as defined in `package.json`).
+The dependencies of the Shuuchuu web app, grouped by what they do. `package.json` is the source of truth.
 
-## Core Production Dependencies (`dependencies`)
+Requires **Node.js 18 or newer**. In a clone of this repository, run `npm install` once.
 
-### 1. User Interface & Components
-*   **`lucide-react`** (`^0.284.0`): The primary icon library. Used extensively across the Sidebar, Layouts, and components to provide clean, consistent scalable vector icons.
-*   **`@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`**: The drag-and-drop engine. This powers interactive components like the Task Kanban boards and the sortable Goal Phase cards.
-*   **`react-router-dom`** (`^6.16.0`): The standard routing library for React. Handles all client-side navigation seamlessly between pages like Dashboard, Tasks, Goals, Habits, and Calendar.
-*   **`recharts`** (`^2.8.0`): A composable charting library. Essential for rendering data visualizations and metrics on the Dashboard or within Habit trackers.
-*   **`framer-motion`** (`^10.16.4`): A robust animation library for React, utilized to handle smooth transitions and complex motion in UI elements.
+## Runtime dependencies (`dependencies`)
 
-### 2. Data Management & Logistics
-*   **`sql.js`** (`^1.13.0`): A standalone, complete SQLite database compiled to WebAssembly. This is the heart of the offline database, allowing the app to read, write, and execute SQL entirely locally without requiring a dedicated background server.
-*   **`date-fns`** (`^2.30.0`): A lightweight, modern toolset for parsing, formatting, and manipulating dates. Highly utilized in the Calendar mapping, Habit streaks, and Task deadline tracking.
-*   **`uuid`** (`^9.0.0`): A universally unique identifier generator. Essential for creating strong, unique primary keys when storing new tasks, habits, and user configuration states into the SQLite database.
+### User interface
+- **`react`, `react-dom`**: UI framework.
+- **`react-router-dom`**: client-side routing (HashRouter) between all pages.
+- **`lucide-react`**: icons.
+- **`@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`**: drag and drop (tasks, goal steps, calendar planning).
+- **`@tiptap/*`** (`core`, `react`, `starter-kit`, `extensions`, `extension-list`, `extension-highlight`, `pm`): the rich-text editor in Notes.
+- **`@react-three/fiber`, `three`**: the Cozy Room and Cozy Garden 3D scenes in Momentum.
+- **`@fontsource-variable/plus-jakarta-sans`, `@fontsource-variable/space-grotesk`, `@fontsource/jetbrains-mono`**: bundled fonts (no network fonts).
 
-### 3. Desktop Application Native Features
-*   **`electron-progressbar`** (`^2.0.1`): A native UI plugin connected to Electron. Used to render progress bars directly to the Windows/OS taskbar or a dedicated native window frame when initializing or loading heavy data.
+### Data
+- **`sql.js`**: SQLite compiled to WebAssembly. The local database runs in the browser and is saved to IndexedDB.
+- **`@supabase/supabase-js`**: optional accounts and cloud sync.
+- **`date-fns`**: date handling (calendar, streaks, deadlines).
+- **`uuid`**: unique ids for stored rows.
 
----
+## Development dependencies (`devDependencies`)
+- **`vite`, `@vitejs/plugin-react`**: dev server and production build.
+- **`eslint`** and React plugins: linting.
+- **`@types/react`, `@types/react-dom`**: editor type hints.
 
-## Development & Build Environment (`devDependencies`)
+## Manual install (from scratch)
 
-### 1. Build Tools & Frameworks
-*   **`vite`** (`^4.4.5`) & **`@vitejs/plugin-react`**: The ultra-fast frontend build tool and development server. Replaces tools like Webpack to give instant Hot Module Replacement (HMR) and optimized build bundling.
-*   **`electron`** (`^29.0.0`): The core framework that wraps the React application into a Chromium/Node.js desktop environment.
-*   **`electron-builder`** (`^24.6.4`): The packaging tool responsible for taking the compiled application and generating distributable installation files (like `.exe` setup wizards or portable apps).
-
-### 2. Scripting & Orchestration
-*   **`concurrently`** (`^8.2.1`) & **`wait-on`** (`^7.0.1`): These utilities orchestrate the local development environment. They allow `npm run electron:dev` to intelligently boot up the Vite local server, wait for it to be ready, and *then* launch the Electron shell mapped to the Vite port.
-
-### 3. Code Quality
-*   **`eslint`** and associated React plugins (`eslint-plugin-react`, `eslint-plugin-react-hooks`): The standard linter setup. Continuously enforces code quality, catches syntax errors, and validates proper usage of React hooks during development.
-
----
-
-## How to Install (Manual Installation)
-
-If you are setting up this project from scratch and prefer not to rely on the existing `package.json`, you can manually install all of these exact dependencies by running the following commands in your terminal:
-
-**1. Install Production Dependencies:**
 ```bash
-npm install @dnd-kit/core @dnd-kit/sortable @dnd-kit/utilities date-fns electron-progressbar framer-motion lucide-react react-router-dom recharts sql.js uuid
+npm install @dnd-kit/core @dnd-kit/sortable @dnd-kit/utilities @fontsource-variable/plus-jakarta-sans @fontsource-variable/space-grotesk @fontsource/jetbrains-mono @react-three/fiber three @supabase/supabase-js @tiptap/core @tiptap/extension-highlight @tiptap/extension-list @tiptap/extensions @tiptap/pm @tiptap/react @tiptap/starter-kit date-fns lucide-react react react-dom react-router-dom sql.js uuid
+npm install -D @types/react @types/react-dom @vitejs/plugin-react eslint eslint-plugin-react eslint-plugin-react-hooks eslint-plugin-react-refresh vite
 ```
-
-**2. Install Development Dependencies:**
-```bash
-npm install -D @types/react @types/react-dom @vitejs/plugin-react concurrently cross-env electron electron-builder eslint eslint-plugin-react eslint-plugin-react-hooks eslint-plugin-react-refresh vite wait-on
-```
-
-*(Note: In an existing clone of this repository, you only need to run `npm install` once without any arguments to grab everything automatically!)*
