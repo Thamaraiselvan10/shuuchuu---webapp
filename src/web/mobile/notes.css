@@ -115,3 +115,43 @@
   .layout .nt-tool, .layout .nt-size { min-width: 40px; min-height: 40px; }
   .layout .nt-color { width: 28px; height: 28px; }
 }
+
+/* ---------- Tablet portrait (720-980): the desktop rule hides the nav, so show it as a chip row above list + editor ---------- */
+@media (min-width: 720px) and (max-width: 980px) {
+  .layout .nt-page.gl-page { grid-template-rows: auto minmax(0, 1fr); }
+  .layout .nt-page.is-focus.gl-page { grid-template-rows: minmax(0, 1fr); }
+  .layout .nt-page.is-focus .nt-nav { display: none; }
+  .layout .nt-nav {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    grid-column: 1 / -1;
+    padding: 6px 12px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--nt-line);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .layout .nt-nav::-webkit-scrollbar { display: none; }
+  .layout .nt-nav > *,
+  .layout .nt-label-row { flex: 0 0 auto; }
+  .layout .nt-nav-item { width: auto; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nt-line); font-size: 14px; white-space: nowrap; }
+  .layout .nt-nav-item.is-on { border-color: rgba(var(--primary-rgb), 0.5); }
+  .layout .nt-nav-label { flex: 0 1 auto; }
+  .layout .nt-nav-count { font-size: 12px; }
+  .layout .nt-nav-sort { padding: 2px 8px; font-size: 12px; }
+  .layout .nt-nav-head { display: flex; flex: 0 0 auto; margin: 0; gap: 4px; }
+  .layout .nt-nav-head .tk-eyebrow { display: none; }
+  .layout .nt-nav-head .tk-icon-btn { width: 40px; height: 40px; }
+  .layout .nt-nav-hint,
+  .layout .nt-nav-sep,
+  .layout .nt-nav-bottom { display: none; }
+  .layout .nt-label-input { width: 150px; font-size: 16px; margin: 0; }
+  .layout .nt-label-row:hover .nt-nav-count { visibility: visible; }
+  .layout .nt-label-row { display: flex; align-items: center; gap: 2px; }
+  .layout .nt-label-row .nt-label-actions { position: static; transform: none; gap: 0; }
+  .layout .nt-label-actions button { width: 36px; height: 36px; border-radius: 999px; background: transparent; }
+}

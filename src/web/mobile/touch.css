@@ -25,6 +25,11 @@
   html body .tk-dock-peek { display: none; }
 }
 
+/* Keyboard hints mean nothing without a keyboard. */
+@media (hover: none) {
+  html body .layout .hd-item kbd { display: none; }
+}
+
 /* ---------- Tap targets and input zoom (any coarse pointer: phones and tablets) ---------- */
 @media (pointer: coarse) {
   html body button,
@@ -39,6 +44,15 @@
   html body input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
   html body select,
   html body textarea { font-size: 16px; }
+
+  /* Same bumps as the phone shell, for touch tablets (>=720). */
+  html body .modal-overlay .modal-close { width: 40px; height: 40px; }
+  html body .sb .sb-pin { width: 40px; height: 40px; }
+  html body .sb .sb-group-name,
+  html body .sb .sb-soon { font-size: 12px; }
+  html body .am-menu .am-item { min-height: 44px; }
+  html body .layout .hd-item { min-height: 44px; }
+  html body .layout button.hd-row { min-height: 44px; }
 
   /* Touch tablets keep the rail but get 44px rows and a 40px wordmark target. */
   html body .sb { --sb-row: 44px; }

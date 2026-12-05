@@ -66,3 +66,12 @@
   .layout .hb-heat-days,
   .layout .hb-heat-months { font-size: 12px; }
 }
+
+/* ---------- Habit builder / tour: rendered in a portal, outside .layout ---------- */
+@media (max-width: 639px) {
+  html body .hb-link { min-height: 40px; display: inline-flex; align-items: center; }
+  html body .hb-lib-item em,
+  html body .modal-content .tk-eyebrow,
+  html body .hb-idea-text .tk-eyebrow,
+  html body .hb-lib-item .tk-eyebrow { font-size: 12px; }
+}

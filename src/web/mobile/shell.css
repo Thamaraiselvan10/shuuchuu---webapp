@@ -24,7 +24,11 @@
     gap: 4px;
   }
   html body .layout .hd-left { gap: 4px; }
-  html body .layout .hd-bar .hd-cluster { gap: 4px; }
+  /* The right cluster keeps its natural width (timer pill, coins, bell, avatar); the title yields. */
+  html body .layout .hd-bar .hd-cluster { gap: 4px; flex: 0 0 auto; }
+  html body .layout .hd-left { flex: 1 1 0; }
+  html body .layout .hd-coins,
+  html body .layout .hd-timer { flex: 0 0 auto; }
   html body .layout .sb-open-btn { width: 40px; height: 40px; flex: 0 0 40px; }
   html body .layout .hd-mid { flex: 0 0 40px; }
   html body .layout .hd-search { width: 40px; height: 40px; }
@@ -48,6 +52,7 @@
   html body .layout .hd-profile { width: min(290px, calc(100vw - 24px)); }
   html body .layout button.hd-row { min-height: 44px; }
   html body .layout .hd-item { min-height: 44px; }
+  html body .layout .hd-item kbd { display: none; }
   html body .layout .hd-x { position: relative; }
   html body .layout .hd-x::after { content: ''; position: absolute; inset: -7px; }
 
@@ -82,13 +87,17 @@
     padding-bottom: var(--sa-b);
     box-sizing: border-box;
   }
-  html body .modal-overlay .modal-close { width: 40px; height: 40px; }
 
   html body .toast-container {
     bottom: calc(24px + var(--sa-b));
     max-width: calc(100vw - 32px - var(--sa-l) - var(--sa-r));
   }
   html body .toast-container .toast { min-width: 0; }
+  /* While a bottom sheet is open, toasts move to the top so they never cover its last row. */
+  html body:has(.am-menu, .tw-filters) .toast-container {
+    bottom: auto;
+    top: calc(var(--sa-t) + 64px);
+  }
 
   /* Action menu becomes a bottom sheet (inline top/left force !important). */
   html body .am-menu {

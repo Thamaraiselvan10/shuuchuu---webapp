@@ -136,3 +136,15 @@
   .ob-card { max-width: calc(100vw - 24px); margin-bottom: env(safe-area-inset-bottom); }
   .ob-card-foot .ob-btn { min-height: 44px; }
 }
+
+/* ---------- Diary entry form + Focus parking lot (inputs and chips to 40px) ---------- */
+@media (max-width: 639px) {
+  .layout .dy-date,
+  .layout .dy-entry-title { min-height: 40px; }
+  .layout .dy-mood,
+  .layout .dy-chip { min-height: 40px; }
+  .layout .dy-tl-month,
+  .layout .nt-saved { font-size: 12px; }
+  .layout .fx-icon-btn.sm { width: 40px; height: 40px; }
+  .layout .fx-page input { min-height: 40px; }
+}
