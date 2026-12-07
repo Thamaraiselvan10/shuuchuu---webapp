@@ -1,0 +1,19 @@
+/* Tokens for the mobile UX. Scoped to body[data-device]; colours always come from the app tokens (index.css / themes). */
+body[data-device] {
+  --mx-tab-h: 56px;
+  --mx-appbar-h: 52px;
+  --mx-row-h: 56px;
+  --mx-gap: 12px;
+  --mx-pad: 16px;
+  --mx-sheet-radius: 20px;
+  --mx-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --mx-success: #3ecf8e;
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --mx-hair: var(--border-color);
+  --mx-surface: var(--card-bg);
+  --mx-press: color-mix(in srgb, var(--text-color) 7%, transparent);
+}
+:root { --mx-kb: 0px; }

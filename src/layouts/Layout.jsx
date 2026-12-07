@@ -23,9 +23,14 @@ import useKeyboardShortcuts from '../hooks/useKeyboardShortcuts'
 ;
 import { startNotificationService, stopNotificationService, requestNotificationPermission } from '../services/NotificationService';
 import { capabilities } from '../platform';
+import { useDeviceClass } from '../web/mobile/hooks/useDeviceClass'; // WEB-MOBILE:
+
+const MobileRoot = React.lazy(() => import('../web/mobile/MobileRoot')); // WEB-MOBILE:
+const TabletOutlet = React.lazy(() => import('../web/mobile/TabletOutlet')); // WEB-MOBILE:
 
 
 const Layout = () => {
+    const deviceClass = useDeviceClass(); // WEB-MOBILE:
     const navigate = useNavigate();
     const { timeLeft, mode, setMode, lastSession, sessionType } = useTimerContext();
     const { tasks } = useTasks();
@@ -303,6 +308,39 @@ const Layout = () => {
 
     // ... (notification logic remains same)
 
+    // WEB-MOBILE: phones render the mobile shell; every hook above still ran. The music <audio> stays here.
+    if (deviceClass === 'phone') {
+        return (
+            <>
+                <React.Suspense fallback={null}>
+                    <MobileRoot device="phone" layout={{
+                        arrival: <Arrival />,
+                        onboarding: <Onboarding />,
+                        notifications: {
+                            tasks: taskNotifications,
+                            messages: systemNotifications,
+                            enabled: !!settings.notificationsEnabled,
+                            onDismissMessage: (id) => setSystemNotifications(prev => prev.filter(n => n.id !== id)),
+                            onClearMessages: () => setSystemNotifications([]),
+                            onOpenTasks: () => navigate('/tasks'),
+                            onOpenSettings: () => navigate('/settings'),
+                        },
+                        sessionChip: mode === 'completed' && lastSession && endView === 'folded' && !onFocusPage
+                            ? { label: (lastSession.type || 'focus') === 'focus' ? 'Session done' : 'Break over', onOpen: () => setEndView('open') }
+                            : null,
+                        appreciation: { show: showAppreciation, message: appreciationMessage },
+                        sessionEnd: {
+                            open: mode === 'completed' && !!lastSession && !onFocusPage && endView === 'open' && !arrivalOpen && !onboardingOpen,
+                            onFold: () => setEndView('folded'),
+                        },
+                        syncVersion,
+                    }} />
+                </React.Suspense>
+                <audio ref={bgMusicRef} loop={false} onEnded={handleTrackEnded} />
+            </>
+        );
+    }
+
     return (
         <div className="layout">
             {/* Arrival: one calm moment the first time the window is shown each day (RIT-1, RIT-2) */}
@@ -332,7 +370,7 @@ const Layout = () => {
                     }}
                 />
                 <div className="page-content" ref={pageRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}>
-                    <React.Fragment key={syncVersion}><Outlet /></React.Fragment>
+                    <React.Fragment key={syncVersion}>{deviceClass === 'tablet' ? <React.Suspense fallback={<Outlet />}><TabletOutlet fallback={<Outlet />} /></React.Suspense> : <Outlet />}</React.Fragment> {/* WEB-MOBILE: */}
                 </div>
             </main>
 

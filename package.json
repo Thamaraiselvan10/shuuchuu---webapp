@@ -17,7 +17,8 @@
         "check:crypto": "node scripts/check-web-crypto-interop.mjs",
         "check:sync": "node scripts/check-sync-engine.mjs",
         "check:tracking": "node scripts/check-sync-tracking.mjs",
-        "check:store": "node scripts/check-synced-store.mjs"
+        "check:store": "node scripts/check-synced-store.mjs",
+        "check:mobile": "node scripts/check-mobile-markers.mjs"
     },
     "dependencies": {
         "@dnd-kit/core": "^6.3.1",

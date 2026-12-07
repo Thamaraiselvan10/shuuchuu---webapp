@@ -1,0 +1,19 @@
+/* Tablet (600-1023 or coarse >= 1024): desktop Layout kept; touch-first tweaks. Loaded by TabletOutlet only. */
+@media (min-width: 720px) {
+  /* Auto-hide sidebar is a desktop pointer idea: on touch tablets keep the rail visible. */
+  body[data-device="tablet"] .sb-slot.is-none { width: 64px; }
+  body[data-device="tablet"] .sb.is-hidden { transform: none; visibility: visible; pointer-events: auto; }
+  body[data-device="tablet"] .sb.is-hidden.is-expanded { width: var(--sb-rail); }
+  body[data-device="tablet"] .sb-edge { display: none; }
+  body[data-device="tablet"] .sb-open-btn.is-auto { display: none; }
+}
+/* 44px targets for the header controls */
+body[data-device="tablet"] .hd-bell, body[data-device="tablet"] .hd-me, body[data-device="tablet"] .hd-search { min-height: 44px; }
+body[data-device="tablet"] .hd-bell, body[data-device="tablet"] .hd-me { min-width: 44px; }
+
+/* Sheets and legacy modals become centered cards (max 560px). */
+body[data-device="tablet"] .mx-sheet-root, body[data-device="tablet"] .mx-as-root { display: flex; align-items: center; justify-content: center; }
+body[data-device="tablet"] .mx-sheet { position: relative; left: auto; right: auto; bottom: auto; width: min(560px, calc(100vw - 48px)); max-height: min(80dvh, 760px); border-radius: 20px; border-bottom: var(--glass-border); animation: mx-pop 240ms var(--mx-ease) both; }
+body[data-device="tablet"] .mx-sheet.d-medium, body[data-device="tablet"] .mx-sheet.d-large, body[data-device="tablet"] .mx-sheet.d-full { height: min(80dvh, 760px); }
+body[data-device="tablet"] .mx-as { position: relative; left: auto; right: auto; bottom: auto; width: min(360px, calc(100vw - 48px)); }
+@keyframes mx-pop { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -74,6 +74,8 @@ Deploy `dist/` to any static host served over **HTTPS** (needed for the diary en
 
 ## Mobile layer (web only)
 
+Phone app shell and tablet variant: `src/web/mobile/` (API and conventions in `src/web/mobile/README.md`). The only desktop switch is the `// WEB-MOBILE:` block in `src/layouts/Layout.jsx`; `npm run check:mobile` verifies it.
+
 All phone/tablet-specific styling lives in `src/web/mobile/*.css`, imported once from `src/main.jsx`
 (after `./index.css`). Files are per feature area and use the same class prefixes as desktop
 (tk-, cl-, nt-, db-, gl-, hb-, mo-, ...). Every rule is inside an @media query (<=719 phone shell,

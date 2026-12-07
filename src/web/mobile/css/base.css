@@ -1,0 +1,47 @@
+/* Base: buttons, icon buttons, links, skeleton, crash, spinner. Prefix mx-. */
+.mx-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid transparent;
+  font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease, background 120ms ease, opacity 120ms ease;
+}
+.mx-btn:active { transform: scale(0.97); }
+.mx-btn:disabled { opacity: 0.45; }
+.mx-btn-primary { background: var(--primary-color); color: #fff; box-shadow: 0 6px 18px -8px rgba(var(--primary-rgb), 0.8); }
+.mx-btn-soft { background: rgba(var(--primary-rgb), 0.14); color: var(--primary-color); }
+.mx-btn-ghost { background: transparent; color: var(--text-color); border-color: var(--border-color); }
+.mx-btn-danger { background: rgba(var(--danger-rgb), 0.14); color: var(--danger); }
+.mx-btn-block { width: 100%; }
+.mx-link { border: 0; background: none; color: var(--primary-color); font: inherit; font-size: 14px; font-weight: 700; min-height: 44px; padding: 0 4px; cursor: pointer; }
+
+.mx-iconbtn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  color: var(--text-color); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mx-iconbtn:active { background: var(--mx-press); }
+.mx-iconbtn.is-active { color: var(--primary-color); }
+.mx-iconbtn-badge {
+  position: absolute; top: 5px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--primary-color); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box;
+}
+.mx-iconbtn-badge.is-dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: 10px; right: 10px; }
+
+@keyframes mx-spin { to { transform: rotate(360deg); } }
+.mx-spin { animation: mx-spin 0.9s linear infinite; }
+
+.mx-skel { padding: calc(var(--sa-t) + 12px) 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.mx-skel-bar { height: 28px; width: 40%; border-radius: 8px; }
+.mx-skel-title { height: 34px; width: 55%; border-radius: 10px; }
+.mx-skel-card { height: 96px; border-radius: 16px; }
+.mx-skel-card.short { height: 56px; }
+.mx-skel > div { background: linear-gradient(90deg, var(--mx-press), color-mix(in srgb, var(--text-color) 12%, transparent), var(--mx-press)); background-size: 200% 100%; animation: mx-shimmer 1.4s ease-in-out infinite; }
+@keyframes mx-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.mx-crash { padding: calc(var(--sa-t) + 48px) 24px 24px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; color: var(--text-color); }
+.mx-crash h2 { margin: 0; font-family: var(--font-heading); }
+.mx-crash p { margin: 0 0 8px; color: var(--text-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-skel > div, .mx-spin { animation: none; }
+}

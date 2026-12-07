@@ -1,0 +1,89 @@
+/* WEB-ONLY. Settings on phones. Prefix mx-st-. The desktop control classes (st-*, gl-*, tk-*) are only resized for touch, scoped to .mx-st-card. */
+
+.mx-st-search { position: sticky; top: calc(var(--mx-appbar-h, 52px) + var(--sa-t, 0px)); z-index: 4; display: flex; align-items: center; gap: 8px; height: 48px; margin: 0 0 14px; padding: 0 6px 0 14px; border-radius: 14px; background: var(--mx-surface); border: 1px solid var(--mx-hair); color: var(--text-muted); }
+.mx-st-search:focus-within { border-color: rgba(var(--primary-rgb), 0.55); }
+.mx-st-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 16px; outline: none; box-shadow: none; }
+.mx-st-search button { position: relative; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); display: inline-grid; place-items: center; }
+.mx-st-search button::before { content: ''; position: absolute; inset: -4px; }
+.mx-st-count { margin: 0 0 8px 4px; font-size: 13px; color: var(--text-muted); }
+.mx-st-block { margin-bottom: 18px; }
+.mx-st-block .mx-section-title { margin: 0 0 8px 4px; }
+
+.mx-st-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: rgba(var(--primary-rgb), 0.16); color: var(--primary-color); font-weight: 700; font-size: 18px; }
+.mx-st-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.mx-st-badge { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: rgba(var(--primary-rgb), 0.18); color: var(--primary-color); font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
+
+.mx-st-sectionbar { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: rgba(var(--primary-rgb), 0.1); font-size: 13.5px; color: var(--text-color); }
+.mx-st-resets { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 8px; }
+.mx-st-resets .mx-btn { width: 100%; justify-content: center; }
+
+/* ---------- Rows ---------- */
+.mx-st-card { border-radius: 16px; background: var(--mx-surface); border: 1px solid var(--mx-hair); overflow: hidden; }
+.mx-st-rows { list-style: none; margin: 0; padding: 0; }
+.mx-st-row { padding: 14px 16px; border-bottom: 1px solid var(--mx-hair); }
+.mx-st-row:last-child { border-bottom: 0; }
+.mx-st-row.is-inline { min-height: 64px; display: flex; align-items: center; }
+.mx-st-row.is-inline .mx-st-head { flex: 1; }
+.mx-st-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mx-st-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mx-st-title { font-size: 16px; font-weight: 600; color: var(--text-color); }
+.mx-st-desc { font-size: 13.5px; line-height: 1.45; color: var(--text-muted); }
+.mx-st-dot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--primary-color); vertical-align: middle; }
+.mx-st-ctl { flex-shrink: 0; display: flex; align-items: center; }
+.mx-st-more { position: relative; width: 44px; height: 44px; margin: -8px -10px -8px 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); display: inline-grid; place-items: center; flex-shrink: 0; }
+.mx-st-more:active { background: var(--mx-press); }
+.mx-st-control { margin-top: 12px; min-width: 0; }
+.mx-st-row.is-flash { animation: st-flash 1.4s ease; }
+
+/* Switch, iOS sized */
+.mx-st-card .st-switch { width: 52px; height: 32px; }
+.mx-st-card .st-switch span::after { top: 3px; left: 3px; width: 26px; height: 26px; }
+.mx-st-card .st-switch input:checked + span::after { transform: translateX(20px); }
+.mx-st-card .st-switch input { width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+
+/* Controls, touch sized */
+.mx-st-card .st-row-more { display: none; }
+.mx-st-card .gl-seg.st-seg { display: flex; width: 100%; padding: 3px; border-radius: 13px; }
+.mx-st-card .gl-seg.st-seg .gl-seg-btn { display: flex; align-items: center; justify-content: center; text-align: center; flex: 1 1 0; min-width: 0; min-height: 40px; padding: 0 6px; font-size: 14px; white-space: normal; line-height: 1.15; }
+.mx-st-card .gl-input, .mx-st-card .st-select { width: 100%; min-height: 48px; font-size: 16px; padding: 0 12px; border-radius: 12px; }
+.mx-st-card .st-number { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.mx-st-card .st-number .gl-input { width: 96px; text-align: center; }
+.mx-st-card .st-time { width: auto; min-width: 120px; }
+.mx-st-card .st-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+.mx-st-card .st-quiet .st-switch { margin-right: 4px; }
+.mx-st-card .st-chips { max-width: none; justify-content: flex-start; gap: 8px; }
+.mx-st-card .gl-chip { position: relative; min-height: 40px; padding: 0 16px; font-size: 14px; }
+.mx-st-card .gl-chip::before { content: ''; position: absolute; inset: -2px; }
+.mx-st-card .st-volume { display: flex; align-items: center; gap: 12px; width: 100%; }
+.mx-st-card .st-volume input[type='range'] { flex: 1; min-width: 0; height: 44px; }
+.mx-st-card .tk-btn { min-height: 44px; padding: 0 16px; font-size: 14.5px; justify-content: center; }
+.mx-st-card .tk-icon-btn { position: relative; width: 44px; height: 44px; }
+.mx-st-card .st-row-control { justify-content: flex-start; }
+.mx-st-card .st-accent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mx-st-card .st-theme { min-height: 96px; padding: 10px; }
+.mx-st-card .st-theme-vibe { font-size: 12px; }
+.mx-st-card .st-custom-fields input[type='color'] { width: 44px; min-width: 44px; flex: 0 0 44px; height: 44px; }
+.mx-st-card .st-custom-fields .gl-input { min-height: 44px; font-size: 16px; }
+.mx-st-card .st-preview { gap: 10px; }
+.mx-st-card .st-shortcuts li { flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; }
+.mx-st-card .st-shortcuts li > span:first-child { flex: 1 1 100%; font-size: 14.5px; }
+.mx-st-card .st-keys { min-height: 44px; min-width: 120px; }
+.mx-st-card .st-reset { position: relative; min-height: 44px; padding: 0 8px; }
+.mx-st-card .st-keyrec { justify-content: flex-start; }
+.mx-st-card .st-music label.tk-btn { width: 100%; }
+.mx-st-card .st-tracks li { min-height: 52px; }
+.mx-st-card .st-ai-row { flex-direction: column; }
+.mx-st-card .st-ai-row .gl-input { flex: none; }
+.mx-st-card .st-data-actions { display: flex; flex-direction: column; }
+.mx-st-card .st-data-actions .tk-btn { width: 100%; }
+.mx-st-card .st-help { grid-template-columns: 1fr; gap: 2px; }
+.mx-st-card .st-help li > button { min-height: 56px; padding: 10px 6px; }
+.mx-st-card .st-help .st-help-extra > button { min-height: 48px; }
+.mx-st-card .st-about-head strong { font-size: 20px; }
+.mx-st-card .st-tick { margin-left: 8px; }
+.mx-st-card .acc-settings { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mx-st-card .acc-btn { min-height: 44px; padding: 0 16px; font-size: 14.5px; }
+.mx-st-card .acc-settings-email { overflow-wrap: anywhere; font-size: 14.5px; }
+.mx-st-card .acc-row-actions .acc-btn { min-height: 44px; }
+.mx-st-card .acc-field .acc-input { min-height: 48px; font-size: 16px; }
+.mx-st-card .acc-eye { min-width: 44px; min-height: 44px; }

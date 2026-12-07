@@ -1,0 +1,143 @@
+/* Phone shell: root, stack, frames, transitions, app bar, screen, tab bar, mini bar. */
+body[data-device="phone"] { overflow: hidden; }
+body[data-device="phone"] .mx-root {
+  position: fixed; inset: 0; height: 100dvh; width: 100%; overflow: hidden; display: block;
+  background: var(--bg-gradient); color: var(--text-color); font-family: var(--font-main);
+  --mx-tabs-h: calc(var(--mx-tab-h) + var(--sa-b));
+}
+
+/* ---------- Stack and frames ---------- */
+.mx-stack { position: absolute; inset: 0; overflow: hidden; }
+.mx-frame { position: absolute; inset: 0; background: var(--bg-gradient); overflow: hidden; contain: layout paint; --mx-dim: 0; }
+.mx-frame.is-under:not(.is-anim) { visibility: hidden; pointer-events: none; }
+.mx-frame::after { content: ''; position: absolute; inset: 0; background: #000; opacity: calc(var(--mx-dim) * 0.22); pointer-events: none; transition: none; }
+.mx-frame:not(.is-under)::after, .mx-frame.is-top::after { opacity: 0; }
+.mx-frame.is-anim { will-change: transform, opacity; }
+.mx-frame.a-push-in { animation: mx-push-in 280ms var(--mx-ease) both; z-index: 2; box-shadow: -12px 0 32px rgba(0, 0, 0, 0.25); }
+.mx-frame.a-push-under { animation: mx-push-under 280ms var(--mx-ease) both; }
+.mx-frame.a-pop-in { animation: mx-pop-in 280ms var(--mx-ease) both; }
+.mx-frame.a-pop-out { animation: mx-pop-out 280ms var(--mx-ease) both; z-index: 3; box-shadow: -12px 0 32px rgba(0, 0, 0, 0.25); }
+.mx-frame.a-fade-in { animation: mx-fade-in 140ms ease-out both; z-index: 2; }
+.mx-frame.a-fade-out { animation: mx-fade-out 140ms ease-out both; z-index: 3; }
+.mx-frame.a-push-under::after, .mx-frame.a-pop-in::after { opacity: 0.22; animation: mx-dim 280ms var(--mx-ease) both; }
+@keyframes mx-push-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes mx-push-under { from { transform: none; } to { transform: translateX(-22%); } }
+@keyframes mx-pop-in { from { transform: translateX(-22%); } to { transform: none; } }
+@keyframes mx-pop-out { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes mx-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mx-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mx-dim { from { opacity: 0.22; } to { opacity: 0; } }
+.mx-frame.a-push-under::after { animation-name: mx-dim-in; }
+@keyframes mx-dim-in { from { opacity: 0; } to { opacity: 0.22; } }
+.mx-edge { position: absolute; left: 0; top: 0; bottom: 0; width: 22px; z-index: 5; touch-action: none; }
+
+/* ---------- Screen ---------- */
+.mx-screen {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  --mx-bottom: var(--sa-b);
+}
+.mx-screen[data-tabbar="true"] { --mx-bottom: var(--mx-tabs-h); }
+.mx-root[data-mini="1"][data-tabbar="1"] .mx-screen[data-tabbar="true"] { --mx-bottom: calc(var(--mx-tabs-h) + 48px); }
+.mx-root[data-kb="1"] .mx-screen { --mx-bottom: 0px; }
+.mx-scroll {
+  position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 0 var(--sa-r) calc(var(--mx-bottom) + 24px) var(--sa-l);
+}
+.mx-screen[data-appbar="false"] .mx-scroll { padding-top: var(--sa-t); }
+.mx-screen[data-bottom-bar="true"] .mx-scroll { padding-bottom: calc(var(--mx-bottom) + 96px); }
+.mx-scroll-inner { min-height: 100%; }
+.mx-content.is-padded { padding: 0 var(--mx-pad); }
+
+/* ---------- App bar ---------- */
+.mx-appbar {
+  position: relative; z-index: 4; flex: 0 0 auto; padding-top: var(--sa-t);
+  padding-left: var(--sa-l); padding-right: var(--sa-r);
+  background: transparent; transition: background 160ms ease, box-shadow 160ms ease;
+}
+.mx-appbar.is-scrolled {
+  background: color-mix(in srgb, var(--header-bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  box-shadow: 0 1px 0 var(--border-color);
+}
+.mx-appbar-row { display: flex; align-items: center; height: var(--mx-appbar-h); padding: 0 4px 0 4px; gap: 2px; }
+.mx-appbar-title {
+  flex: 1 1 auto; min-width: 0; margin: 0; padding: 0 8px 0 4px; font-family: var(--font-heading); font-size: 20px; font-weight: 700;
+  letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; transform: translateY(6px); transition: opacity 160ms ease, transform 200ms var(--mx-ease);
+}
+.mx-appbar-title.no-lead { padding-left: 12px; }
+.mx-appbar-title.is-shown { opacity: 1; transform: none; }
+.mx-appbar-actions { display: flex; align-items: center; flex: 0 0 auto; }
+.mx-appbar-back { margin-left: 2px; }
+.mx-appbar-large { overflow: hidden; max-height: 96px; transition: max-height 200ms ease, opacity 160ms ease; }
+.mx-appbar-large.is-folded { max-height: 0; opacity: 0; }
+.mx-large { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 4px var(--mx-pad) 12px; }
+.mx-large-text { min-width: 0; }
+.mx-large-title { margin: 0; font-family: var(--font-heading); font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.mx-large-sub { margin: 2px 0 0; font-size: 14px; color: var(--text-muted); }
+.mx-large-trailing { flex: 0 0 auto; }
+
+/* ---------- Tab bar ---------- */
+.mx-tabbar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
+  height: calc(var(--mx-tab-h) + var(--sa-b)); padding: 0 var(--sa-r) var(--sa-b) var(--sa-l); box-sizing: border-box;
+  background: color-mix(in srgb, var(--sidebar-bg) 94%, transparent);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border-color);
+  transition: transform 240ms var(--mx-ease);
+}
+.mx-tabbar.is-hidden { transform: translateY(100%); pointer-events: none; }
+.mx-tab {
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 0; background: transparent; color: var(--text-muted); font: inherit; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent;
+}
+.mx-tab-icon { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: background 200ms ease, color 200ms ease; }
+.mx-tab.is-on { color: var(--primary-color); }
+.mx-tab.is-on .mx-tab-icon { background: rgba(var(--primary-rgb), 0.14); }
+.mx-tab:active .mx-tab-icon { background: var(--mx-press); }
+.mx-tab-label { font-size: 11px; font-weight: 600; line-height: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mx-tab-mark { position: absolute; top: 2px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--primary-color); box-shadow: 0 0 0 2px var(--sidebar-bg); }
+.mx-tab-mark.is-warn { background: #f0b44c; }
+.mx-tab-mark.has-count { width: auto; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; font-weight: 700; line-height: 16px; color: #fff; text-align: center; border-radius: 8px; box-sizing: border-box; }
+.mx-tab-ring { width: 28px; height: 28px; }
+.mx-tab-ring .trk { fill: none; stroke: currentColor; stroke-opacity: 0.2; stroke-width: 3; }
+.mx-tab-ring .bar { fill: none; stroke: var(--primary-color); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 600ms linear; }
+.mx-tab-ring.is-break .bar { stroke: #5fbf8f; }
+.mx-tab-ring.is-paused { opacity: 0.6; }
+
+/* ---------- Mini focus bar ---------- */
+.mx-mini {
+  position: absolute; left: 8px; right: 8px; bottom: calc(var(--mx-tab-h) + var(--sa-b) + 6px); z-index: 19; height: 48px; display: flex; align-items: center;
+  border-radius: 16px; background: var(--card-elevated); border: 1px solid var(--border-color); box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  animation: mx-rise 240ms var(--mx-ease) both;
+}
+@keyframes mx-rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.mx-mini-main { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; border: 0; background: none; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; }
+.mx-mini-ring { width: 28px; height: 28px; flex: none; }
+.mx-mini-ring .trk { fill: none; stroke: currentColor; stroke-opacity: 0.2; stroke-width: 3; }
+.mx-mini-ring .bar { fill: none; stroke: var(--primary-color); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 600ms linear; }
+.mx-mini.is-break .bar { stroke: #5fbf8f; }
+.mx-mini-time { font-family: var(--font-heading); font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.mx-mini-task { min-width: 0; flex: 1; font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-mini.is-paused .mx-mini-time { opacity: 0.6; }
+.mx-mini-btn { flex: none; width: 48px; height: 48px; border: 0; background: none; color: var(--primary-color); display: grid; place-items: center; cursor: pointer; }
+.mx-mini-chipicon { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(var(--primary-rgb), 0.16); color: var(--primary-color); flex: none; }
+.mx-mini-text { display: flex; flex-direction: column; font-size: 12px; color: var(--text-muted); line-height: 1.25; }
+.mx-mini-text strong { font-size: 14px; color: var(--text-color); }
+
+.mx-appreciation {
+  position: absolute; z-index: 30; top: calc(var(--sa-t) + var(--mx-appbar-h) + 6px); left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 999px; background: var(--card-elevated); border: 1px solid var(--border-color);
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.6); font-size: 13.5px; font-weight: 600; text-align: center; animation: mx-drop 260ms var(--mx-ease) both;
+}
+@keyframes mx-drop { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-frame.a-push-in, .mx-frame.a-pop-out { animation-name: mx-fade-in; }
+  .mx-frame.a-pop-out { animation-name: mx-fade-out; }
+  .mx-frame.a-push-under, .mx-frame.a-pop-in { animation: none; }
+  .mx-frame.a-push-under::after, .mx-frame.a-pop-in::after { animation: none; opacity: 0; }
+  .mx-mini, .mx-appreciation { animation: none; }
+  .mx-tabbar { transition: none; }
+}

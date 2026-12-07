@@ -1,0 +1,68 @@
+/* WEB-ONLY. Profile on phones. Prefix mx-pf-. Reuses the desktop parts (pf-*) and their theme-aware colors. */
+
+.mx-pf-page { display: flex; flex-direction: column; gap: 28px; padding-bottom: 12px; min-width: 0; }
+.mx-pf-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 26px 20px 20px; border-radius: 26px; border: var(--glass-border); background: radial-gradient(90% 120% at 50% 0%, rgba(var(--primary-rgb), 0.3), transparent 65%), var(--card-bg); }
+.mx-pf-name { margin: 6px 0 0; font-family: var(--font-heading); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.mx-pf-about { margin: 0; max-width: 34ch; font-family: Georgia, 'Times New Roman', serif; font-size: 17px; font-style: italic; line-height: 1.5; opacity: 0.9; }
+.mx-pf-about.is-empty { font-family: inherit; font-style: normal; font-size: 15px; color: var(--text-muted); opacity: 1; }
+.mx-pf-identity { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; font-size: 13.5px; color: var(--text-muted); }
+.mx-pf-identity ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mx-pf-identity li { padding: 4px 12px; border-radius: 999px; background: rgba(var(--primary-rgb), 0.18); color: var(--text-color); font-size: 13.5px; font-weight: 600; }
+.mx-pf-since { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+.mx-pf-hero-actions { display: flex; gap: 10px; width: 100%; margin-top: 12px; }
+.mx-pf-hero-actions .mx-btn { flex: 1 1 0; }
+
+.mx-pf-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mx-pf-head { display: flex; flex-direction: column; gap: 2px; }
+.mx-pf-head h2 { margin: 0; font-family: var(--font-heading); font-size: 20px; letter-spacing: -0.01em; }
+.mx-pf-head span { font-size: 13.5px; color: var(--text-muted); }
+.mx-pf-year { display: flex; gap: 8px; padding: 12px 0 8px 14px; border-radius: 18px; background: var(--card-bg); border: var(--gl-line, var(--border-color)) 1px solid; min-width: 0; overflow: hidden; }
+.mx-pf-year-labels { position: relative; flex: none; width: 46px; margin-top: 22px; font-size: 11.5px; color: var(--text-muted); }
+.mx-pf-year-labels span { position: absolute; left: 0; display: flex; align-items: center; line-height: 1; }
+.mx-pf-year-scroll { flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding: 0 14px 6px 0; -webkit-overflow-scrolling: touch; }
+.mx-pf-year-plot { position: relative; }
+.mx-pf-months { position: relative; height: 22px; font-size: 11.5px; color: var(--text-muted); }
+.mx-pf-months span { position: absolute; top: 2px; white-space: nowrap; }
+.mx-pf-year-hit { position: relative; cursor: pointer; }
+.mx-pf-year-hit svg { display: block; }
+.mx-pf-year-line { position: absolute; top: -3px; bottom: -3px; min-width: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); box-shadow: 0 0 0 1.5px var(--text-color); pointer-events: none; }
+[data-theme='light'] .mx-pf-year-line { background: rgba(0, 0, 0, 0.1); }
+.mx-pf-legend { padding: 0 2px; }
+.mx-pf-day { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 8px 8px 8px 16px; border-radius: 16px; background: color-mix(in srgb, var(--text-color) 5%, transparent); }
+.mx-pf-day-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.35; }
+.mx-pf-day-text span { color: var(--text-muted); }
+.mx-pf-day-hint { font-size: 14px; color: var(--text-muted); padding: 6px 0; }
+.mx-pf-day .mx-btn { flex: none; min-height: 44px; padding: 0 14px; }
+
+/* the desktop parts, tuned for one column on a phone */
+.mx-pf-page .pf-story { grid-template-columns: 1fr 1fr; }
+.mx-pf-page .pf-story > div { padding-right: 8px; }
+.mx-pf-page .pf-story dd { font-size: 32px; }
+.mx-pf-page .pf-section-head span { font-size: 13.5px; }
+.mx-pf-page .pf-why blockquote { font-size: 18px; }
+.mx-pf-page .pf-why .tk-btn, .mx-pf-page .pf-soon-tile .tk-btn { min-height: 44px; }
+.mx-pf-page .pf-soon { grid-template-columns: 1fr; }
+.mx-pf-page .pf-soon-tile p { font-size: 14px; }
+.mx-pf-page .pf-privacy { align-items: flex-start; font-size: 13px; line-height: 1.5; }
+.mx-pf-page .pf-privacy svg { margin-top: 3px; flex: none; }
+.mx-pf-page .pf-insights p { font-size: 15px; }
+
+/* The edit sheet (a side panel on desktop) becomes a full-height page on phones; targets grow to 44px. */
+body[data-device="phone"] .pf-sheet { width: 100%; border-left: 0; padding-top: var(--sa-t, 0px); animation: mx-pf-up 0.28s var(--mx-ease, ease) both; }
+body[data-device="phone"] .pf-sheet footer { padding: 12px 16px calc(12px + var(--sa-b, 0px)); }
+body[data-device="phone"] .pf-sheet footer .tk-btn { flex: 1 1 0; min-height: 48px; justify-content: center; }
+body[data-device] .pf-sheet .tk-icon-btn { width: 44px; height: 44px; }
+body[data-device] .pf-sheet .tk-btn { min-height: 44px; }
+body[data-device] .pf-sheet .gl-input, body[data-device] .pf-sheet input, body[data-device] .pf-sheet textarea { font-size: 16px; min-height: 48px; }
+body[data-device] .pf-sheet textarea { min-height: 72px; }
+body[data-device] .pf-sheet .gl-swatches { gap: 2px; flex-wrap: wrap; }
+body[data-device] .pf-sheet .gl-swatch { width: 44px; height: 44px; }
+body[data-device] .pf-sheet .pf-values li { padding-right: 4px; }
+body[data-device] .pf-sheet .pf-values li button { position: relative; }
+body[data-device] .pf-sheet .pf-values li button::after { content: ''; position: absolute; inset: -14px; }
+body[data-device] .pf-sheet .pf-mascots { gap: 12px; flex-wrap: wrap; }
+body[data-device] .pf-sheet .pf-mascots button { width: 56px; height: 56px; }
+@keyframes mx-pf-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body[data-device="phone"] .pf-sheet { animation: none; } }
+
+.mx-pf-legend .pf-legend-note { margin-left: 0; flex-basis: 100%; }

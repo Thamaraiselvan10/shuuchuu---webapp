@@ -1,0 +1,18 @@
+/* WEB-ONLY. Extensions on phones/tablets: touch sizes on top of the desktop ex-* styles. */
+.mx-ex.ex-page { padding: 0 0 8px; max-width: none; display: flex; flex-direction: column; gap: 18px; }
+.mx-ex .ex-hero { margin: 0; }
+.mx-ex .ex-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.mx-ex .ex-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mx-ex .ex-use, .mx-ex .ex-see { position: relative; min-height: 44px; padding: 0 6px; font-size: 14.5px; }
+.mx-ex .ex-use::before, .mx-ex .ex-see::before { content: ''; position: absolute; inset: 0 -4px; }
+.mx-ex .ex-use-box { width: 24px; height: 24px; border-radius: 8px; }
+.mx-ex .ex-ask-form input { flex: 1 1 100%; min-height: 48px; font-size: 16px; }
+.mx-ex .ex-ask-form .tk-btn { flex: 1 1 100%; min-height: 48px; justify-content: center; }
+.mx-ex .ex-ideas { gap: 8px; }
+.mx-ex .ex-ideas li { display: block; padding: 0; background: transparent; }
+.mx-ex-idea { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 6px 4px 6px 14px; border-radius: 14px; background: var(--mx-surface); font-size: 15px; }
+.mx-ex-idea span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mx-ex .ex-ideas .mx-ex-idea button { flex-shrink: 0; width: 44px; height: 44px; justify-content: center; align-items: center; padding: 0; }
+.mx-ex .ex-trust { padding-bottom: 4px; }
+body[data-device] .ex-sheet .ex-use { position: relative; min-height: 44px; padding: 0 6px; font-size: 14.5px; }
+body[data-device] .ex-sheet .ex-use::before { content: ''; position: absolute; inset: 0 -4px; }
