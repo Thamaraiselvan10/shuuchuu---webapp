@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Calendar.jsx @ 0102ed4
+// MIRRORS src/pages/Calendar.jsx @ 0f89363
 // WEB-ONLY. Everything Calendar.jsx knows (model build, scheduling, find a time, recurrence delete, rest days, week planner data,
 // quick add) without its markup. Same services, same storage keys (calendar_view, calendar_create_kind, calendar_quick_kind,
 // calendar_plan_dismissed), no new keys. The phone UI (index.jsx and friends) only renders this.

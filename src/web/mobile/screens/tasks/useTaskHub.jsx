@@ -1,5 +1,5 @@
 // WEB-ONLY. Everything the Tasks page does besides drawing windows: categories, task actions, new-task flow, menus.
-// MIRRORS src/pages/Tasks.jsx @ 0102ed4
+// MIRRORS src/pages/Tasks.jsx @ 0f89363
 // Same services, same storage keys (task_categories_v2, task_categories_hidden_v1, task_default_categories_pruned,
 // tasks_nudges_dismissed, tasks_carryover_dismissed_day, tasks_done_today_open): a phone and a desktop share their data.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';

@@ -1,6 +1,6 @@
 // WEB-ONLY. The body of one category (or Today's Focus as a board): status segments, cards or list, search, filters.
 // Used by the pushed category screen on phones and by the right pane of the tablet two-pane view.
-// MIRRORS src/components/TaskWindow.jsx @ 0102ed4  (filter + sort pipeline, board = three status groups, auto-delete hint)
+// MIRRORS src/components/TaskWindow.jsx @ 0f89363  (filter + sort pipeline, board = three status groups, auto-delete hint)
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, Inbox, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useSettings } from '../../../../context/SettingsContext';

@@ -1,4 +1,4 @@
-// MIRRORS src/pages/HabitDetails.jsx @ 0102ed4
+// MIRRORS src/pages/HabitDetails.jsx @ 0f89363
 // Habit detail logic for phones and tablets: same contexts and services as the desktop page. Presentation: HabitDetail.jsx.
 import { useEffect, useMemo } from 'react';
 import { useHabits } from '../../../../context/HabitsContext';

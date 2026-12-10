@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Habits.jsx @ 0102ed4
+// MIRRORS src/pages/Habits.jsx @ 0f89363
 // Habits home logic for phones and tablets: same contexts, services and storage keys (habits_intro_seen,
 // habits_ideas_collapsed, habits_cards_hidden, habits_open_lists) as the desktop page. Presentation: HabitsBody.jsx.
 import { useEffect, useMemo, useState } from 'react';

@@ -1,4 +1,4 @@
-// MIRRORS src/pages/GoalDetails.jsx @ 0102ed4
+// MIRRORS src/pages/GoalDetails.jsx @ 0f89363
 // Goal detail logic for phones and tablets: same contexts, services and activity types as the desktop page.
 // Presentation lives in GoalDetail.jsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

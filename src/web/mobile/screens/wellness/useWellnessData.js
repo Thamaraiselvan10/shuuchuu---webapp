@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Wellness.jsx @ 0102ed4
+// MIRRORS src/pages/Wellness.jsx @ 0f89363
 // WEB-ONLY. Wellness state + handlers for the phone screens. Same services (wellnessService, diaryService, diaryVault) and the same
 // synced keys (wellness_checkin, wellness_tried) as the desktop page. No new keys.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

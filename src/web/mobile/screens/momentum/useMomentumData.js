@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Momentum.jsx @ 0102ed4
+// MIRRORS src/pages/Momentum.jsx @ 0f89363
 // WEB-ONLY. Momentum page logic (reward state, quests, claim/buy, "Your places" status) for the phone screen.
 // Same services and storage keys as the desktop page: rewardService / roomService / gardenService, `momentum_welcome_seen`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Goals.jsx @ 0102ed4
+// MIRRORS src/pages/Goals.jsx @ 0f89363
 // Goals home logic for phones and tablets: same contexts, same services, same storage keys
 // (goals_tab, goals_view, goals_wip_nudge_hidden) as the desktop page. Presentation lives in GoalsList.jsx.
 import { useCallback, useEffect, useMemo, useState } from 'react';

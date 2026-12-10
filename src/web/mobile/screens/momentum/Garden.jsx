@@ -1,4 +1,4 @@
-// MIRRORS src/pages/CozyGarden.jsx @ 0102ed4
+// MIRRORS src/pages/CozyGarden.jsx @ 0f89363
 // WEB-ONLY. Cozy garden on touch: full-screen stage, floating controls, tool dock (Water / Sunshine / Plant / Pouch), seed strip,
 // and a drawer (Seeds with daily gift, Shop with seeds + land, Almanac). Same services and storage as the desktop page
 // (gardenService, rewardService.buy, snapshot key game_snapshot_garden, coach key game_coach_garden).

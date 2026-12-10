@@ -1,4 +1,4 @@
-// MIRRORS src/pages/CozyRoom.jsx @ 0102ed4
+// MIRRORS src/pages/CozyRoom.jsx @ 0f89363
 // WEB-ONLY. Cozy room on touch: full-screen stage, floating controls, bottom dock + "Your things / Shop" drawer.
 // Same services and storage as the desktop page (roomService, rewardService.buy, snapshot key game_snapshot_room).
 // Touch placement: tap a spot to move the ghost there (it never commits on tap), then "Place here". Drag orbits, pinch zooms.
