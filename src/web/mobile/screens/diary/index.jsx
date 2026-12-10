@@ -1,6 +1,6 @@
 // WEB-ONLY. Diary on phones (list, entry, insights as pushed screens) and tablets (two panes).
 // Logic: useDiaryData.js (mirrors src/pages/Diary.jsx). Leaf UI: components/diary/* (LockScreen, MoodBar, Stickers, VaultModal, DiaryPanels).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { BarChart3, FileDown, Lock, Settings2, ShieldCheck, Sticker, Trash2, Plus, BookOpen } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -13,7 +13,7 @@ import Segmented from '../../components/Segmented';
 import { useMobileNav } from '../../hooks/useMobileNav';
 import { useDiaryData } from './useDiaryData';
 import {
-    DiaryListBody, EntryEditor, LockPane, ProtectBanner, StickerSheet, makePlacement, useDiaryActions, useDiaryDialogs,
+    BackToRoutine, DiaryListBody, EntryEditor, LockPane, ProtectBanner, StickerSheet, SyncBanners, makePlacement, useDiaryActions, useDiaryDialogs,
 } from './DiaryParts';
 import '../../../../components/tasks/tasks.css';
 import '../../../../components/goals/goals.css';
@@ -21,7 +21,7 @@ import '../../../../components/notes/notes.css';
 import '../../../../components/diary/diary.css';
 import './diary.css';
 
-const ENTRY_URL = (id) => `/diary?entry=${encodeURIComponent(id)}`;
+const ENTRY_URL = (id, from = '') => `/diary?entry=${encodeURIComponent(id)}${from ? `&from=${from}` : ''}`;
 
 /** Menu shared by the list header (phone) and the tablet header. */
 function useDiaryMenu(d, dlg, onInsights) {
@@ -48,18 +48,25 @@ function ListScreen() {
     const d = useDiaryData();
     const [search, setSearch] = useState('');
     const [moodFilter, setMoodFilter] = useState(0);
-    const open = (id) => nav.push(ENTRY_URL(id));
+    const fromRoutine = useRef('');
+    const open = (id) => nav.push(ENTRY_URL(id, fromRoutine.current));
     const actions = useDiaryActions(d, open);
     const dlg = useDiaryDialogs(d);
 
-    // Deep link from Wellness' evening routine: /diary?new=evening (after unlocking, if protected).
+    // Deep link from Wellness' evening routine: /diary?new=evening&from=winddown (after unlocking, if protected, and once the list is in).
+    // WELL-5: an evening entry for today that already exists is opened, never doubled.
     useEffect(() => {
-        const type = new URLSearchParams(qs).get('new');
-        if (!type || !d.ready || d.locked) return;
+        const p = new URLSearchParams(qs);
+        const type = p.get('new');
+        if (!type || !d.ready || d.locked || !d.entriesLoaded) return;
+        fromRoutine.current = p.get('from') === 'winddown' ? 'winddown' : '';
         nav.replace('/diary');
-        if (FORMATS.some(f => f.id === type)) actions.newEntry(type);
+        if (!FORMATS.some(f => f.id === type)) return;
+        const today = d.entries.find(e => e.entry_type === type && e.entry_date === dayKey() && !e.locked && !e.broken);
+        if (type === 'evening' && today) open(today.id);
+        else actions.newEntry(type);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [qs, d.ready, d.locked]);
+    }, [qs, d.ready, d.locked, d.entriesLoaded]);
 
     const menu = useDiaryMenu(d, dlg, () => nav.push('/diary?view=insights'));
     const written = Object.keys(d.byDay).filter(k => k.startsWith(dayKey().slice(0, 7))).length;
@@ -70,7 +77,7 @@ function ListScreen() {
             fab={d.ready && !d.locked ? { label: 'New entry', icon: <Plus size={26} />, onClick: () => actions.chooseNew(), extended: d.entries.length === 0 } : undefined}>
             {!d.ready ? null : d.locked ? <LockPane d={d} /> : (
                 <DiaryListBody d={d} onOpenEntry={open} actions={actions} search={search} setSearch={setSearch} moodFilter={moodFilter} setMoodFilter={setMoodFilter}
-                    protect={<ProtectBanner d={d} onProtect={dlg.openSetup} />} />
+                    protect={<><SyncBanners d={d} /><ProtectBanner d={d} onProtect={dlg.openSetup} /></>} />
             )}
             {dlg.node}
         </Screen>
@@ -79,7 +86,7 @@ function ListScreen() {
 
 /* ---------- Entry ---------- */
 
-function EntryScreen({ id }) {
+function EntryScreen({ id, from = '' }) {
     const nav = useMobileNav();
     const d = useDiaryData({ entryId: id });
     const [tray, setTray] = useState(false);
@@ -94,7 +101,11 @@ function EntryScreen({ id }) {
                 { id: 'delete', icon: <Trash2 size={22} />, label: 'Delete entry', onClick: async () => { if (await d.removeEntry(d.draft)) nav.pop('/diary'); } },
             ] : []}>
             {!d.ready ? null : d.locked ? <LockPane d={d} /> : d.draft ? (
-                <EntryEditor key={d.draft.id} d={d} openTray={() => setTray(true)} />
+                <>
+                    {from === 'winddown' && <BackToRoutine onClick={async () => { await d.flush(); nav.push('/wellness?winddown=1'); }} />}
+                    <SyncBanners d={d} />
+                    <EntryEditor key={d.draft.id} d={d} openTray={() => setTray(true)} />
+                </>
             ) : missing ? (
                 <EmptyHero art={<span className="mx-dy-art" aria-hidden="true">📔</span>} title="That entry is gone" body="It may have been deleted on another device."
                     action={{ label: 'Back to the diary', onClick: () => nav.pop('/diary') }} />
@@ -126,7 +137,7 @@ function InsightsScreen() {
 export default function DiaryScreen() {
     const { search } = useLocation();
     const p = new URLSearchParams(search);
-    if (p.get('entry')) return <EntryScreen id={p.get('entry')} />;
+    if (p.get('entry')) return <EntryScreen id={p.get('entry')} from={p.get('from') || ''} />;
     if (p.get('view') === 'insights') return <InsightsScreen />;
     return <ListScreen />;
 }
@@ -149,11 +160,14 @@ export function Tablet() {
 
     useEffect(() => {
         const type = new URLSearchParams(qs).get('new');
-        if (!type || !d.ready || d.locked) return;
+        if (!type || !d.ready || d.locked || !d.entriesLoaded) return;
         nav.replace('/diary');
-        if (FORMATS.some(f => f.id === type)) actions.newEntry(type);
+        if (!FORMATS.some(f => f.id === type)) return;
+        const today = d.entries.find(e => e.entry_type === type && e.entry_date === dayKey() && !e.locked && !e.broken);
+        if (type === 'evening' && today) open(today.id);
+        else actions.newEntry(type);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [qs, d.ready, d.locked]);
+    }, [qs, d.ready, d.locked, d.entriesLoaded]);
 
     if (!d.ready) return <div className="mx-dy-tablet" />;
     if (d.locked) return <div className="mx-dy-tablet is-locked"><LockPane d={d} />{dlg.node}</div>;
@@ -167,7 +181,7 @@ export function Tablet() {
                 </header>
                 <div className="mx-dy-pane-scroll">
                     <DiaryListBody d={d} activeId={sel} onOpenEntry={open} actions={actions} search={search} setSearch={setSearch} moodFilter={moodFilter} setMoodFilter={setMoodFilter}
-                        protect={<ProtectBanner d={d} onProtect={dlg.openSetup} />} />
+                        protect={<><SyncBanners d={d} /><ProtectBanner d={d} onProtect={dlg.openSetup} /></>} />
                 </div>
             </aside>
             <main className="mx-dy-pane-main">

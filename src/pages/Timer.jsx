@@ -2,11 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { startOfDay } from 'date-fns';
 import {
-    Play, Pause, Square, Pin, Plus, X, Music, VolumeX, Target, Hourglass, StickyNote,
+    Play, Pause, Square, Pin, Plus, X, Music, VolumeX, Volume2, Target, Hourglass, StickyNote,
     ArrowRight, Coffee, ListTodo,
 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { useTimerContext, SESSION_TYPES } from '../context/TimerContext';
+import useMusicState from '../hooks/useMusicState';
+import { BUILTIN_TRACKS } from '../data/soundscapes';
+import { DEFAULT_TRACK_ID, userTracks, allTracks, resolveTrack, trackRef } from '../utils/focusMusic';
 import { useTasks } from '../context/TasksContext';
 import { useToast } from '../context/ToastContext';
 import Modal from '../components/Modal';
@@ -75,6 +78,11 @@ const FocusTime = () => {
     const { settings, updateSettings } = useSettings();
     const { showToast } = useToast();
     const { isMusicEnabled, playlist, currentTrack } = settings;
+    const music = useMusicState();
+    const track = resolveTrack(currentTrack, playlist);
+    const mine = userTracks(playlist);
+    const musicVolume = settings.musicVolume ?? 0.5;
+    const musicNow = music.state === 'playing' ? 'Playing' : music.state === 'paused' ? 'Paused' : music.state === 'error' ? "Can't play this file" : 'Starts with your session';
 
     const [showRules, setShowRules] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -212,8 +220,8 @@ const FocusTime = () => {
 
     const toggleMusic = () => updateSettings({ isMusicEnabled: !isMusicEnabled });
     const changeTrack = (e) => {
-        const track = playlist?.find((t) => t.id === e.target.value);
-        if (track) updateSettings({ currentTrack: track });
+        const t = allTracks(playlist).find((x) => x.id === e.target.value);
+        if (t) updateSettings({ currentTrack: trackRef(t) });
     };
 
     /* ---------- Derived ---------- */
@@ -242,18 +250,6 @@ const FocusTime = () => {
             <header className="fx-header">
                 <div className="fx-header-text">
                     <h1 className="fx-title">Focus Time</h1>
-                    <div className="fx-quote">
-                        <FocusLine
-                            enabled={settings.focusLines !== false}
-                            mode={mode}
-                            sessionType={sessionType}
-                            duration={duration}
-                            timeLeft={timeLeft}
-                            taskTitle={task?.title || ''}
-                            seed={lineSeed}
-                            lastParkedAt={lastParkedAt}
-                        />
-                    </div>
                 </div>
                 <div className="fx-types" role="tablist" aria-label="Session type">
                     {Object.entries(SESSION_TYPES).map(([key, t]) => (
@@ -275,12 +271,26 @@ const FocusTime = () => {
                 {/* ---------- Stage: dial, clock, controls ---------- */}
                 <section className={`fx-stage ${flash ? 'is-flash' : ''}`} aria-label="Timer">
                     <div className="fx-stage-body">
-                    <FocusDial
-                        mode={mode}
-                        durationMinutes={duration}
-                        remaining={remaining}
-                        onChangeMinutes={(m) => setDuration(clamp(m, DIAL_MIN, DIAL_MAX))}
-                    />
+                    <div className="fx-dial-col">
+                        <FocusDial
+                            mode={mode}
+                            durationMinutes={duration}
+                            remaining={remaining}
+                            onChangeMinutes={(m) => setDuration(clamp(m, DIAL_MIN, DIAL_MAX))}
+                        />
+                        {/* FOCUS-6: the companion line, a soft card under the dial */}
+                        <FocusLine
+                            card
+                            enabled={settings.focusLines !== false}
+                            mode={mode}
+                            sessionType={sessionType}
+                            duration={duration}
+                            timeLeft={timeLeft}
+                            taskTitle={task?.title || ''}
+                            seed={lineSeed}
+                            lastParkedAt={lastParkedAt}
+                        />
+                    </div>
 
                     <div className="fx-stage-info">
                     <div className="fx-readout" aria-live="polite">
@@ -440,19 +450,39 @@ const FocusTime = () => {
                     </section>
 
                     {/* Music */}
-                    <section className="fx-card fx-music" aria-label="Focus music">
-                        <button type="button" className={`fx-music-toggle ${isMusicEnabled ? 'is-on' : ''}`} onClick={toggleMusic} aria-pressed={isMusicEnabled}>
-                            {isMusicEnabled ? <Music size={16} /> : <VolumeX size={16} />}
-                            <span>{isMusicEnabled ? 'Focus music on' : 'Focus music off'}</span>
-                        </button>
+                    <section className="fx-card fx-music" aria-label="Focus music" data-music-state={music.state}>
+                        <div className="fx-music-head">
+                            <button type="button" className={`fx-music-toggle ${isMusicEnabled ? 'is-on' : ''}`} onClick={toggleMusic} aria-pressed={isMusicEnabled}>
+                                {isMusicEnabled ? <Music size={16} /> : <VolumeX size={16} />}
+                                <span>{isMusicEnabled ? 'Focus music on' : 'Focus music off'}</span>
+                            </button>
+                            {isMusicEnabled && (
+                                <span className="fx-music-now" aria-live="polite"><i className="fx-music-dot" aria-hidden="true" />{musicNow}</span>
+                            )}
+                        </div>
                         {isMusicEnabled && (
-                            playlist && playlist.length > 0 ? (
-                                <select className="fx-select" value={currentTrack?.id || ''} onChange={changeTrack} aria-label="Track">
-                                    {playlist.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                            <>
+                                <select className="fx-select" value={track.id} onChange={changeTrack} aria-label="Track">
+                                    <optgroup label="Built-in">
+                                        {BUILTIN_TRACKS.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === DEFAULT_TRACK_ID ? ' (default)' : ''}</option>)}
+                                    </optgroup>
+                                    {mine.length > 0 && (
+                                        <optgroup label="Yours">
+                                            {mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                                        </optgroup>
+                                    )}
                                 </select>
-                            ) : (
-                                <span className="fx-music-note">Add tracks in Settings</span>
-                            )
+                                <p className="fx-music-blurb">
+                                    {track.blurb || 'Your own file, kept on this computer.'}
+                                    {track.id === DEFAULT_TRACK_ID && <span className="fx-music-default">Default</span>}
+                                </p>
+                                <label className="fx-music-volrow">
+                                    <Volume2 size={15} aria-hidden="true" />
+                                    <input type="range" className="fx-music-vol" min="0" max="1" step="0.05" value={musicVolume} aria-label="Music volume"
+                                        onChange={(e) => updateSettings({ musicVolume: Number(e.target.value) })} />
+                                    <span className="fx-music-pct">{Math.round(musicVolume * 100)}%</span>
+                                </label>
+                            </>
                         )}
                     </section>
                 </aside>

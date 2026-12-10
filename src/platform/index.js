@@ -10,6 +10,7 @@ import db from './web/database.js';
 import * as authMod from './web/auth.js';
 import { createSync } from './web/sync/index.js';
 import { on, emit } from './web/events.js';
+import { settingsForStorage as trackSettingsForStorage, hydrateTracks as trackHydrate } from './web/trackStore.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../config/cloud.js';
 import { savedQuietNow } from '../utils/quietHours';
 import { version as APP_VERSION } from '../../package.json';
@@ -75,6 +76,13 @@ export const claimSingleTab = () => new Promise((resolve) => {
             .catch(() => resolve(true));
     } catch { resolve(true); }
 });
+
+/* ---------- The user's own MP3s (web only: bytes in IndexedDB, see web/trackStore.js) ---------- */
+
+/** Settings as written to localStorage: track srcs become references; new uploads are stored in IndexedDB. */
+export const settingsForStorage = trackSettingsForStorage;
+/** Playlist with playable srcs again (resolves null when nothing changed). */
+export const hydrateTracks = trackHydrate;
 
 /** True when onboarding and Arrival should behave like a development build (nothing starts by itself). */
 export const isDevBuild = () => Boolean(import.meta.env.DEV);
@@ -235,6 +243,72 @@ export const saveTextFile = async ({ defaultName, content, mime = 'text/plain' }
     return { saved: true };
 };
 
+/* ---------- PDF export (NOTE-12, DIARY-7) ---------- */
+
+/** Wait until the document in `win` is ready to print: fonts, the page layout script (__pdfReady), one frame.
+ * (The desktop browser fallback prints before __pdfReady and comes out unpaginated, so this is not shared with it.) */
+const preparePrintDoc = async (win) => {
+    const doc = win.document;
+    await Promise.race([doc.fonts ? doc.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 4000))]);
+    if (typeof win.__pdfReady === 'function') await win.__pdfReady();
+    await new Promise((r) => win.requestAnimationFrame(() => r()));
+};
+
+const pdfTitle = (suggestedName) => String(suggestedName || 'export').replace(/\.pdf$/i, '');
+
+/** Phones: print from a new tab (a hidden iframe prints badly or not at all in mobile browsers). */
+const isPhoneDevice = () => typeof document !== 'undefined' && document.body?.dataset?.device === 'phone';
+
+const printInFrame = async (html, suggestedName) => {
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'width:210mm;height:297mm;left:-10000px;position:fixed;border:0';
+    document.body.appendChild(frame);
+    try {
+        const win = frame.contentWindow;
+        const doc = win.document;
+        doc.open(); doc.write(html); doc.close();
+        await preparePrintDoc(win);
+        doc.title = pdfTitle(suggestedName);
+        const cleanup = () => frame.remove();
+        win.addEventListener('afterprint', cleanup, { once: true });
+        setTimeout(cleanup, 60000);
+        win.focus();
+        win.print();
+        return { ok: true, path: '' };
+    } catch (e) {
+        frame.remove();
+        return { ok: false, error: e?.message || 'Could not print.' };
+    }
+};
+
+/**
+ * Render a complete HTML document to an A4 PDF through the browser's print dialog (the person chooses "Save as PDF").
+ * Desktop browsers print from an off-screen iframe; phones from a new tab (opened right away, while the tap still counts).
+ * Resolves { ok, path: '' } or { ok:false, error }.
+ */
+export const exportPdf = async ({ html, suggestedName } = {}) => {
+    if (typeof html !== 'string' || !html.length) return { ok: false, error: 'No content to export.' };
+    if (isPhoneDevice()) {
+        let tab = null;
+        try { tab = window.open('', '_blank'); } catch { tab = null; }
+        if (tab) {
+            try {
+                tab.document.open(); tab.document.write(html); tab.document.close();
+                await preparePrintDoc(tab);
+                tab.document.title = pdfTitle(suggestedName);
+                tab.focus();
+                tab.print();
+                return { ok: true, path: '' };
+            } catch (e) {
+                try { tab.close(); } catch { /* already closed */ }
+                return { ok: false, error: e?.message || 'Could not print.' };
+            }
+        }
+        // Pop-up blocked: fall through to the iframe.
+    }
+    return printInFrame(html, suggestedName);
+};
+
 /** A notification was clicked and wants a page opened. Returns an unsubscribe. */
 export const onNavigate = (callback) => on('navigate', callback);
 
@@ -246,8 +320,8 @@ export const onAppHidden = (callback) => on('app-hidden', callback);
 export const isCaptureWindow = () => false;
 export const setCaptureHotkey = async () => false;
 export const closeCaptureWindow = () => {};
-export const notifyNotesChanged = () => {};
-export const onNotesChanged = () => noop;
+export const notifyNotesChanged = () => emit('notes-changed');
+export const onNotesChanged = (cb) => on('notes-changed', cb);
 export const onCaptureOpen = () => noop;
 
 /** Generic native call. Nothing to call on the web. */
@@ -301,7 +375,7 @@ export const onAuthChanged = (callback) => on('auth:changed', callback);
 
 /* ---------- Cloud sync (SYNC-1) ---------- */
 
-const SYNC_OFF = { state: 'off', pending: 0, lastSyncedAt: null, error: null, diary: 'off', vaultConflict: false, email: null, needsDecision: false };
+const SYNC_OFF = { state: 'off', pending: 0, lastSyncedAt: null, error: null, diary: 'off', vaultConflict: false, vaultOffer: false, email: null, needsDecision: false };
 const SYNC_UNAVAILABLE = { ok: false, error: { code: 'unavailable', message: 'Sync is not available right now.' } };
 const SYNC_UNKNOWN = { ok: false, error: { code: 'unknown', message: 'Something went wrong.' } };
 
@@ -340,13 +414,15 @@ export const sync = {
     resetDiaryCloud: async () => {
         try { const c = await ctl(); return c ? await c.resetDiaryCloud() : SYNC_UNAVAILABLE; } catch { return SYNC_UNKNOWN; }
     },
-    /** The synced diary PIN record this device did not take because it has its own PIN-locked entries (or null). */
+    /** The diary PIN record this device could adopt (or null): { ...vault, source: 'cloud' } the synced one it did not take because it has
+     *  its own PIN-locked entries, or { ...vault, source: 'offer' } another device's PIN, published sealed (DIARY-9). */
     getVaultConflict: async () => {
         try { const c = await ctl(); return c ? await c.getVaultConflict() : null; } catch { return null; }
     },
-    /** This device adopted the synced diary PIN (or dismissed it): stop holding back its own vault. Resolves the status. */
-    resolveVaultConflict: async () => {
-        try { const c = await ctl(); return c ? await c.resolveVaultConflict() : SYNC_OFF; } catch { return SYNC_OFF; }
+    /** This device adopted the synced diary PIN (or dismissed it): stop holding back its own vault. Pass { adopted: rec.source }.
+     *  Resolves the status; `refused: true` when a conflict appeared meanwhile (nothing changed). */
+    resolveVaultConflict: async (opts) => {
+        try { const c = await ctl(); return c ? await c.resolveVaultConflict(opts) : SYNC_OFF; } catch { return SYNC_OFF; }
     },
     /** Hand the syncable settings to the sync engine. `data` has no device-only keys; `at` is an ISO time. */
     pushSettings: async (data, at) => {

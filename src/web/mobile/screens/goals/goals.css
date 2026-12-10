@@ -198,3 +198,17 @@ body[data-device] .modal-content .tk-icon-btn { width: 44px; height: 44px; min-w
 body[data-device] .modal-content .gl-input, body[data-device] .modal-content .gl-wiz-title { min-height: 48px; }
 body[data-device] .modal-content textarea.gl-input { min-height: 72px; }
 body[data-device] .modal-content .gl-kbd-hint { display: none; }
+
+/* ---------- Goal covers (GOAL-5) ---------- */
+.mx-gl-card-band { position: relative; height: 56px; margin: -14px -8px 0 -18px; overflow: hidden; }
+.mx-gl-card-band .gl-cover-art { border-radius: 0; }
+.mx-gl-hero.has-cover { isolation: isolate; min-height: 150px; }
+.mx-gl-hero.has-cover > .gl-cover-art { z-index: -2; border-radius: inherit; }
+.mx-gl-hero .gl-hero-scrim { z-index: -1; }
+.mx-gl-coverbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--text-color); cursor: pointer; background: color-mix(in srgb, var(--card-bg) 72%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.mx-gl-coverbtn:active { background: var(--mx-press); }
+body[data-device='phone'] .gl-cp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-device='phone'] .gl-cp-item { min-height: 44px; }
+body[data-device='phone'] .gl-cp-pos input { height: 44px; }
+body[data-device='phone'] .gl-cp-foot { flex-wrap: wrap; }
+body[data-device='phone'] .gl-cp-foot .tk-btn { min-height: 44px; }

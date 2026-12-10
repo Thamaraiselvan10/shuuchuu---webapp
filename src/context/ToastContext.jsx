@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useCallback, useEffect, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { setToastHandler, UNDO_MS } from '../utils/undo';
+import { play as playSound } from '../services/sound';
 import './toast.css';
 
 const ToastContext = createContext();
@@ -71,6 +72,7 @@ export const ToastProvider = ({ children }) => {
     // Used for "Undo" toasts instead of confirmation dialogs (utils/undo.js).
     const showToast = useCallback((message, type = 'info', options = {}) => {
         const id = uuidv4();
+        if (type === 'error') playSound('error'); // UI-5: a low soft thud, rarely
         const action = options.action || null;
         const duration = options.duration || (action ? UNDO_MS : DEFAULT_MS);
         setToasts(prev => [...prev.slice(-3), { id, message, type, action, duration }]);

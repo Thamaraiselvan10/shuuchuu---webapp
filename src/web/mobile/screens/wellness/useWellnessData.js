@@ -1,8 +1,8 @@
-// MIRRORS src/pages/Wellness.jsx @ 114133f
+// MIRRORS src/pages/Wellness.jsx @ 0102ed4
 // WEB-ONLY. Wellness state + handlers for the phone screens. Same services (wellnessService, diaryService, diaryVault) and the same
 // synced keys (wellness_checkin, wellness_tried) as the desktop page. No new keys.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import { useSettings } from '../../../../context/SettingsContext';
 import { useTasks } from '../../../../context/TasksContext';
 import { useHabits } from '../../../../context/HabitsContext';
@@ -34,7 +34,7 @@ export function useWellnessData() {
     const nav = useMobileNav();
     const frame = useFrame();
     const { settings, updateSettings } = useSettings();
-    const { addTask } = useTasks();
+    const { tasks, addTask, updateTask } = useTasks();
     const { createHabit } = useHabits();
     const { showToast } = useToast();
     const cfg = settings.wellness;
@@ -48,6 +48,7 @@ export function useWellnessData() {
     const [diaryLocked, setDiaryLocked] = useState(true);
     const [player, setPlayer] = useState(null);
     const [routineOpen, setRoutineOpen] = useState(false);
+    const routineReturn = useRef(false); // WELL-5: breathing started from the routine returns to it
     const [states, setStates] = useState({});
     const [shelf, setShelf] = useState('all');
     const [cat, setCat] = useState('All');
@@ -97,7 +98,10 @@ export function useWellnessData() {
         }
         setPlayer(null);
         await load();
+        if (routineReturn.current) { routineReturn.current = false; setRoutineOpen(true); }
     };
+    const closePlayer = () => { setPlayer(null); if (routineReturn.current) { routineReturn.current = false; setRoutineOpen(true); } };
+    const breatheFromRoutine = () => { routineReturn.current = true; setRoutineOpen(false); setPlayer(PRACTICES['478']); };
 
     /* ---------- Library ---------- */
 
@@ -149,15 +153,9 @@ export function useWellnessData() {
         write('wellness_tried', next);
     };
 
-    const planTomorrow = async (titles) => {
-        const tomorrow = dayKey(addDays(new Date(), 1));
-        for (const t of titles) await addTask({ title: t, category: 'Inbox', priority: 1, focus_date: tomorrow });
-        showToast(`${titles.length} thing${titles.length === 1 ? '' : 's'} saved for tomorrow`, 'success');
-    };
-
     return {
         ready, cfg, settings, checkin, setCheckin, today, diaryMood, wind, suggestion, canSaveGratitude, player, setPlayer, routineOpen, setRoutineOpen,
         states, shelf, setShelf, cat, setCat, q, setQ, tried, categories, list, continueCount, savedCount, setBreaks, setWind,
-        finishPractice, bookmark, saveProgress, tryAction, planTomorrow, load,
+        finishPractice, bookmark, saveProgress, tryAction, load, tasks, addTask, updateTask, closePlayer, breatheFromRoutine,
     };
 }

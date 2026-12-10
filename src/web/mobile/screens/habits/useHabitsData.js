@@ -1,45 +1,28 @@
-// MIRRORS src/pages/Habits.jsx @ 114133f
+// MIRRORS src/pages/Habits.jsx @ 0102ed4
 // Habits home logic for phones and tablets: same contexts, services and storage keys (habits_intro_seen,
 // habits_ideas_collapsed, habits_cards_hidden, habits_open_lists) as the desktop page. Presentation: HabitsBody.jsx.
 import { useEffect, useMemo, useState } from 'react';
-import { startOfWeek, format, getDay } from 'date-fns';
+import { startOfWeek, format, getDay, addDays } from 'date-fns';
 import { useHabits } from '../../../../context/HabitsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useCelebration } from '../../../../context/CelebrationContext';
-import { useSettings } from '../../../../context/SettingsContext';
-import { TIME_OF_DAY, dayKey, milestoneFor, strugglingHabits } from '../../../../utils/habitInsights';
+import { TIME_OF_DAY, dayKey, milestoneFor, scheduleOf, strugglingHabits } from '../../../../utils/habitInsights';
 import { readPref, writePref } from '../../../../services/syncedStore';
+import { play as playSound } from '../../../../services/sound';
 import { haptic } from '../../lib/haptics';
 
 const read = readPref;
 const write = (key, value) => writePref(key, value, key === 'habits_cards_hidden' ? {} : undefined);
 
-/** Short, soft "pop" for a check-in (respects the sound setting). */
-const playPop = (settings) => {
-    if (settings && settings.soundEnabled === false) return;
-    try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
-        const ctx = new Ctx();
-        const vol = Math.min(0.2, 0.25 * (settings?.soundVolume ?? 0.5));
-        [[660, 0], [990, 0.07]].forEach(([freq, at]) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.value = freq;
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            const t = ctx.currentTime + at;
-            gain.gain.setValueAtTime(0, t);
-            gain.gain.linearRampToValueAtTime(vol, t + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-            osc.start(t);
-            osc.stop(t + 0.25);
-        });
-        setTimeout(() => ctx.close(), 600);
-    } catch {
-        // audio unavailable
+// HABIT-8: "Next: Thu" for a habit that is not due today.
+export const nextDueLabel = (h) => {
+    const s = scheduleOf(h);
+    if (s.type === 'weekly') return null;
+    for (let i = 1; i <= 7; i++) {
+        const d = addDays(new Date(), i);
+        if (s.days.has(getDay(d))) return `Next: ${format(d, 'EEE')}`;
     }
+    return null;
 };
 
 export const currentPeriod = () => {
@@ -57,7 +40,6 @@ export const freshStartLine = () => {
 export function useHabitsData() {
     const { showToast } = useToast();
     const { triggerCelebration } = useCelebration();
-    const { settings } = useSettings() || {};
     const {
         habits, allHabits, loading, createHabit, updateHabit, setHabitLog,
         pauseHabit, resumeHabit, unarchiveHabit, archiveHabit,
@@ -115,7 +97,6 @@ export function useHabitsData() {
     const check = async (h, kind = 'done') => {
         const before = h.stats;
         await setHabitLog(h.id, new Date(), kind);
-        playPop(settings);
         haptic('tick');
         flash(h.id);
 
@@ -123,6 +104,8 @@ export function useHabitsData() {
         const newStreak = before.unit === 'day' ? before.streak + 1 : before.streak + (weekCompletes ? 1 : 0);
         const milestone = (before.unit === 'day' || weekCompletes) ? milestoneFor(newStreak, before.unit) : null;
         const othersLeft = countable.filter(x => x.id !== h.id && !x.completedToday).length;
+        // UI-5: the celebration plays its own sound (milestone chord, or the four-note run for a full day).
+        if (!milestone && !(othersLeft === 0 && countable.length > 1)) playSound('habitCheck');
 
         if (milestone) {
             triggerCelebration('habit_milestone', `${h.title}: ${milestone}`);
@@ -138,7 +121,7 @@ export function useHabitsData() {
     const more = async (h) => {
         if (!h.completedToday) return check(h, 'more');
         await setHabitLog(h.id, new Date(), 'more');
-        playPop(settings);
+        playSound('habitCheck');
         flash(h.id);
         showToast(h.full_version ? `Did more: ${h.full_version} 💪` : 'Did more today 💪', 'success');
         return undefined;

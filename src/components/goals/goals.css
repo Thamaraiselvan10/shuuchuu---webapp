@@ -774,10 +774,46 @@ button.gl-horizon { cursor: pointer; }
     display: flex;
     list-style: none;
     margin: 0;
-    padding: 14px 8px 10px;
+    padding: 14px 8px 12px;
     overflow-x: auto;
-    scrollbar-width: thin;
 }
+/* UI-6: edge fades and arrows show only on the side that can still scroll. */
+.gl-jp-scroller { position: relative; }
+.gl-jp-scroller::before, .gl-jp-scroller::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 10px;
+    width: 40px;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity .2s ease;
+}
+.gl-jp-scroller::before { left: 0; background: linear-gradient(to right, var(--card-bg), transparent); }
+.gl-jp-scroller::after { right: 0; background: linear-gradient(to left, var(--card-bg), transparent); }
+.gl-jp-scroller.has-left::before, .gl-jp-scroller.has-right::after { opacity: 1; }
+.gl-jp-arrow {
+    position: absolute;
+    top: 22px;
+    z-index: 3;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--gl-line-strong);
+    background: var(--card-elevated);
+    color: var(--text-color);
+    box-shadow: var(--gl-shadow);
+    cursor: pointer;
+}
+.gl-jp-arrow.is-left { left: 6px; }
+.gl-jp-arrow.is-right { right: 6px; }
+.gl-jp-arrow:hover { border-color: var(--gl-c); color: var(--gl-c); }
+.gl-jp-arrow:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .gl-jp-scroller::before, .gl-jp-scroller::after { transition: none; } }
 .gl-jp-item {
     position: relative;
     flex: 1 0 150px;
@@ -983,17 +1019,21 @@ button.gl-horizon { cursor: pointer; }
 .gl-mini-select option { background: var(--card-elevated); color: var(--text-color); }
 .gl-mini-select:hover, .gl-mini-date:hover { border-color: var(--gl-line-strong); }
 .gl-mini-select.has-value, .gl-mini-date.has-value { background: var(--gl-track); color: var(--text-color); }
-.gl-step:not(:hover) .gl-mini-select:not(.has-value),
-.gl-step:not(:hover) .gl-mini-date:not(.has-value) { opacity: 0; }
-.gl-mini-date { position: relative; display: inline-flex; align-items: center; }
-.gl-mini-date input {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    cursor: pointer;
-    width: 100%;
+.gl-step:not(:hover) .gl-mini-select:not(.has-value):not([aria-expanded="true"]):not(:focus-visible),
+.gl-step:not(:hover) .gl-mini-date:not(.has-value):not([aria-expanded="true"]):not(:focus-visible) { opacity: 0; }
+/* GOAL-4: the step due date is the shared DateTimePicker trigger, shrunk to the same quiet chip as the estimate. */
+button.dtp-trigger.gl-mini-date {
+    min-height: 24px; height: 24px; padding: 0 8px; gap: 5px; border-radius: 7px;
+    border: 1px solid transparent; background: transparent; color: var(--text-muted);
+    font-size: 12px; font-weight: 600;
 }
-.gl-mini-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+button.dtp-trigger.gl-mini-date svg { width: 12px; height: 12px; }
+button.dtp-trigger.gl-mini-date.has-value { background: var(--gl-track); color: var(--text-color); }
+button.dtp-trigger.gl-mini-date:hover { border-color: var(--gl-line-strong); }
+/* The estimate chip is an ActionMenu trigger (a button), or a small minutes field for Custom. */
+button.gl-mini-select { display: inline-flex; align-items: center; }
+.gl-mini-num { width: 64px; text-align: center; cursor: text; }
+button.dtp-trigger.gl-date { min-height: 30px; height: 30px; }
 
 .gl-step-assignee { display: inline-flex; }
 
@@ -1131,4 +1171,126 @@ button.gl-horizon { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
     .gl-track span.is-current::after, .gl-jp-item.is-current .gl-jp-dot { animation: none; }
     .gl-card, .gl-card:hover { transition: none; transform: none; }
+}
+/* ==========================================================================
+   GOAL-5: goal covers. Scenes are drawn in GoalCover.jsx; colours come from these tokens, which follow the
+   theme (light/dark) and the accent colour (--primary-color).
+   ========================================================================== */
+.gl-cv {
+    --cv-sky1: color-mix(in srgb, var(--primary-color) 16%, #0b1220);
+    --cv-sky2: color-mix(in srgb, var(--primary-color) 30%, #1b2742);
+    --cv-glow: color-mix(in srgb, var(--primary-color) 38%, #d99a6c);
+    --cv-sun: #f4d6a0;
+    --cv-l1: color-mix(in srgb, var(--primary-color) 26%, #2c3d60);
+    --cv-l2: color-mix(in srgb, var(--primary-color) 20%, #22324f);
+    --cv-l3: color-mix(in srgb, var(--primary-color) 14%, #182439);
+    --cv-l4: color-mix(in srgb, var(--primary-color) 9%, #0f1829);
+    --cv-water: color-mix(in srgb, var(--primary-color) 34%, #243c60);
+    --cv-leaf: color-mix(in srgb, var(--primary-color) 16%, #3f8a5e);
+    --cv-leaf2: color-mix(in srgb, var(--primary-color) 14%, #6cb488);
+    --cv-path: #f1dcb0;
+    --cv-cloud: color-mix(in srgb, var(--primary-color) 12%, #b9c6dd);
+    --cv-n1: #070b18;
+    --cv-n2: color-mix(in srgb, var(--primary-color) 22%, #141c3e);
+    --cv-n3: color-mix(in srgb, var(--primary-color) 30%, #2a3566);
+    --cv-nl1: color-mix(in srgb, var(--primary-color) 12%, #1a2347);
+    --cv-nl2: color-mix(in srgb, var(--primary-color) 8%, #121935);
+    --cv-nl3: color-mix(in srgb, var(--primary-color) 5%, #0b1024);
+    --cv-paper: color-mix(in srgb, var(--primary-color) 7%, #2b2d31);
+    --cv-paper2: color-mix(in srgb, var(--primary-color) 12%, #25272b);
+    --cv-ink: #ffffff;
+    --cv-d0: color-mix(in srgb, var(--primary-color) 10%, #7a5a45);
+    --cv-d1: color-mix(in srgb, var(--primary-color) 10%, #6e5340);
+    --cv-d2: color-mix(in srgb, var(--primary-color) 9%, #5a4436);
+    --cv-d3: color-mix(in srgb, var(--primary-color) 8%, #47362d);
+    --cv-d4: color-mix(in srgb, var(--primary-color) 7%, #342922);
+    display: block;
+}
+[data-theme='light'] .gl-cv {
+    --cv-sky1: color-mix(in srgb, var(--primary-color) 14%, #fcf8ef);
+    --cv-sky2: color-mix(in srgb, var(--primary-color) 24%, #f4ead8);
+    --cv-glow: color-mix(in srgb, var(--primary-color) 14%, #fbd8a4);
+    --cv-sun: #fff0cc;
+    --cv-l1: color-mix(in srgb, var(--primary-color) 30%, #e2e9f0);
+    --cv-l2: color-mix(in srgb, var(--primary-color) 40%, #c6d4e0);
+    --cv-l3: color-mix(in srgb, var(--primary-color) 50%, #a3b9c9);
+    --cv-l4: color-mix(in srgb, var(--primary-color) 58%, #7b97ab);
+    --cv-water: color-mix(in srgb, var(--primary-color) 38%, #d3e3ef);
+    --cv-leaf: color-mix(in srgb, var(--primary-color) 10%, #79bb8a);
+    --cv-leaf2: color-mix(in srgb, var(--primary-color) 8%, #a9d8b2);
+    --cv-path: #fff6df;
+    --cv-cloud: #ffffff;
+    --cv-n1: color-mix(in srgb, var(--primary-color) 40%, #3b4778);
+    --cv-n2: color-mix(in srgb, var(--primary-color) 30%, #6c78ad);
+    --cv-n3: color-mix(in srgb, var(--primary-color) 22%, #a3add6);
+    --cv-nl1: color-mix(in srgb, var(--primary-color) 24%, #4b5a96);
+    --cv-nl2: color-mix(in srgb, var(--primary-color) 22%, #38467d);
+    --cv-nl3: color-mix(in srgb, var(--primary-color) 20%, #2a3566);
+    --cv-paper: color-mix(in srgb, var(--primary-color) 6%, #f7f1e3);
+    --cv-paper2: color-mix(in srgb, var(--primary-color) 14%, #efe6d2);
+    --cv-ink: #3a3328;
+    --cv-d0: #f6d7a6;
+    --cv-d1: color-mix(in srgb, var(--primary-color) 8%, #ecc890);
+    --cv-d2: color-mix(in srgb, var(--primary-color) 8%, #e0b27a);
+    --cv-d3: color-mix(in srgb, var(--primary-color) 8%, #cf9a64);
+    --cv-d4: color-mix(in srgb, var(--primary-color) 8%, #b9824f);
+}
+
+.gl-cover-art { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: var(--gl-track); }
+.gl-cover-art > svg, .gl-cover-art > img { width: 100%; height: 100%; display: block; object-fit: cover; user-select: none; }
+.gl-cover-art::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.14)); }
+
+/* The cover is the background of the goal header card. The scrim follows the theme (it is made of --card-bg),
+   so the icon, title, why and chips stay readable in light and dark. */
+.gl-hero.has-cover { position: relative; overflow: hidden; isolation: isolate; min-height: 176px; }
+.gl-hero.has-cover > .gl-cover-art { z-index: -2; border-radius: inherit; }
+.gl-hero-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        linear-gradient(90deg, color-mix(in srgb, var(--card-bg) 90%, transparent) 0%, color-mix(in srgb, var(--card-bg) 70%, transparent) 50%, color-mix(in srgb, var(--card-bg) 26%, transparent) 100%),
+        linear-gradient(0deg, color-mix(in srgb, var(--card-bg) 40%, transparent), transparent 55%);
+}
+.gl-hero.has-cover .gl-hero-actions .tk-btn-ghost,
+.gl-hero.has-cover .gl-hero-actions .tk-icon-btn {
+    background: color-mix(in srgb, var(--card-bg) 72%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+/* Slim crop on the goal card */
+.gl-card-band { position: relative; height: 84px; padding: 0 16px; align-items: flex-end; background: none; }
+.gl-card-band .gl-cover-art { border-radius: 17px 17px 0 0; }
+.gl-card-band .gl-card-emoji { position: relative; z-index: 1; }
+.gl-card-menu { position: absolute; top: 10px; right: 10px; z-index: 1; display: inline-flex; }
+.gl-card-menu .tk-icon-btn {
+    background: color-mix(in srgb, var(--card-bg) 70%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border-radius: 10px;
+}
+
+/* Picker */
+.gl-cp { display: flex; flex-direction: column; gap: 16px; }
+.gl-cp-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.gl-cp-item { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--text-color); text-align: left; cursor: pointer; }
+.gl-cp-thumb { position: relative; display: block; aspect-ratio: 16 / 7; border-radius: 12px; overflow: hidden; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--gl-line-strong); transition: transform 0.18s var(--gl-ease), box-shadow 0.18s ease; }
+.gl-cp-thumb svg { width: 100%; height: 100%; display: block; }
+.gl-cp-item:hover .gl-cp-thumb { transform: translateY(-2px); }
+.gl-cp-item:focus-visible .gl-cp-thumb { box-shadow: 0 0 0 3px var(--primary-color); }
+.gl-cp-item.is-on .gl-cp-thumb { box-shadow: 0 0 0 2px var(--primary-color); }
+.gl-cp-check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--primary-color); color: #fff; }
+.gl-cp-name { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.gl-cp-item.is-on .gl-cp-name { color: var(--text-color); }
+.gl-cp-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.gl-cp-preview { aspect-ratio: 16 / 5; border-radius: 14px; overflow: hidden; background: var(--gl-track); }
+.gl-cp-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gl-cp-pos { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.gl-cp-pos input { width: 100%; accent-color: var(--primary-color); }
+
+@media (prefers-reduced-motion: reduce) {
+    .gl-cp-thumb { transition: none; }
+    .gl-cp-item:hover .gl-cp-thumb { transform: none; }
 }

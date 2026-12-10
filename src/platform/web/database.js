@@ -280,6 +280,10 @@ export class DatabaseManager {
             { name: 'color', type: 'TEXT' },
             { name: 'start_date', type: 'TEXT' },
             { name: 'achieved_at', type: 'TEXT' },
+            // GOAL-5: cover banner. NULL = the default cover picked from the goal id; 'preset:<id>' or a small image data URL.
+            // cover_pos is the vertical focal point (0-100) for an uploaded image. Both sync.
+            { name: 'cover', type: 'TEXT' },
+            { name: 'cover_pos', type: 'INTEGER' },
         ].forEach(col => {
             try {
                 this.db.run(`ALTER TABLE goals ADD COLUMN ${col.name} ${col.type}`);
@@ -635,7 +639,8 @@ this.runOnce('calendar-events-from-tasks', () => {
         { table: 'notes', key: ['id'] }, { table: 'labels', key: ['id'] },
         { table: 'note_labels', key: ['note_id', 'label_id'] }, { table: 'note_links', key: ['id'] },
         { table: 'stickers', key: ['id'] },
-        { table: 'diary_entries', key: ['id'] }, { table: 'diary_vault', key: ['id'] },
+        // DIARY-8: the vault comes BEFORE the entries so a pull judges the vault against the entries this device had before the pull
+        { table: 'diary_vault', key: ['id'] }, { table: 'diary_entries', key: ['id'] },
         { table: 'wellness_log', key: ['id'] }, { table: 'article_state', key: ['article_id'] },
         { table: 'reward_ledger', key: ['id'] }, { table: 'reward_badges', key: ['badge_id'] },
         { table: 'reward_meta', key: ['key'] }, { table: 'app_meta', key: ['key'] },

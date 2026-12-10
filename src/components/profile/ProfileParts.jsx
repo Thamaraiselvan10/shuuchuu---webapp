@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { Pencil, SlidersHorizontal, Clock, Repeat, CalendarDays, Heart, Lock, Users, Target, Trophy, User } from 'lucide-react';
 import { level, monthMarks, fmtHours } from '../../utils/profileInsights';
+import FaceAvatar from '../Avatar';
+import { BadgeEmblem } from '../momentum/BadgeEmblem';
 
 /* ---------- Avatar ---------- */
 
@@ -10,9 +12,9 @@ export const Avatar = ({ profile, size = 120, ring = true }) => {
     return (
         <span className={`pf-avatar ${ring ? 'has-ring' : ''}`} style={{ width: size, height: size }}>
             <span className={`pf-avatar-inner gl-c-${profile.color || 'blue'}`}>
-                {profile.photo
-                    ? <img src={profile.photo} alt="" />
-                    : (initial ? <span style={{ fontSize: size * 0.42 }}>{initial}</span> : <User size={size * 0.4} />)}
+                <FaceAvatar value={profile.photo}>
+                    {initial ? <span style={{ fontSize: size * 0.42 }}>{initial}</span> : <User size={size * 0.4} />}
+                </FaceAvatar>
             </span>
         </span>
     );
@@ -223,7 +225,7 @@ export const SoonSlots = ({ shelf = [], total = 0, onOpenMomentum }) => (
                 <Trophy size={18} />
                 <strong>Achievements {shelf.length ? <span className="pf-count">{shelf.length} of {total}</span> : null}</strong>
                 <div className="pf-shelf" aria-hidden="true">
-                    {[0, 1, 2, 3, 4].map(i => <span key={i}>{shelf[i] ? <em>{shelf[i].art}</em> : <Lock size={13} />}</span>)}
+                    {[0, 1, 2, 3, 4].map(i => <span key={i}>{shelf[i] ? <em><BadgeEmblem id={shelf[i].id} size={15} /></em> : <Lock size={13} />}</span>)}
                 </div>
                 <p>Your collectible cards from Momentum. Friends will see this shelf in phase two.</p>
                 {onOpenMomentum && <button type="button" className="tk-btn tk-btn-ghost" onClick={onOpenMomentum}>Open your collection</button>}

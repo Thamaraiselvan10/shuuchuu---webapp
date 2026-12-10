@@ -168,3 +168,21 @@ body:has(.mx-mo-game) .toast-container { top: calc(var(--sa-t) + 72px) !importan
 .mx-mo .mo-card { padding: 16px; }
 .mx-mo .mo-place-art { height: 120px; }
 .mx-mo .tk-btn { min-height: 44px; }
+
+/* ---------- Badge collection filters and the "since last time" reveal (MOM-2, MOM-8): 44px targets ---------- */
+.mx-mo .mo-seg button, .mx-mo .mo-chip { min-height: 44px; }
+.mx-mo .mo-seg { max-width: 100%; }
+.mx-mo .mo-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.mx-mo .mo-chips::-webkit-scrollbar { display: none; }
+.mx-mo .mo-next-row { overflow-x: auto; scrollbar-width: none; }
+.mx-mo .mo-next-item { min-height: 44px; }
+body[data-device='phone'] .mo-reveal-back { padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+body[data-device='phone'] .mo-reveal { box-sizing: border-box; max-height: calc(100dvh - 24px); padding: 18px 16px 16px; }
+body[data-device='phone'] .mo-reveal button { min-height: 44px; }
+
+/* ---------- Garden basket (GAME-6) ---------- */
+.mx-mo-basket-head { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+.mx-mo-row.is-rare { border-color: color-mix(in srgb, #e8b23a 55%, transparent); }
+.mx-mo-rare-mark { margin-left: 6px; color: #d99a1c; vertical-align: -1px; }
+.mx-mo-vase { min-width: 104px; max-width: 128px; height: auto; padding: 8px 10px; white-space: normal; text-align: center; line-height: 1.25; font-size: 13px; }
+.mx-mo-section svg { vertical-align: -1px; margin-right: 4px; }

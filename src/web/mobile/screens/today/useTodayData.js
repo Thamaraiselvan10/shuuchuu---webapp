@@ -1,5 +1,5 @@
 // WEB-ONLY. All the state and handlers of the Today (Dashboard) page, for the phone card stack.
-// MIRRORS src/pages/Dashboard.jsx @ 114133f
+// MIRRORS src/pages/Dashboard.jsx @ 0102ed4
 // Same contexts, services and keys as the desktop page (wellness_checkin, dashboardWidgets, dashboardOrder, day_closed...).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

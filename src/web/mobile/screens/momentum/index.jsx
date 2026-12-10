@@ -3,7 +3,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
-import { Lock, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import Screen from '../../components/Screen';
 import EmptyHero from '../../components/EmptyHero';
 import { Sheet } from '../../components/Sheet';
@@ -12,6 +12,8 @@ import { ECONOMY, RARITY, badgeProgress } from '../../../../utils/rewardRules';
 import {
     ActivityLog, BadgeShelf, CoinsCard, HowItWorks, LevelCard, PlacesSection, Quests, RewardTimeline, StreakCard, WelcomeBack,
 } from '../../../../components/momentum/MomentumParts';
+import { BadgeEmblem } from '../../../../components/momentum/BadgeEmblem';
+import Reveal from '../../../../components/momentum/Reveal';
 import '../../../../components/tasks/tasks.css';
 import '../../../../components/goals/goals.css';
 import '../../../../components/momentum/momentum.css';
@@ -30,7 +32,7 @@ function BadgeSheet({ badge, stats, unlocked, onClose }) {
                     <div className={`mo-badge is-${badge.rarity} ${unlocked ? 'is-unlocked' : 'is-locked'} is-large`}>
                         <span className="mo-badge-frame">
                             <span className="mo-badge-rarity">{RARITY[badge.rarity].label}</span>
-                            <span className="mo-badge-art" aria-hidden="true">{unlocked ? badge.art : <Lock size={34} />}</span>
+                            <span className="mo-badge-art" aria-hidden="true"><BadgeEmblem id={badge.id} size={58} /></span>
                             <span className="mo-badge-name">{badge.name}</span>
                         </span>
                     </div>
@@ -70,15 +72,15 @@ export default function MomentumScreen() {
             <div className="mo-page mx-mo-stack">
                 {d.showWelcome && <WelcomeBack entry={d.welcome} onClose={d.hideWelcome} />}
 
-                <LevelCard level={d.level} />
+                <LevelCard level={d.level} xpToday={d.xpToday} nextBadge={d.nextBadge} />
 
                 <div className="mx-mo-snap" role="group" aria-label="Coins and streak">
                     <div className="mx-mo-snap-item">
-                        <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace} />
+                        <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace} goal={d.coinGoal} />
                     </div>
                     <div className="mx-mo-snap-item">
                         <StreakCard streak={state.stats.showUpStreak} best={state.stats.bestShowUpStreak} freezes={state.freezes}
-                            pendingFreeze={state.pendingFreeze} balance={state.balance} busy={d.busy === 'streak-freeze'}
+                            activeDays={state.stats.activeDays} pendingFreeze={state.pendingFreeze} balance={state.balance} busy={d.busy === 'streak-freeze'}
                             onBuyFreeze={() => d.buy({ id: 'streak-freeze', name: 'Streak freeze' })} />
                     </div>
                 </div>
@@ -97,6 +99,7 @@ export default function MomentumScreen() {
 
                 <HowItWorks startedAt={state.startedAt} />
             </div>
+            {d.showReveal && <Reveal beats={d.reveal} state={state} persist={d.persistBeat} onDone={d.revealDone} />}
             <BadgeSheet badge={badge} stats={state.stats} unlocked={badge ? state.badges[badge.id] : null} onClose={() => setBadge(null)} />
         </Screen>
     );

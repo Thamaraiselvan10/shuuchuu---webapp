@@ -19,6 +19,21 @@ const Highlight = ({ text, q }) => {
     return <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 };
 
+/** NOTE-9: a long address in a preview shows as its domain plus an ellipsis; the full address is the tooltip. */
+const URL_RE = /(https?:\/\/[^\s<>"']+)/g;
+const shortUrl = (u) => {
+    try {
+        const x = new URL(u);
+        const host = x.hostname.replace(/^www\./, '');
+        return x.pathname.length > 1 || x.search || x.hash ? `${host}…` : host;
+    } catch { return u.length > 28 ? `${u.slice(0, 27)}…` : u; }
+};
+const Preview = ({ text, q }) => text.split(URL_RE).map((part, i) => (
+    i % 2 === 1
+        ? <span key={i} className="nt-url" title={part}>{shortUrl(part.replace(/[.,;:!?)\]]+$/, ''))}</span>
+        : <Highlight key={i} text={part} q={q} />
+));
+
 function LabelChip({ label, count, active, onClick, onMenu }) {
     const lp = useLongPress(onMenu);
     return <Chip active={active} icon={<Tag size={14} />} count={count || undefined} onClick={onClick} {...lp}>{label.name}</Chip>;
@@ -35,7 +50,7 @@ function NoteBody({ n, labels, q }) {
                 <span className="mx-nt-title-line"><Highlight text={n.title || 'Untitled'} q={q} /></span>
                 <span className="mx-nt-date">{ago(n.updated_at)}</span>
             </span>
-            {n.plain_text ? <span className="mx-nt-snip"><Highlight text={snippet(n.plain_text, q)} q={q} /></span>
+            {n.plain_text ? <span className="mx-nt-snip"><Preview text={snippet(n.plain_text, q)} q={q} /></span>
                 : img ? <img className="mx-nt-img" src={img} alt="" loading="lazy" /> : <span className="mx-nt-snip is-empty">No text</span>}
             {chips.length > 0 && <span className="mx-nt-labels">{chips.map((l) => <span key={l.id}>{l.name}</span>)}</span>}
         </>
@@ -78,7 +93,7 @@ function NoteCard({ n, data, ui, onOpen, selected }) {
             {n.pinned ? <Pin size={14} className="mx-nt-card-pin" aria-label="Pinned" /> : null}
             {img && <img src={img} alt="" className="mx-nt-card-img" loading="lazy" />}
             <strong className="mx-nt-card-title"><Highlight text={n.title || 'Untitled'} q={q} /></strong>
-            {n.plain_text && <span className="mx-nt-card-text">{snippet(n.plain_text, q, 200)}</span>}
+            {n.plain_text && <span className="mx-nt-card-text"><Preview text={snippet(n.plain_text, q, 200)} q={q} /></span>}
             <span className="mx-nt-card-foot">
                 {n.labelIds.map((id) => data.labels.find((l) => l.id === id)).filter(Boolean).slice(0, 2).map((l) => <span key={l.id} className="mx-nt-card-label">{l.name}</span>)}
                 <span className="mx-nt-card-date">{ago(n.updated_at)}</span>

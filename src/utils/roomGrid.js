@@ -1,4 +1,4 @@
-import { ROOM_ITEM } from '../data/roomItems';
+import { roomItem } from '../data/roomItems';
 
 /*
  * Cozy room grid rules (GAME-1). Pure: no React, no three.js.
@@ -43,7 +43,7 @@ export const canPlace = ({ item, x, z, rot, placed, expanded, ignoreId }) => {
         if (wall === 'back' && (z !== 0 || x < 0 || x >= width || (expanded && x === DIVIDER_X))) return { ok: false, reason: 'Paintings hang on a wall' };
         if (wall === 'left' && (x !== 0 || z < 0 || z >= ROOM_DEPTH)) return { ok: false, reason: 'Paintings hang on a wall' };
         if (wall === 'left' && WINDOW_SLOTS.includes(z)) return { ok: false, reason: 'That spot is the window' };
-        const taken = placed.some(p => p.id !== ignoreId && ROOM_ITEM[p.item_id]?.layer === 'wall'
+        const taken = placed.some(p => p.id !== ignoreId && roomItem(p.item_id)?.layer === 'wall'
             && (p.rot === 1 ? 'left' : 'back') === wall && (wall === 'back' ? p.x === x : p.z === z));
         return taken ? { ok: false, reason: 'Something already hangs there' } : { ok: true, reason: '' };
     }
@@ -55,11 +55,11 @@ export const canPlace = ({ item, x, z, rot, placed, expanded, ignoreId }) => {
         if (expanded && (cx === DIVIDER_X) && !(cz >= 2 && cz <= 3)) return { ok: false, reason: 'That\'s the wall between rooms' };
     }
     const sameLayer = (p) => {
-        const l = ROOM_ITEM[p.item_id]?.layer;
+        const l = roomItem(p.item_id)?.layer;
         return item.layer === 'rug' ? l === 'rug' : l === 'floor';
     };
     const blocked = new Set();
-    placed.filter(p => p.id !== ignoreId && sameLayer(p)).forEach(p => cellsOf(ROOM_ITEM[p.item_id], p.x, p.z, p.rot).forEach(c => blocked.add(c)));
+    placed.filter(p => p.id !== ignoreId && sameLayer(p)).forEach(p => cellsOf(roomItem(p.item_id), p.x, p.z, p.rot).forEach(c => blocked.add(c)));
     if (cells.some(c => blocked.has(c))) return { ok: false, reason: 'Something is in the way' };
     return { ok: true, reason: '' };
 };

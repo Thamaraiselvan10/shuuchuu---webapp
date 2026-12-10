@@ -23,6 +23,7 @@ import RescheduleModal from '../components/tasks/RescheduleModal';
 import CategoryCard from '../components/tasks/CategoryCard';
 import NewTaskModal from '../components/tasks/NewTaskModal';
 import TaskDock from '../components/tasks/TaskDock';
+import QuickCapture from '../components/tasks/QuickCapture';
 
 const FOCUS_WINDOW_NAME = "Today's Focus";
 import {
@@ -62,7 +63,7 @@ const parseCategories = (raw) => {
 const Tasks = () => {
     const {
         tasks, completions, loading, addTask, deleteTaskWithUndo, toggleTaskStatus, updateTask,
-        updateTaskStatus, updateTaskPriority, setTodayFocus, refreshTasks,
+        updateTaskStatus, updateTaskPriority, setTodayFocus, refreshTasks, deleteTask,
     } = useTasks();
     const { showToast } = useToast();
     const confirm = useConfirm();
@@ -148,6 +149,11 @@ const Tasks = () => {
     // When there are no categories yet, creating a task first asks for a category,
     // then continues to the task form.
     const [pendingTaskAfterCategory, setPendingTaskAfterCategory] = useState(null);
+
+    // TASK-9: the category quick capture adds to (last used, kept on this device).
+    const [captureCategory, setCaptureCategory] = useState(() => readStore('tasks_capture_category', ''));
+    const [captureWaitingForCategory, setCaptureWaitingForCategory] = useState(false);
+    const chooseCaptureCategory = (name) => { setCaptureCategory(name); writeStore('tasks_capture_category', name); };
 
     // New category form
     const [newCategory, setNewCategory] = useState({ name: '', icon: DEFAULT_CATEGORY_ICON, hue: null });
@@ -433,6 +439,34 @@ const Tasks = () => {
         }
     };
 
+    // TASK-9: one-line capture. Estimate stays "Not sure" unless the text says "for 1h". Undo removes the new task.
+    const handleQuickCapture = async ({ title, due, estimate, toFocus }) => {
+        const name = categories.some(c => c.name === captureCategory) ? captureCategory : categories[0]?.name;
+        if (!name) {
+            // D-19: a task needs a category. Ask for one; the text stays in the field.
+            setCaptureWaitingForCategory(true);
+            setIsNewCategoryModalOpen(true);
+            return false;
+        }
+        try {
+            const created = await addTask({
+                title,
+                category: name,
+                due_at: due ? due.toISOString() : null,
+                estimated_minutes: estimate || 0,
+                focus_date: toFocus ? dayKey() : null,
+                is_today_focus: toFocus ? 1 : 0,
+            });
+            showToast(toFocus ? `Added to today: ${truncate(title, 32)}` : `Added to ${name}: ${truncate(title, 32)}`, 'success', {
+                action: { label: 'Undo', onClick: () => deleteTask(created.id) },
+            });
+            return true;
+        } catch {
+            showToast('Could not save the task. Restart the app if this keeps happening.', 'error');
+            return false;
+        }
+    };
+
     // Small and reversible: delete at once, offer Undo (UI-1, TASK-1).
     const handleDeleteTask = (id) => deleteTaskWithUndo(id);
 
@@ -540,7 +574,11 @@ const Tasks = () => {
         setIsNewCategoryModalOpen(false);
         showToast('Category created!', 'success');
 
-        if (isNewTaskModalOpen) {
+        if (captureWaitingForCategory) {
+            // TASK-9: the capture field was waiting for a category; select it, the text is still there.
+            chooseCaptureCategory(category.name);
+            setCaptureWaitingForCategory(false);
+        } else if (isNewTaskModalOpen) {
             // Created from inside the task form: select it there.
             setTaskFormDefaults(prev => ({ ...prev, category: category.name }));
         } else if (pendingTaskAfterCategory) {
@@ -554,6 +592,7 @@ const Tasks = () => {
     const closeCategoryModal = () => {
         setIsNewCategoryModalOpen(false);
         setPendingTaskAfterCategory(null);
+        setCaptureWaitingForCategory(false);
     };
 
     // "..." buttons pass { rect }, right-clicks pass a point (UI-2).
@@ -684,6 +723,14 @@ const Tasks = () => {
                         <Plus size={16} /> New task
                     </button>
                 </header>
+
+                <QuickCapture
+                    categories={categories}
+                    category={captureCategory}
+                    onCategoryChange={chooseCaptureCategory}
+                    onSubmit={handleQuickCapture}
+                    onNewCategory={openNewCategory}
+                />
 
                 <div className="tk-top">
                     <TodayFocusPanel
@@ -1000,14 +1047,6 @@ const Tasks = () => {
 
                 .anime-input::placeholder {
                     color: var(--text-muted);
-                }
-
-                input[type="datetime-local"] {
-                    color-scheme: dark;
-                }
-
-                [data-theme='light'] input[type="datetime-local"] {
-                    color-scheme: light;
                 }
             `}</style>
         </div>

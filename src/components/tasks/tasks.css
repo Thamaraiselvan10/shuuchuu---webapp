@@ -1141,8 +1141,26 @@
 }
 
 .tk-chip { display: inline-flex; align-items: center; gap: 6px; }
-.tk-chips-scroll { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-.tk-chips-scroll .tk-chip { flex-shrink: 0; }
+/* TASK-11: category chooser (wrapping grid, about three rows, vertical scroll) */
+.tk-cat { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tk-cat-find {
+    display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px;
+    border: 1px solid var(--tk-line-strong); border-radius: 999px;
+    background: var(--card-bg); color: var(--text-muted);
+}
+.tk-cat-find:focus-within { border-color: var(--primary-color); }
+.tk-cat-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-color); font: inherit; font-size: 13px; }
+.tk-cat-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 6px;
+    max-height: 124px; overflow-y: auto; overflow-x: hidden; padding: 2px;
+}
+.tk-cat-cell { min-width: 0; justify-content: flex-start; }
+.tk-cat-cell > svg, .tk-cat-cell > span:not(.tk-cat-name) { flex-shrink: 0; }
+.tk-cat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-cat-none { grid-column: 1 / -1; font-size: 13px; color: var(--text-muted); padding: 6px 2px; }
+@media (max-width: 480px) {
+    .tk-cat-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+}
 
 .tk-segmented {
     display: inline-flex;
@@ -1477,3 +1495,36 @@
 @media (prefers-reduced-motion: reduce) {
     .tk-needdate-wrap:not(.is-quiet) .tk-needdate, .tk-attn-badge { animation: none; }
 }
+
+/* TASK-9: quick capture (same look as the Notes capture field) */
+.tk-capture {
+    display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; min-height: 42px;
+    border-radius: 12px; border: 1px dashed var(--border-color); color: var(--text-muted);
+    background: transparent; transition: border-color 0.15s ease, color 0.15s ease;
+}
+.tk-capture:focus-within { border-style: solid; border-color: var(--primary-color); color: var(--primary-color); }
+.tk-capture input {
+    flex: 1; min-width: 0; padding: 10px 0; border: none; background: transparent; color: var(--text-color);
+    font: inherit; font-size: 13.5px; outline: none; box-shadow: none;
+}
+.tk-capture input:focus, .tk-capture input:focus-visible { outline: none; box-shadow: none; }
+.tk-capture-hint { font-size: 12px; color: var(--primary-color); white-space: nowrap; padding: 3px 9px; border-radius: 999px; background: rgba(var(--primary-rgb), 0.12); }
+.tk-capture-cat {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px;
+    border: 1px solid var(--border-color); background: transparent; color: var(--text-color);
+    font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; max-width: 180px;
+}
+.tk-capture-cat:hover { background: rgba(var(--primary-rgb), 0.1); }
+.tk-capture-cat:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.tk-capture-keys { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+@media (max-width: 900px) { .tk-capture-keys { display: none; } }
+@media (prefers-reduced-motion: reduce) { .tk-capture { transition: none; } }
+
+/* NOTE-11: note count on a task */
+.tk-note-badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid transparent; background: rgba(var(--primary-rgb), 0.12); color: var(--primary-color);
+    font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; line-height: 1.5;
+}
+.tk-note-badge:hover { border-color: rgba(var(--primary-rgb), 0.5); }
+.tk-note-badge:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }

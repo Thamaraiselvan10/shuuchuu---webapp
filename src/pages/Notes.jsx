@@ -4,7 +4,7 @@ import { differenceInCalendarDays, format, formatDistanceToNowStrict, isToday, p
 import {
     Inbox, FileText, PenTool, Archive, Trash2, Tag, Plus, Search, LayoutList, LayoutGrid, Pin, PinOff, Palette, Link2,
     Maximize2, Minimize2, ArchiveRestore, RotateCcw, ArrowLeft, X, Keyboard, Mic, Sparkles, ChevronDown, Pencil, Check,
-    Target, CheckSquare, CalendarDays, CornerDownLeft,
+    Target, CheckSquare, CalendarDays, FileDown,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -14,13 +14,15 @@ import { useGoals } from '../context/GoalsContext';
 import { useSettings } from '../context/SettingsContext';
 import { noteService, captureToNote, htmlToText } from '../services/noteService';
 import { calendarService } from '../services/calendarService';
-import { onNotesChanged, setCaptureHotkey, capabilities } from '../platform';
+import { onNotesChanged, setCaptureHotkey, capabilities, exportPdf } from '../platform';
 import { goalStatus } from '../utils/goalInsights';
 import { NOTE_TEMPLATES, fillTemplate } from '../data/noteTemplates';
 import Modal from '../components/Modal';
 import NoteEditor from '../components/notes/NoteEditor';
 import SketchPad, { strokesToPng } from '../components/notes/SketchPad';
 import SortInbox from '../components/notes/SortInbox';
+import NoteColorPicker from '../components/notes/NoteColorPicker';
+import NoteTasksPanel from '../components/notes/NoteTasksPanel';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/notes/notes.css';
@@ -32,7 +34,6 @@ import '../components/notes/notes.css';
  */
 
 export const DEFAULT_CAPTURE_HOTKEY = 'CommandOrControl+Shift+Space';
-const NOTE_COLORS = ['', 'amber', 'coral', 'rose', 'violet', 'blue', 'teal', 'green', 'slate'];
 const SORTS = [{ id: 'edited', label: 'Last edited' }, { id: 'created', label: 'Created' }, { id: 'title', label: 'Title' }];
 const INBOX_NUDGE = 10;
 
@@ -55,6 +56,21 @@ const Highlight = ({ text, q }) => {
     if (i === -1) return text;
     return <>{text.slice(0, i)}<mark>{text.slice(i, i + q.length)}</mark>{text.slice(i + q.length)}</>;
 };
+
+/** NOTE-9: a long address in a preview shows as its domain plus an ellipsis; the full address is the tooltip. */
+const URL_RE = /(https?:\/\/[^\s<>"']+)/g;
+const shortUrl = (u) => {
+    try {
+        const x = new URL(u);
+        const host = x.hostname.replace(/^www\./, '');
+        return x.pathname.length > 1 || x.search || x.hash ? `${host}…` : host;
+    } catch { return u.length > 28 ? `${u.slice(0, 27)}…` : u; }
+};
+const Preview = ({ text, q }) => text.split(URL_RE).map((part, i) => (
+    i % 2 === 1
+        ? <span key={i} className="nt-url" title={part}>{shortUrl(part.replace(/[.,;:!?)\]]+$/, ''))}</span>
+        : <Highlight key={i} text={part} q={q} />
+));
 
 /** Snippet around the first match (or the start). */
 const snippet = (text, q, len = 120) => {
@@ -111,6 +127,7 @@ const Notes = () => {
     const { tasks, addTask } = useTasks();
     const { goals } = useGoals();
     const { settings, updateSettings } = useSettings();
+    const spell = settings.writing?.spellcheck === true; // NOTE-13
     const hotkey = settings.notes?.captureHotkey || DEFAULT_CAPTURE_HOTKEY;
 
     const [notes, setNotes] = useState([]);
@@ -126,7 +143,9 @@ const Notes = () => {
     const [capture, setCapture] = useState('');
     const [sortOpen, setSortOpen] = useState(null);       // { limit }
     const [linkOpen, setLinkOpen] = useState(false);
-    const [pop, setPop] = useState(null);                 // 'labels' | 'color' | 'new'
+    const [pdfBusy, setPdfBusy] = useState(false);
+    const [pop, setPop] = useState(null);                 // 'labels' | 'color' | 'tasks' | 'new'
+    const [selText, setSelText] = useState('');            // text selected in the note when Tasks was pressed (NOTE-11)
     const [saveState, setSaveState] = useState('saved');
     const [labelEdit, setLabelEdit] = useState(null);     // { id, name } | { id: null, name }
     const [resurfaceHidden, setResurfaceHidden] = useState(() => read('notes_resurface_hidden', null) === todayKey());
@@ -338,6 +357,19 @@ const Notes = () => {
         });
     };
 
+    /** NOTE-12: export the open note as a PDF (includes edits not yet auto-saved). */
+    const exportNotePdf = async (note) => {
+        setPdfBusy(true);
+        try {
+            const live = pending.current?.id === note.id ? { ...note, ...pending.current } : note;
+            const names = (note.labelIds || []).map(id => labels.find(l => l.id === id)?.name).filter(Boolean);
+            const { buildNotePdfHtml, notePdfName } = await import('../utils/notePdf'); // lazy: carries the PDF fonts
+            const res = await exportPdf({ html: await buildNotePdfHtml(live, names), suggestedName: notePdfName(live) });
+            if (res?.ok) showToast(res.path ? `Saved PDF to ${res.path}` : 'PDF ready', 'success');
+            else if (!res?.cancelled) showToast(res?.error || 'Could not create the PDF.', 'error');
+        } finally { setPdfBusy(false); }
+    };
+
     const archiveNote = async (note) => {
         await flush();
         await patchNote(note, { archived: note.archived ? 0 : 1, inbox: 0 });
@@ -357,6 +389,15 @@ const Notes = () => {
         if (task?.id) await noteService.addLink(selected.id, 'task', task.id);
         await load();
         showToast(`Sent to Tasks (Inbox): ${text}`, 'success');
+    };
+
+    // NOTE-11: make a task from this note and link it (note_links). Returns nothing; the panel closes its form.
+    const createTaskFromNote = async (data) => {
+        if (!selected) return;
+        const created = await addTask(data);
+        await noteService.addLink(selected.id, 'task', created.id);
+        await load();
+        showToast(`Task created and linked: ${data.title.length > 32 ? `${data.title.slice(0, 31)}…` : data.title}`, 'success');
     };
 
     const linkTo = async (type, id) => {
@@ -455,6 +496,7 @@ const Notes = () => {
     }).filter(Boolean);
 
     const backlinks = selected ? live.filter(n => n.id !== selected.id && (n.content || '').includes(`note://${selected.id}`)) : [];
+    const selectedTaskCount = selected ? selected.links.filter(l => l.target_type === 'task').length : 0;
     const editing = Boolean(selected);
     const showBoardGrid = layout === 'board' && !selected;
 
@@ -470,12 +512,12 @@ const Notes = () => {
             <li>
                 <button type="button" className={`nt-row ${selectedId === n.id ? 'is-on' : ''} ${n.color ? `nt-c gl-c-${n.color}` : ''}`} onClick={() => select(n.id)}>
                     <span className="nt-row-top">
-                        {n.pinned ? <Pin size={12} className="nt-row-pin" /> : null}
-                        {n.kind === 'sketch' && <PenTool size={12} className="nt-row-kind" />}
-                        <span className="nt-row-title"><Highlight text={n.title || 'Untitled'} q={search.trim()} /></span>
+                        <span className="nt-row-title" title={n.title || 'Untitled'}><Highlight text={n.title || 'Untitled'} q={search.trim()} /></span>
+                        {n.kind === 'sketch' && <PenTool size={12} className="nt-row-kind" aria-hidden="true" />}
+                        {n.pinned ? <Pin size={12} className="nt-row-pin" aria-label="Pinned" /> : null}
                         <span className="nt-row-date">{ago(n.updated_at)}</span>
                     </span>
-                    {n.plain_text ? <span className="nt-row-snip"><Highlight text={snippet(n.plain_text, search.trim())} q={search.trim()} /></span>
+                    {n.plain_text ? <span className="nt-row-snip"><Preview text={snippet(n.plain_text, search.trim())} q={search.trim()} /></span>
                         : img ? <img className="nt-row-img" src={img} alt="" /> : <span className="nt-row-snip is-empty">No text</span>}
                     {n.labelIds.length > 0 && (
                         <span className="nt-row-labels">{n.labelIds.map(id => labels.find(l => l.id === id)).filter(Boolean).map(l => <span key={l.id}>{l.name}</span>)}</span>
@@ -492,7 +534,7 @@ const Notes = () => {
                 {n.pinned ? <Pin size={13} className="nt-card-pin" /> : null}
                 {img && <img src={img} alt="" className="nt-card-img" />}
                 <strong className="nt-card-title"><Highlight text={n.title || 'Untitled'} q={search.trim()} /></strong>
-                {n.plain_text && <span className="nt-card-text">{snippet(n.plain_text, search.trim(), 260)}</span>}
+                {n.plain_text && <span className="nt-card-text"><Preview text={snippet(n.plain_text, search.trim(), 260)} q={search.trim()} /></span>}
                 <span className="nt-card-foot">
                     {n.labelIds.map(id => labels.find(l => l.id === id)).filter(Boolean).map(l => <span key={l.id} className="nt-card-label">{l.name}</span>)}
                     <span className="nt-card-date">{ago(n.updated_at)}</span>
@@ -504,7 +546,7 @@ const Notes = () => {
     /* ---------- Render ---------- */
 
     return (
-        <div className={`gl-page nt-page ${focusMode ? 'is-focus' : ''} layout-${layout} ${selected ? 'has-sel' : ''}`}>
+        <div spellCheck={spell} className={`gl-page nt-page ${focusMode ? 'is-focus' : ''} layout-${layout} ${selected ? 'has-sel' : ''}`}>
             {/* Left: navigation */}
             <nav className="nt-nav" aria-label="Notes">
                 <NavItem id="inbox" icon={<Inbox size={16} />} label="Inbox" count={counts.inbox}
@@ -593,10 +635,10 @@ const Notes = () => {
                                 value={capture}
                                 onChange={(e) => setCapture(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') submitCapture(); }}
-                                placeholder="Quick capture to Inbox… press Enter"
+                                placeholder="Quick capture to Inbox"
                                 aria-label="Quick capture"
                             />
-                            {capture.trim() && <CornerDownLeft size={13} />}
+                            {capture.trim() && <kbd>Enter</kbd>}
                         </div>
                     )}
                 </header>
@@ -662,6 +704,7 @@ const Notes = () => {
                             <input
                                 key={selected.id}
                                 className="nt-title"
+                                spellCheck={spell}
                                 defaultValue={selected.title}
                                 placeholder="Untitled"
                                 onChange={(e) => {
@@ -707,18 +750,37 @@ const Notes = () => {
                                     <span className="nt-pop-wrap">
                                         <button type="button" className="tk-icon-btn" onClick={() => setPop(pop === 'color' ? null : 'color')} title="Color"><Palette size={16} /></button>
                                         {pop === 'color' && (
-                                            <div className="nt-pop nt-colors" onMouseLeave={() => setPop(null)}>
-                                                {NOTE_COLORS.map(c => (
-                                                    <button key={c || 'none'} type="button" className={`nt-swatch ${c ? `gl-c-${c}` : 'is-none'} ${(selected.color || '') === c ? 'is-on' : ''}`}
-                                                        onClick={() => { patchNote(selected, { color: c || null }); setPop(null); }} aria-label={c || 'No color'} />
-                                                ))}
-                                            </div>
+                                            <NoteColorPicker
+                                                value={selected.color || ''}
+                                                onPick={(c) => { patchNote(selected, { color: c || null }); setPop(null); }}
+                                                onClose={() => setPop(null)}
+                                            />
+                                        )}
+                                    </span>
+                                    <span className="nt-pop-wrap">
+                                        <button type="button" className={`nt-tasks-btn ${selectedTaskCount ? 'has-links' : ''}`} aria-haspopup="dialog" aria-expanded={pop === 'tasks'}
+                                            onMouseDown={() => setSelText((window.getSelection()?.toString() || '').trim())}
+                                            onClick={() => setPop(pop === 'tasks' ? null : 'tasks')} title="Tasks linked to this note">
+                                            <CheckSquare size={15} /> Tasks{selectedTaskCount > 0 && <span className="nt-tasks-count">{selectedTaskCount}</span>}
+                                        </button>
+                                        {pop === 'tasks' && (
+                                            <NoteTasksPanel
+                                                note={selected}
+                                                tasks={tasks}
+                                                selectionText={selText}
+                                                onClose={() => setPop(null)}
+                                                onLink={async (taskId) => { await noteService.addLink(selected.id, 'task', taskId); await load(); }}
+                                                onUnlink={removeLink}
+                                                onOpenTasks={() => navigate('/tasks')}
+                                                onCreate={createTaskFromNote}
+                                            />
                                         )}
                                     </span>
                                     <button type="button" className="tk-icon-btn" onClick={() => setLinkOpen(true)} title="Link to a goal or task"><Link2 size={16} /></button>
                                     <button type="button" className="tk-icon-btn" onClick={() => setFocusMode(f => !f)} title={focusMode ? 'Exit focus mode (Esc)' : 'Focus mode'}>
                                         {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                                     </button>
+                                    <button type="button" className="tk-icon-btn" onClick={() => exportNotePdf(selected)} title="Export as PDF" aria-label="Export as PDF" disabled={pdfBusy}><FileDown size={16} /></button>
                                     <button type="button" className="tk-icon-btn" onClick={() => archiveNote(selected)} title={selected.archived ? 'Unarchive' : 'Archive'}>
                                         {selected.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
                                     </button>

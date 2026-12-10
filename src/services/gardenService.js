@@ -1,9 +1,11 @@
 import { v4 as uuidv4 } from 'uuid';
 import { dbQuery } from '../platform';
 import { dayKey } from '../utils/rewardRules';
-import { LAND_BY_ID, SEED_PACK } from '../data/gardenItems';
+import { LAND_BY_ID, SEED_PACK, SPECIES_BY_ID } from '../data/gardenItems';
 import { SUN_HOLD_MAX, SUN_MIN_MINUTES, dailySeedSpecies, summarize, tick, view, withSunshine } from '../utils/gardenGrowth';
 import { isSite, nextPatchNumber, ownedBlocks, patchId } from '../utils/gardenGrid';
+import { albumPageToRow, canPick, pickPatch, variantFor, vaseItemId } from '../utils/gardenPick';
+import { syncedStore } from './syncedStore';
 
 /*
  * Cozy garden data (GAME-2). Buying happens in rewardService.buy (coins, ledger) and then calls
@@ -86,6 +88,39 @@ export const gardenService = {
         }
         return { watered, bloomed };
     },
+
+    /* ---------- Picking (GAME-6): a bloom goes into the basket as a vase; the plant regrows. No coins, no seeds ---------- */
+
+    /** Pick a bloomed flower. It becomes an unplaced vase in room_items and the plant steps back to Leafy. Returns { row, species, variant }. */
+    pick: (plantId) => once(`pick:${plantId}`, async () => {
+        const row = (await rows('SELECT * FROM garden_plants WHERE id = ?', [plantId]))[0];
+        if (!row) throw new Error('Pick a flower.');
+        const now = new Date();
+        if (!canPick(row, view(row, now).bloomed)) throw new Error('Only a flower in bloom can be picked.');
+        const patch = pickPatch(row, now);
+        const variant = variantFor(row.id, patch.gathered);
+        const vaseId = `pick:${row.id}:${patch.gathered}`;
+        await dbQuery('INSERT OR IGNORE INTO room_items (id, item_id, placed, created_at) VALUES (?, ?, 0, ?)', [vaseId, vaseItemId(row.species, variant), now.toISOString()]);
+        await dbQuery('UPDATE garden_plants SET growth_ms = ?, bloomed_at = NULL, last_tick = ?, gathered = ? WHERE id = ?', [patch.growth_ms, patch.last_tick, patch.gathered, row.id]);
+        return { row: { ...row, ...patch }, species: row.species, variant, vaseId };
+    }),
+
+    /** Vases not yet placed in the room (the basket). Oldest first. */
+    basket: async () => (await rows("SELECT * FROM room_items WHERE item_id LIKE 'vase:%' AND placed = 0 ORDER BY created_at ASC")),
+
+    /** GAME-5 album pages become basket rows (stable ids 'press:<plantId>', so this is safe to run on every visit and on both PCs). */
+    migrateAlbum: () => once('migrate-album', async () => {
+        const legacy = syncedStore.get('garden_album', []);
+        let added = 0;
+        for (const page of Array.isArray(legacy) ? legacy : []) {
+            if (!page || typeof page.id !== 'string' || typeof page.species !== 'string' || !SPECIES_BY_ID[page.species]) continue;
+            const r = albumPageToRow(page);
+            if ((await rows('SELECT id FROM room_items WHERE id = ?', [r.id])).length) continue;
+            await dbQuery('INSERT OR IGNORE INTO room_items (id, item_id, placed, created_at) VALUES (?, ?, 0, ?)', [r.id, r.item_id, r.created_at]);
+            added++;
+        }
+        return added;
+    }),
 
     /* ---------- Sunshine (focus session -> drop) ---------- */
 

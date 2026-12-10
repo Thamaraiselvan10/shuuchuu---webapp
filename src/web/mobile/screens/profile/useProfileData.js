@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Profile.jsx @ 9fc5474
+// MIRRORS src/pages/Profile.jsx @ 0102ed4
 // Profile data and insights for phones: same contexts, services and rules as the desktop page. Presentation: index.jsx.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useProfile, EMPTY_PROFILE } from '../../../../context/ProfileContext';

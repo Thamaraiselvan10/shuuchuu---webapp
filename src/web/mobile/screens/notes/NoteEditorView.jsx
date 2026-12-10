@@ -9,6 +9,7 @@ import { IconButton } from '../../components/AppBar';
 import EmptyHero from '../../components/EmptyHero';
 import { useToast } from '../../../../context/ToastContext';
 import { noteActions } from './NotesSheets';
+import { useSpellcheck } from '../../../../utils/spellcheck';
 
 export function LinkChips({ note, data, nav }) {
     const labels = note.labelIds.map((id) => data.labels.find((l) => l.id === id)).filter(Boolean);
@@ -71,6 +72,7 @@ export function EditorBarTools({ note, data, ui, onGone, onFocus }) {
 
 export default function NoteEditorView({ data, id, nav, ui, focusMode, onExitFocus, onGone, missing }) {
     const { showToast } = useToast();
+    const spell = useSpellcheck(); // NOTE-13
     const note = data.notes.find((n) => n.id === id) || null;
     const [titleKey] = useState(0);
     const mounted = useRef(true);
@@ -103,6 +105,7 @@ export default function NoteEditorView({ data, id, nav, ui, focusMode, onExitFoc
                 defaultValue={note.title}
                 placeholder="Untitled"
                 enterKeyHint="next"
+                spellCheck={spell}
                 onChange={(e) => data.queueSave(note.id, { title: e.target.value })}
                 disabled={trashed}
                 aria-label="Title"

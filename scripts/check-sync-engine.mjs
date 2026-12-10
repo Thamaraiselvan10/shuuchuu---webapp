@@ -236,6 +236,7 @@ const vcols = ['salt_pin', 'wrapped_pin', 'salt_rec', 'wrapped_rec'];
 const vaultOf = (d) => q(d.db, "SELECT salt_pin, wrapped_pin, salt_rec, wrapped_rec FROM diary_vault WHERE id = 'vault'")[0] || null;
 const putVault = (d, rec, at) => d.db.db.run(`INSERT OR REPLACE INTO diary_vault (id, salt_pin, wrapped_pin, salt_rec, wrapped_rec, auto_lock_min, created_at${at ? ', updated_at' : ''}) VALUES ('vault', ?, ?, ?, ?, 5, '2026-01-01T00:00:00.000Z'${at ? ', ?' : ''})`, [rec.salt_pin, rec.wrapped_pin, rec.salt_rec, rec.wrapped_rec, ...(at ? [at] : [])]);
 const putEntry = (d, id, cipher) => d.db.db.run("INSERT INTO diary_entries (id, encrypted, cipher, entry_date, created_at) VALUES (?, 1, ?, '2026-02-01', '2026-02-01T08:00:00.000Z')", [id, cipher]);
+const cloudVaultOf = (cl) => [...(cl.tables.get('diary_vault') || new Map()).values()].find(r => !r.deleted_at);
 const cloudVault = () => [...(cloudV.tables.get('diary_vault') || new Map()).values()].find(r => !r.deleted_at);
 const VA = await makeDevice('VA', cloudV), VB = await makeDevice('VB', cloudV), VC = await makeDevice('VC', cloudV), VE = await makeDevice('VE', cloudV);
 
@@ -310,6 +311,20 @@ await VE.sync();
 eq(vaultOf(VE), vaultOf(VA), 'vault: a device with an empty own vault takes the synced one');
 eq(JSON.stringify(cloudVault()), cloudBeforeE, 'vault: and did not overwrite it');
 
+// DIARY-8: the vault is pulled before the entries, so a device with its own empty vault is never judged against entries that just arrived
+const SYNC_ORDER = VA.db.constructor.SYNC_TABLES.map(t => t.table);
+ok(SYNC_ORDER.indexOf('diary_vault') < SYNC_ORDER.indexOf('diary_entries'), 'vault order: diary_vault is synced before diary_entries');
+const madeH = await dv.createVault('3131'); // B has its own vault with 0 entries; A's locked entry arrives in the same pull
+const VH = await makeDevice('VH', cloudV);
+putVault(VH, madeH.record, '2035-01-01T00:00:00.000Z');
+ok((await VH.diary.setPassphrase('u1', VPASS)).ok, 'vault: passphrase set on H');
+await VH.sync();
+eq(vaultOf(VH), vaultOf(VA), 'vault force: own vault with 0 entries, the locked entries from A arrive in the same page: the synced vault is taken');
+eq(VH.diary.vaultConflict(), null, 'vault force: and no conflict is left behind');
+ok(q(VH.db, "SELECT COUNT(*) AS n FROM diary_entries WHERE id = 'va1'")[0].n === 1, 'vault force: the locked entry arrived');
+await VH.sync();
+eq(vaultOf(VH), vaultOf(VA), 'vault force: stays on the synced vault on the next cycle');
+
 // a cloud vault that is not sealed (bare PIN-wrapped key) is never applied
 const VF = await makeDevice('VF', cloudV); await VF.diary.setPassphrase('u1', VPASS);
 cloudV.tables.get('diary_vault').set('["bare"]', { id: 'bare', salt_pin: 'a', wrapped_pin: 'BARE.KEY', salt_rec: 'b', wrapped_rec: 'c', updated_at: '2040-01-01T00:00:00.000Z', synced_at: cloudV.stamp() });
@@ -333,6 +348,80 @@ ok(vaultOf(lockedGuard) !== null, 'vault delete: a deleted cloud vault never rem
 // reset cloud diary removes the cloud vault row too
 await VB.diary.resetCloud();
 eq([...(cloudV.tables.get('diary_vault') || new Map()).values()].length, 0, 'reset: the cloud vault row is removed with the cloud diary');
+
+// ---------- 5c. DIARY-9: vault offers (the main PC's PIN reaches the second PC, sealed) ----------
+console.log('Diary vault offers');
+{
+    const c5 = makeCloud();
+    const PM = await makeDevice('OM', c5), PS = await makeDevice('OS', c5);
+    const madeY = await dv.createVault('1111'), madeX = await dv.createVault('2222'); // S wrote Y first (it is in the cloud); M has X
+    const keyY = await dv.keyFromRecord(madeY.record, '1111'), keyX = await dv.keyFromRecord(madeX.record, '2222');
+    putVault(PS, madeY.record); putEntry(PS, 'sy1', await dv.encryptWith(keyY, { title: 'S entry' }));
+    putVault(PM, madeX.record); putEntry(PM, 'mx1', await dv.encryptWith(keyX, { title: 'M entry' }));
+    ok((await PS.diary.setPassphrase('u1', VPASS)).ok, 'offer: passphrase set on S'); await PS.sync();
+    ok((await PM.diary.setPassphrase('u1', VPASS)).ok, 'offer: passphrase set on M'); await PM.sync();
+    ok(PM.diary.vaultConflict() !== null, 'offer: M is in conflict (the cloud vault is S\'s)');
+    const offerKey = 'diary_vault_offer:' + PM.db.getSyncState('device_id');
+    const offerRow = () => (c5.tables.get('app_meta') || new Map()).get(JSON.stringify([offerKey]));
+    const row1 = offerRow();
+    ok(row1 && !row1.deleted_at && row1.value.startsWith('enc:v1:'), 'offer: M published its vault as one sealed envelope');
+    const wireOffer = JSON.stringify(row1);
+    const wireAll5 = JSON.stringify([...c5.tables.entries()].map(([t, m]) => [t, [...m.values()]]));
+    ok(vcols.every(c => !wireOffer.includes(madeX.record[c])) && !wireOffer.includes('salt_rec') && !wireOffer.includes('wrapped_pin'), 'offer: no clear salt or wrapped value in the offer\'s wire text');
+    ok(vcols.every(c => !wireAll5.includes(madeX.record[c])), 'offer: M\'s PIN-wrapped key, recovery key and salts are in no cloud payload');
+    eq(cloudVaultOf(c5) && cloudVaultOf(c5).wrapped_pin.startsWith('enc:v1:'), true, 'offer: the cloud still has one vault (not overwritten)');
+    await PM.sync();
+    eq(offerRow().updated_at, row1.updated_at, 'offer: not rewritten while the vault is unchanged');
+
+    // an older build (no diary code, no passphrase) just keeps the sealed text as an ordinary app_meta row
+    const OB = await makeDevice('OB', c5); await OB.sync();
+    eq(q(OB.db, "SELECT value FROM app_meta WHERE key = ?", [offerKey])[0]?.value, row1.value, 'older build: the offer is only a sealed app_meta row (harmless)');
+    eq(q(OB.db, 'SELECT COUNT(*) AS n FROM diary_vault')[0].n, 0, 'older build: and it is never a vault');
+    await OB.diary.refreshOffer();
+    eq(OB.diary.vaultOffer(), null, 'older build: nothing offered without the passphrase');
+
+    await PS.sync();
+    eq(PS.diary.vaultConflict(), null, 'offer: S has no conflict');
+    await PS.diary.refreshOffer(); await OB.diary.refreshOffer(); await PM.diary.refreshOffer(); // web: the offer is a cache that a cycle (index.js) or this call refreshes
+    const offer = PS.diary.vaultOffer();
+    ok(offer && vcols.every(c => offer[c] === madeX.record[c]), 'offer: S sees M\'s vault as an offer');
+    ok(!OB.diary.vaultOffer() && !PM.diary.vaultOffer(), 'offer: M never sees its own offer');
+
+    // race guard: resolve refuses when a conflict appeared since the caller looked
+    const spare = await makeDevice('OG', c5);
+    spare.db.setSyncState('vault_conflict', JSON.stringify(madeY.record));
+    eq(spare.diary.resolveVaultConflict({ adopted: 'offer' }), false, 'race guard: resolve refuses while a conflict is pending');
+    eq(spare.db.getSyncState('vault_local_wins'), null, 'race guard: and sets no local-wins override');
+
+    // S adopts: re-lock its entries with X, take the offered vault (newer than the cloud one), local wins
+    for (const r of q(PS.db, 'SELECT id, cipher FROM diary_entries WHERE encrypted = 1')) {
+        let o; try { o = await dv.decryptWith(keyY, r.cipher); } catch { continue; }
+        PS.db.db.run('UPDATE diary_entries SET cipher = ? WHERE id = ?', [await dv.encryptWith(keyX, o), r.id]);
+    }
+    putVault(PS, offer, new Date(Date.now() + 5000).toISOString());
+    eq(PS.diary.resolveVaultConflict({ adopted: 'offer' }), true, 'adopt: resolve accepted');
+    await PS.sync();
+    const cv = cloudVaultOf(c5);
+    const opened = cv && await PS.diary.codec.open('diary_vault', cv);
+    ok(opened && opened.wrapped_rec === madeX.record.wrapped_rec, 'adopt: S\'s vault replaced the older cloud vault (local wins)');
+    eq(vaultOf(PS).wrapped_rec, madeX.record.wrapped_rec, 'adopt: S keeps the adopted vault (the older cloud vault did not come back)');
+    eq(PS.diary.vaultConflict(), null, 'adopt: no conflict on S');
+    await PS.sync();
+    eq(PS.db.getSyncState('vault_local_wins'), null, 'adopt: the override is cleared once the cloud has the same key');
+
+    await PM.sync();
+    eq(PM.diary.vaultConflict(), null, 'adopt: M\'s conflict cleared');
+    ok(offerRow() && offerRow().deleted_at, 'adopt: M\'s offer was deleted (tombstone)');
+    eq(q(PM.db, 'SELECT COUNT(*) AS n FROM app_meta WHERE key = ?', [offerKey])[0].n, 0, 'adopt: and is gone from M');
+    eq(vaultOf(PM).wrapped_rec, madeX.record.wrapped_rec, 'adopt: M still has its own vault');
+    await PS.sync(); await PM.sync();
+    const sy = q(PM.db, "SELECT cipher FROM diary_entries WHERE id = 'sy1'")[0], mx = q(PS.db, "SELECT cipher FROM diary_entries WHERE id = 'mx1'")[0];
+    eq([sy && (await dv.decryptWith(keyX, sy.cipher)).title, mx && (await dv.decryptWith(keyX, mx.cipher)).title], ['S entry', 'M entry'], 'adopt: both PCs open each other\'s entries with the one PIN');
+    await PS.diary.refreshOffer();
+    eq(PS.diary.vaultOffer(), null, 'adopt: no offer left to show');
+    await OB.sync();
+    eq(q(OB.db, 'SELECT COUNT(*) AS n FROM app_meta WHERE key = ?', [offerKey])[0].n, 0, 'older build: the offer tombstone arrives too');
+}
 
 // ---------- 6. different account on this PC: ask, then wipeLocal / merge ----------
 console.log('Another account');
@@ -533,6 +622,37 @@ R1.db.db.run("INSERT OR REPLACE INTO reward_meta (key, value) VALUES ('garden_la
 await everyone();
 ok(![...(cloud7.tables.get('reward_meta') || new Map()).values()].some(r => r.key === 'garden_last_visit'), 'reward_meta garden_last_visit stays on this PC');
 ok([...(cloud7.tables.get('reward_meta') || new Map()).values()].some(r => r.key === 'started_at'), 'other reward_meta keys do sync');
+
+// ---------- 11. GOAL-5 goal covers ----------
+console.log('Goal covers');
+const cloud8 = makeCloud();
+const G1 = await makeDevice('G1', cloud8), G2 = await makeDevice('G2', cloud8);
+const gcols = q(G1.db, 'PRAGMA table_info(goals)').map(c => c.name);
+ok(gcols.includes('cover') && gcols.includes('cover_pos'), 'goals has cover and cover_pos after the migration');
+await G1.sync(); await G2.sync(); // both enabled, nothing pending
+const img = 'data:image/webp;base64,AAAA';
+G1.db.db.run("INSERT INTO goals (id, title, status, created_at, updated_at, cover, cover_pos) VALUES ('g1', 'Cover me', 'active', '2031-01-01T00:00:00.000Z', '2031-01-01T00:00:00.000Z', 'preset:sprout', NULL)");
+G1.db.db.run("INSERT INTO goals (id, title, status, created_at, updated_at, cover, cover_pos) VALUES ('g2', 'Mine', 'active', '2031-01-01T00:00:00.000Z', '2031-01-01T00:00:00.000Z', '" + img + "', 37)");
+await G1.sync(); await G2.sync();
+eq(q(G2.db, "SELECT id, cover, cover_pos FROM goals ORDER BY id"), [{ id: 'g1', cover: 'preset:sprout', cover_pos: null }, { id: 'g2', cover: img, cover_pos: 37 }], 'cover and cover_pos travel to the other device');
+G2.db.db.run("UPDATE goals SET cover = NULL, cover_pos = NULL, updated_at = '2031-02-01T00:00:00.000Z' WHERE id = 'g2'");
+await G2.sync(); await G1.sync();
+eq(q(G1.db, "SELECT cover, cover_pos FROM goals WHERE id = 'g2'"), [{ cover: null, cover_pos: null }], 'removing a cover syncs too');
+// A cloud row from an older cloud (no cover columns) never wipes a local cover
+G1.db.applyRemote('goals', [{ id: 'g1', title: 'Cover me', status: 'active', updated_at: '2031-03-01T00:00:00.000Z' }], []);
+eq(q(G1.db, "SELECT cover FROM goals WHERE id = 'g1'")[0].cover, 'preset:sprout', 'a cloud row without the columns keeps the local cover');
+// Transport: a cloud that does not have the columns yet is retried without them
+{
+    const { create } = await vite.ssrLoadModule('/src/platform/web/sync/cloud.js');
+    const seen = [];
+    const client = { rpc: async (fn, args) => { seen.push(Object.keys(args.rows[0])); return seen.length === 1 ? { error: { message: 'column "cover" of relation "goals" does not exist' } } : { data: 1 }; } };
+    const t = create(() => client);
+    eq(await t.push('goals', [{ id: 'g', title: 'x', cover: 'preset:river', cover_pos: 1 }]), 1, 'push succeeds when the cloud lacks the cover columns');
+    eq(seen, [['id', 'title', 'cover', 'cover_pos'], ['id', 'title']], 'and the retry leaves the new columns out');
+    const t2 = create(() => ({ rpc: async () => ({ error: { message: 'permission denied for table goals' } }) }));
+    let code = null; try { await t2.push('goals', [{ id: 'g' }]); } catch (e) { code = e.code; }
+    eq(code, 'other', 'other cloud errors are not swallowed');
+}
 
 await close();
 console.log(failed ? `

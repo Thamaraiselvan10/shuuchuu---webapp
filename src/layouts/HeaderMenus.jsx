@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import FaceAvatar from '../components/Avatar';
 import { Bell, BellOff, Check, ChevronRight, Clock, LogIn, Monitor, Moon, Settings as SettingsIcon, Sparkles, Sun, User, X } from 'lucide-react';
 import { useAccount } from '../context/AccountContext';
 import { differenceInMinutes, formatDistanceToNow } from 'date-fns';
@@ -161,7 +162,7 @@ const MenuAvatar = ({ profile, size }) => {
     return (
         <span className={`hd-avatar ${!profile.name && !profile.photo ? 'is-unset' : ''}`} style={{ width: size, height: size }}>
             <span className={`hd-avatar-in gl-c-${profile.color || 'blue'}`}>
-                {profile.photo ? <img src={profile.photo} alt="" /> : (initial ? <span style={{ fontSize: size * 0.42 }}>{initial}</span> : <User size={size * 0.5} />)}
+                <FaceAvatar value={profile.photo}>{initial ? <span style={{ fontSize: size * 0.42 }}>{initial}</span> : <User size={size * 0.5} />}</FaceAvatar>
             </span>
         </span>
     );

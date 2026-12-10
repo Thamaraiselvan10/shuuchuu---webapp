@@ -4,7 +4,9 @@
  * Device-only (never uploaded, never overwritten by another device's value):
  *   shortcuts            in-app hotkeys
  *   notes.captureHotkey  the global quick-capture hotkey (Windows-wide, per PC)
- *   playlist, currentTrack  custom music files are paths on this PC
+ *   playlist, currentTrack  custom music files are paths on this PC. currentTrack is { id, name, type }
+ *                        (FOCUS-9); built-in ids are the same on every PC but the choice stays per device.
+ *                        musicVolume does sync.
  *   aiEndpoint           address of the local AI server
  *   sidebar.pinned       how this window is laid out
  * (Window size and mini-timer position are not in these settings at all; they live in the main process.)

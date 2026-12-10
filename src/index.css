@@ -39,9 +39,12 @@
   --radius-xl: 20px;
   --transition-fast: 0.15s ease;
   --transition-smooth: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 34%, transparent);
+  --scrollbar-thumb-hover: rgba(var(--primary-rgb), 0.6);
 }
 
 [data-theme='light'] {
+  --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 40%, transparent);
   --bg-gradient: #f8f9fa;
   --text-color: #1a1a1a;
   --text-muted: #6b7280;
@@ -191,23 +194,23 @@ select option {
   padding: 10px;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
+/* UI-6: one thin, themed scrollbar. Never set scrollbar-width/scrollbar-color on an element
+   (Chromium 121+ then ignores these rules); use `none` only to hide a bar. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 ::-webkit-scrollbar-thumb {
-  background: rgba(73, 136, 196, 0.4);
-  border-radius: 3px;
+  background-color: var(--scrollbar-thumb);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+  min-height: 32px;
+  min-width: 32px;
 }
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--primary-color);
+::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); border-width: 2px; }
+::-webkit-scrollbar-thumb:active { background-color: var(--primary-color); border-width: 2px; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
 }
 
 /* Focus states */

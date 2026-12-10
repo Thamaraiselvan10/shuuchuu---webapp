@@ -21,7 +21,7 @@ They stay for tablets and for desktop pages that render inside a phone `Screen`.
 ## 2. Shell architecture
 
 `Layout.jsx` calls all of its hooks as before (Arrival, Onboarding, notifications, session-end, music, sync) and then, on phones, returns
-`<MobileRoot layout={...}/>` instead of the sidebar layout. `<audio>` stays in Layout. On tablets the `<Outlet/>` is wrapped by `TabletOutlet`.
+`<MobileRoot layout={...}/>` instead of the sidebar layout. Focus music is played by `services/sound.js` (no `<audio>` element anywhere). On tablets the `<Outlet/>` is wrapped by `TabletOutlet`.
 
 `MobileRoot` = providers (Layer manager, Sheet, ActionSheet, Palette, Shell) + `StackView` (route stack) + `TabBar` + `MiniFocusBar`
 + ModalHistoryBridge + the chrome that Layout owns (onboarding, arrival, toasts, celebration, session-end).

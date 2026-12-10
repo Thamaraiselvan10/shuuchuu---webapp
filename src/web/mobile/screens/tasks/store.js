@@ -1,5 +1,5 @@
 // WEB-ONLY. Tiny external stores for Tasks UI memory, so a sheet (rendered outside the screen tree) and the screen stay in step.
-// MIRRORS src/components/TaskWindow.jsx @ 114133f  (PREFS_KEY, DEFAULT_PREFS, loadPrefs/savePrefs, FILTER_GROUPS, STATUS_META)
+// MIRRORS src/components/TaskWindow.jsx @ 0102ed4  (PREFS_KEY, DEFAULT_PREFS, loadPrefs/savePrefs, FILTER_GROUPS, STATUS_META)
 // Same localStorage keys as the desktop (task_window_prefs_v2, isContentBlurred): a desktop and a phone share their view memory.
 import { useSyncExternalStore } from 'react';
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { startOfDay } from 'date-fns';
 import { Check, Coffee, Coins, Eye, Sun } from 'lucide-react';
@@ -6,6 +7,7 @@ import { useTimerContext } from '../../context/TimerContext';
 import { useTasks } from '../../context/TasksContext';
 import { useToast } from '../../context/ToastContext';
 import { useSettings } from '../../context/SettingsContext';
+import { pushLayer, popLayer } from '../Modal';
 import { useRewards } from '../../context/RewardsContext';
 import { sessionService } from '../../services/sessionService';
 import { rewardService } from '../../services/rewardService';
@@ -288,19 +290,34 @@ const Overlay = ({ onFold }) => {
     const isFocus = (lastSession?.type || sessionType) === 'focus';
 
     // Fold into the header chip after 10 minutes without a touch, so a returning user isn't met by a stale modal.
+    // FOCUS-8: the clock runs only while the window is visible and focused; time spent hidden or minimized doesn't count.
     const arm = useCallback(() => {
         clearTimeout(idleRef.current);
         idleRef.current = setTimeout(() => onFold?.(), FOLD_AFTER_MS);
     }, [onFold]);
     useEffect(() => {
-        arm();
+        const attentive = () => document.visibilityState === 'visible' && document.hasFocus();
+        const rearm = () => { if (attentive()) arm(); else clearTimeout(idleRef.current); };
+        rearm();
         const events = ['pointerdown', 'keydown', 'mousemove'];
-        events.forEach((e) => document.addEventListener(e, arm, true));
+        events.forEach((e) => document.addEventListener(e, rearm, true));
+        document.addEventListener('visibilitychange', rearm);
+        window.addEventListener('focus', rearm);
+        window.addEventListener('blur', rearm);
         return () => {
             clearTimeout(idleRef.current);
-            events.forEach((e) => document.removeEventListener(e, arm, true));
+            events.forEach((e) => document.removeEventListener(e, rearm, true));
+            document.removeEventListener('visibilitychange', rearm);
+            window.removeEventListener('focus', rearm);
+            window.removeEventListener('blur', rearm);
         };
     }, [arm]);
+
+    // FOCUS-8: sit on top of the modal stack so Esc and Tab are the card's, not an underlying modal's.
+    useEffect(() => {
+        const token = pushLayer();
+        return () => popLayer(token);
+    }, []);
 
     // Focus goes into the card and returns to where it was.
     useEffect(() => {
@@ -357,7 +374,7 @@ const Overlay = ({ onFold }) => {
         return () => document.removeEventListener('keydown', fallback);
     }, []);
 
-    return (
+    return createPortal(
         <div className="fx-end-back" onKeyDown={onKeyDown} onMouseDown={(e) => { if (e.target === e.currentTarget) onFold?.(); }}>
             <div
                 className={`fx-end fx-end-card is-overlay${isFocus ? '' : ' is-break'}`}
@@ -369,7 +386,8 @@ const Overlay = ({ onFold }) => {
             >
                 <EndCard variant="overlay" primaryRef={primaryRef} headingId={headingId} />
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

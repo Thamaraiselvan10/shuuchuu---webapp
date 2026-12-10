@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { X, Upload, Plus } from 'lucide-react';
 import { GOAL_COLORS } from '../../utils/goalInsights';
+import { MASCOTS as DRAWN, mascotValue } from './mascots';
 
 const MASCOTS = ['avatar1', 'avatar2', 'avatar3', 'avatar4', 'avatar5'].map(id => ({ id, src: `./avatars/${id}.gif` }));
 const MAX_VALUES = 3;
@@ -78,6 +79,13 @@ const ProfileSheet = ({ isOpen, profile, onDraft, onSave, onCancel }) => {
                                 <Upload size={14} /> Upload a photo
                             </label>
                             {profile.photo && <button type="button" className="tk-btn tk-btn-quiet" onClick={() => set({ photo: null })}>Remove</button>}
+                        </div>
+                        <div className="pf-mascots pf-mascots-drawn" role="radiogroup" aria-label="Animated mascots">
+                            {DRAWN.map(m => (
+                                <button key={m.id} type="button" role="radio" aria-checked={profile.photo === mascotValue(m.id)} className={profile.photo === mascotValue(m.id) ? 'is-on' : ''} onClick={() => set({ photo: mascotValue(m.id) })} aria-label={m.name} title={m.name}>
+                                    <m.Art />
+                                </button>
+                            ))}
                         </div>
                         <div className="pf-mascots" role="radiogroup" aria-label="Mascots">
                             {MASCOTS.map(m => (

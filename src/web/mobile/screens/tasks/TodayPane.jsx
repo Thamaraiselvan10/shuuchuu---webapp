@@ -9,6 +9,7 @@ import { formatClock, formatMinutes } from '../../../../utils/taskInsights';
 import CategoryIcon from '../../../../components/CategoryIcon';
 import EmptyHero from '../../components/EmptyHero';
 import TaskRow from './TaskRow';
+import QuickCapture from '../../../../components/tasks/QuickCapture';
 import { useContentBlur } from './store';
 
 const NUDGE_ICON = { 'start-now': Zap, 'start-by': Clock, 'due-soon': Clock, 'was-due': CalendarClock, 'over-budget': Hourglass, 'energy-first': Sunrise, 'full-day': Layers };
@@ -53,6 +54,9 @@ export default function TodayPane({ hub, pane, onOpenTask, onOpenBoard }) {
 
     return (
         <div className={`mx-tk-today${blurred ? ' is-blurred' : ''}`} data-tour="today-focus">
+            <QuickCapture categories={hub.categories} category={hub.capture.category} onCategoryChange={hub.capture.setCategory}
+                onSubmit={hub.capture.submit} onNewCategory={hub.openNewCategory} />
+
             <section className="mx-tk-hero" aria-label="Today's progress">
                 <Ring done={done} total={total} />
                 <div className="mx-tk-hero-text">

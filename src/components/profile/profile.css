@@ -132,7 +132,7 @@
 .pf-soon-tile code { align-self: flex-start; padding: 3px 10px; border-radius: 8px; background: var(--gl-hover); font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.08em; }
 .pf-shelf { display: flex; gap: 6px; }
 .pf-shelf span { width: 34px; height: 46px; border-radius: 7px; border: 1.5px dashed var(--gl-line-strong); display: inline-flex; align-items: center; justify-content: center; }
-.pf-shelf em { font-style: normal; font-size: 20px; }
+.pf-shelf em { font-style: normal; display: inline-flex; color: var(--primary-color); }
 .pf-count { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(var(--primary-rgb), 0.14); color: var(--primary-color); font-size: 11.5px; font-weight: 800; }
 .pf-soon-tile .tk-btn { align-self: flex-start; margin-top: 4px; }
 .pf-privacy { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-muted); }
@@ -162,6 +162,8 @@
 .pf-mascots button.is-on { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.2); }
 .pf-mascots button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .pf-mascots img { width: 100%; height: 100%; object-fit: cover; }
+.pf-mascots-drawn { flex-wrap: wrap; }
+.pf-mascots-drawn button { padding: 5px; box-sizing: border-box; }
 .pf-value-add { display: flex; align-items: center; gap: 6px; }
 .pf-value-add .gl-input { flex: 1; }
 .pf-error { margin: 0; font-size: 12.5px; color: var(--gl-amber); }

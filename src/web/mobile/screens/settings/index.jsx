@@ -1,5 +1,6 @@
 // WEB-ONLY. Settings on phones: a grouped list (one inset list of the registry's groups) with pushed subpages, a pinned search,
 // and ?group= / ?row= deep links. EVERY row comes from the same buildRows() registry as the desktop page (see useSettingsRows.js).
+import Avatar from '../../../../components/Avatar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MoreHorizontal, RotateCcw, Search, User, X } from 'lucide-react';
@@ -94,7 +95,7 @@ function Root({ st }) {
                 <>
                     <ListSection>
                         <ListRow onClick={() => nav.push('/profile')} chevron minHeight={64}
-                            leading={<span className="mx-st-avatar">{profile.photo ? <img src={profile.photo} alt="" /> : (profile.name ? profile.name[0].toUpperCase() : <User size={20} />)}</span>}
+                            leading={<span className="mx-st-avatar"><Avatar value={profile.photo}>{profile.name ? profile.name[0].toUpperCase() : <User size={20} />}</Avatar></span>}
                             title={profile.name || 'Your profile'} subtitle="View profile" />
                     </ListSection>
                     <ListSection>

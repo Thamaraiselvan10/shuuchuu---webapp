@@ -6,14 +6,15 @@
  *   signOut({ wipe, force }) -> { ok, status, auth } | { ok:false, error, status }
  *   setDiaryPassphrase(passphrase) -> { ok, created?, status } | { ok:false, error:{code,message}, status }
  *   clearDiaryPassphrase() -> status;  resetDiaryCloud() -> { ok, status } | { ok:false, error, status }
- *   getVaultConflict() -> { salt_pin, wrapped_pin, salt_rec, wrapped_rec, auto_lock_min } | null
- *   resolveVaultConflict() -> status
+ *   getVaultConflict() -> { salt_pin, wrapped_pin, salt_rec, wrapped_rec, auto_lock_min, source: 'cloud'|'offer' } | null
+ *                         ('cloud': the synced diary PIN this device did not take; 'offer': another device's PIN, published sealed, DIARY-9)
+ *   resolveVaultConflict({ adopted?: 'cloud'|'offer' }) -> status (+ refused: true when a conflict appeared meanwhile)
  *   pushSettings(data, at) -> boolean;  getSettings() -> { data, updatedAt } | null;  deviceId() -> string | null
  *   nudge() (a local write happened), scheduler
  * Events (via emit): sync:status (status), sync:applied (string[] table names), sync:needsDecision ({ email }),
  *               sync:settings ({ data, updatedAt })
  * status = { state: 'off'|'synced'|'syncing'|'offline'|'error', pending, lastSyncedAt, error: {code,message}|null,
- *            diary: 'off'|'needsPassphrase'|'on', vaultConflict: boolean, email, needsDecision } */
+ *            diary: 'off'|'needsPassphrase'|'on', vaultConflict: boolean, vaultOffer: boolean, email, needsDecision } */
 import { createEngine } from './engine.js';
 import { createScheduler } from './scheduler.js';
 import { createDefault } from './cloud.js';
@@ -36,14 +37,14 @@ export const createSync = async ({ db, auth, emit, cloud = createDefault(auth), 
     const diary = createDiary({ db, cloud, storage: diaryStorage, initial });
     const engine = createEngine({ db, cloud, getUser, diary });
 
-    let status = { state: 'off', pending: 0, lastSyncedAt: null, error: null, diary: 'off', email: null, needsDecision: false };
+    let status = { state: 'off', pending: 0, lastSyncedAt: null, error: null, diary: 'off', vaultConflict: false, vaultOffer: false, email: null, needsDecision: false };
     let enabledCache = engine.isEnabled();
     let lastKey = '';
 
     const send = (channel, payload) => emit(channel, payload);
     const set = (patch) => {
         const u = getUser();
-        status = { ...status, ...patch, pending: engine.pending(), lastSyncedAt: engine.lastSyncedAt(), email: u?.email || null, diary: diary.status(u?.userId), vaultConflict: Boolean(diary.vaultConflict()) };
+        status = { ...status, ...patch, pending: engine.pending(), lastSyncedAt: engine.lastSyncedAt(), email: u?.email || null, diary: diary.status(u?.userId), vaultConflict: Boolean(diary.vaultConflict()), vaultOffer: Boolean(diary.vaultOffer()) };
         const key = JSON.stringify(status);
         if (key !== lastKey) { lastKey = key; send('sync:status', status); }
         return status;
@@ -58,6 +59,7 @@ export const createSync = async ({ db, auth, emit, cloud = createDefault(auth), 
         set({ state: 'syncing', error: null });
         try {
             const out = await engine.cycle();
+            await diary.refreshOffer(); // web: opening an offer is async, so the sync status reads a cache refreshed here
             if (out.status === 'needsDecision') {
                 const first = !status.needsDecision;
                 set({ state: 'off', needsDecision: true });
@@ -151,10 +153,18 @@ export const createSync = async ({ db, auth, emit, cloud = createDefault(auth), 
             }
         },
         getVaultConflict() {
-            const v = diary.vaultConflict();
-            return v ? { salt_pin: v.salt_pin, wrapped_pin: v.wrapped_pin, salt_rec: v.salt_rec, wrapped_rec: v.wrapped_rec, auto_lock_min: v.auto_lock_min } : null;
+            const pick = (v, source) => ({ salt_pin: v.salt_pin, wrapped_pin: v.wrapped_pin, salt_rec: v.salt_rec, wrapped_rec: v.wrapped_rec, auto_lock_min: v.auto_lock_min, source });
+            const c = diary.vaultConflict();
+            if (c) return pick(c, 'cloud');
+            const o = diary.vaultOffer();
+            return o ? pick(o, 'offer') : null;
         },
-        resolveVaultConflict() { diary.resolveVaultConflict(); scheduler.now(); return set({}); },
+        async resolveVaultConflict(opts) {
+            const adopted = opts && opts.adopted === 'offer' ? 'offer' : 'cloud';
+            const done = diary.resolveVaultConflict({ adopted });
+            if (done) { await diary.refreshOffer(); scheduler.now(); }
+            return done ? set({}) : { ...set({}), refused: true };
+        },
         pushSettings(data, at) {
             const queued = settings.queue(db, data, at);
             if (queued && getUser()) scheduler.nudge();

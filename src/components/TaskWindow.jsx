@@ -13,6 +13,7 @@ import {
 } from '../utils/taskInsights';
 import './tasks/taskWindow.css';
 import CategoryIcon from './CategoryIcon';
+import TaskNoteBadge from './tasks/TaskNoteBadge';
 
 /* ---------- Preferences (per window, per viewer) ---------- */
 
@@ -134,6 +135,7 @@ const MetaChips = ({ task, now, showCategory }) => {
         <>
             {showCategory && task.category && <span className="tw-meta">{task.category}</span>}
             {est > 0 && <span className="tw-meta"><Hourglass size={11} /> {formatMinutes(est)}</span>}
+            <TaskNoteBadge taskId={task.id} className="tw-meta tk-note-badge" />
             {due && task.status !== 'completed' && (
                 <span className={`tw-meta due-${due.tone}`}><Clock size={11} /> {due.text}</span>
             )}
@@ -268,7 +270,7 @@ const ListView = ({ tasks, now, showCategory, prefs, onSort, onToggle, onStatusC
                 >
                     <span className="tw-col-check"><CheckButton task={task} onStatusChange={onStatusChange} /></span>
                     <span className="tw-col-task">
-                        <span className="tw-list-title">{task.title}</span>
+                        <span className="tw-list-title">{task.title} <TaskNoteBadge taskId={task.id} className="tw-meta tk-note-badge" /></span>
                         {(task.description || (showCategory && task.category)) && (
                             <span className="tw-list-sub">
                                 {showCategory && task.category ? `${task.category}${task.description ? ' · ' : ''}` : ''}

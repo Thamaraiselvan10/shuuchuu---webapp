@@ -1,4 +1,5 @@
 import React from 'react';
+import FaceAvatar from '../Avatar';
 import { useProfile } from '../../context/ProfileContext';
 
 /*
@@ -31,7 +32,7 @@ export const Avatar = ({ person, size = 26, title }) => (
         style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
         title={title ?? (person ? (person.isMe ? `${person.name} (you)` : person.name) : 'Unassigned')}
     >
-        {person?.photo ? <img src={person.photo} alt="" /> : person ? initials(person.name) : '–'}
+        <FaceAvatar value={person?.photo}>{person ? initials(person.name) : '–'}</FaceAvatar>
     </span>
 );
 

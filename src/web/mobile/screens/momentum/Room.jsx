@@ -1,15 +1,16 @@
-// MIRRORS src/pages/CozyRoom.jsx @ 9fc5474
+// MIRRORS src/pages/CozyRoom.jsx @ 0102ed4
 // WEB-ONLY. Cozy room on touch: full-screen stage, floating controls, bottom dock + "Your things / Shop" drawer.
 // Same services and storage as the desktop page (roomService, rewardService.buy, snapshot key game_snapshot_room).
 // Touch placement: tap a spot to move the ghost there (it never commits on tap), then "Place here". Drag orbits, pinch zooms.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Hand, Move, RotateCw, ShoppingBag, Sparkles, X, Armchair } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Box, Flower2, Hand, Move, RotateCw, ShoppingBag, Sparkles, X, Armchair } from 'lucide-react';
 import { useRewards } from '../../../../context/RewardsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useSettings } from '../../../../context/SettingsContext';
 import { rewardService } from '../../../../services/rewardService';
 import { roomService } from '../../../../services/roomService';
-import { ROOM_ITEM, SHOP_ITEMS } from '../../../../data/roomItems';
+import { roomItem, SHOP_ITEMS } from '../../../../data/roomItems';
 import { canPlace, findFreeSpot, snapToCell } from '../../../../utils/roomGrid';
 import { dayPhase } from '../../../../utils/dashboardInsights';
 import { RoomScene } from '../../../../components/room/RoomScene';
@@ -32,7 +33,9 @@ export function RoomGame() {
     const { settings } = useSettings();
     const touch = useCanvasTouch();
 
+    const [params, setParams] = useSearchParams();
     const [rows, setRows] = useState([]);
+    const [loaded, setLoaded] = useState(false);
     const [tab, setTab] = useState('things');
     const [drawer, setDrawer] = useState(false);
     const [help, setHelp] = useState(false);
@@ -47,46 +50,61 @@ export function RoomGame() {
     const load = useCallback(async () => {
         await roomService.ensureStarter();
         setRows(await roomService.list());
+        setLoaded(true);
     }, []);
     useEffect(() => { load(); }, [load]);
     useEffect(() => { setAccent(getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim() || '#4988c4'); }, []);
 
     const expanded = rows.some((r) => r.item_id === 'room-second');
-    const placed = rows.filter((r) => Number(r.placed) && ROOM_ITEM[r.item_id]?.layer !== 'upgrade');
-    const stored = rows.filter((r) => !Number(r.placed) && ROOM_ITEM[r.item_id] && ROOM_ITEM[r.item_id].layer !== 'upgrade');
+    const placed = rows.filter((r) => Number(r.placed) && roomItem(r.item_id)?.layer !== 'upgrade');
+    const stored = rows.filter((r) => !Number(r.placed) && roomItem(r.item_id) && roomItem(r.item_id).layer !== 'upgrade');
     const storedGroups = useMemo(() => {
         const g = {};
         stored.forEach((r) => { (g[r.item_id] ||= []).push(r); });
         return Object.entries(g);
     }, [stored]);
+    const shopGroups = storedGroups.filter(([id]) => !roomItem(id).fromGarden);
+    const gardenGroups = storedGroups.filter(([id]) => roomItem(id).fromGarden);
     const ownedCount = (id) => rows.filter((r) => r.item_id === id).length;
     const phase = dayPhase({ now: new Date(), workEnd: settings.calendar?.workEnd, windDown: settings.wellness?.windDown });
     const selected = rows.find((r) => r.id === selectedId);
 
-    const placeCheck = placing ? canPlace({ item: ROOM_ITEM[placing.itemId], x: placing.x, z: placing.z, rot: placing.rot, placed, expanded, ignoreId: placing.rowId }) : null;
+    const placeCheck = placing ? canPlace({ item: roomItem(placing.itemId), x: placing.x, z: placing.z, rot: placing.rot, placed, expanded, ignoreId: placing.rowId }) : null;
     const ghost = placing ? { ...placing, ok: placeCheck.ok } : null;
 
     const startPlacing = (row, keepSpot = false) => {
-        const item = ROOM_ITEM[row.item_id];
+        const item = roomItem(row.item_id);
         const spot = keepSpot && Number(row.placed) ? { x: row.x, z: row.z, rot: row.rot } : (findFreeSpot({ item, placed, expanded }) || { x: 1, z: 1, rot: 0 });
         setSelectedId(null);
         setDrawer(false);
         setPlacing({ rowId: row.id, itemId: row.item_id, ...spot });
     };
 
+    // GAME-6: the garden's basket opens the room with ?place=<rowId>: start placing that vase once the rows are in.
+    const wanted = params.get('place');
+    const placeHandled = useRef(null);
+    useEffect(() => {
+        if (!wanted || !loaded || placeHandled.current === wanted) return;
+        placeHandled.current = wanted;
+        const row = rows.find((r) => r.id === wanted);
+        if (row && roomItem(row.item_id)) { setTab('things'); startPlacing(row); }
+        setParams({}, { replace: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [wanted, loaded, rows]);
+
     const onFloorMove = (point) => {
         // Touch: only a tap moves the ghost (a drag is the camera orbiting). Mouse/pen hover works as on desktop.
         if (touch.isTouch() && !touch.fromTap()) return;
         setPlacing((p) => {
             if (!p) return p;
-            const s = snapToCell(ROOM_ITEM[p.itemId], point, p.rot);
+            const s = snapToCell(roomItem(p.itemId), point, p.rot);
             return s.x === p.x && s.z === p.z && s.rot === p.rot ? p : { ...p, ...s };
         });
     };
 
     const commit = async () => {
         if (!placing) return;
-        const check = canPlace({ item: ROOM_ITEM[placing.itemId], x: placing.x, z: placing.z, rot: placing.rot, placed, expanded, ignoreId: placing.rowId });
+        const check = canPlace({ item: roomItem(placing.itemId), x: placing.x, z: placing.z, rot: placing.rot, placed, expanded, ignoreId: placing.rowId });
         if (!check.ok) { showToast?.(check.reason, 'info'); return; }
         await roomService.place(placing.rowId, placing);
         setPlacing(null);
@@ -98,12 +116,12 @@ export function RoomGame() {
 
     const rotate = useCallback(async () => {
         if (placing) {
-            if (ROOM_ITEM[placing.itemId].layer === 'wall') return;
+            if (roomItem(placing.itemId).layer === 'wall') return;
             setPlacing((p) => ({ ...p, rot: (p.rot + 1) % 4 }));
             return;
         }
         if (!selected) return;
-        const item = ROOM_ITEM[selected.item_id];
+        const item = roomItem(selected.item_id);
         if (item.layer === 'wall') { showToast?.('Move a painting to switch walls.', 'info'); return; }
         const next = { x: selected.x, z: selected.z, rot: (selected.rot + 1) % 4 };
         const check = canPlace({ item, ...next, placed, expanded, ignoreId: selected.id });
@@ -151,7 +169,7 @@ export function RoomGame() {
         return () => window.removeEventListener('keydown', onKey);
     });
 
-    const isWall = (id) => ROOM_ITEM[id]?.layer === 'wall';
+    const isWall = (id) => roomItem(id)?.layer === 'wall';
     const status = placed.length ? `${placed.length} ${placed.length === 1 ? 'thing' : 'things'} placed` : 'An empty room, waiting for you';
 
     let hint = null;
@@ -161,7 +179,7 @@ export function RoomGame() {
         hint = { text: ok ? 'Tap a spot to move it, then place.' : placeCheck.reason, bad: !ok };
         dock = (
             <div className="mx-mo-dock" role="toolbar" aria-label="Placing">
-                <span className="mx-mo-dock-name"><span aria-hidden="true">{ROOM_ITEM[placing.itemId].emoji}</span> {ROOM_ITEM[placing.itemId].name}</span>
+                <span className="mx-mo-dock-name"><span aria-hidden="true">{roomItem(placing.itemId).emoji}</span> {roomItem(placing.itemId).name}</span>
                 <div className="mx-mo-dock-row">
                     {!isWall(placing.itemId) && <button type="button" className="mx-mo-tool" onClick={rotate}><RotateCw size={20} /><span>Rotate</span></button>}
                     <button type="button" className="mx-mo-tool" onClick={() => setPlacing(null)}><X size={20} /><span>Cancel</span></button>
@@ -169,8 +187,8 @@ export function RoomGame() {
                 </div>
             </div>
         );
-    } else if (selected && ROOM_ITEM[selected.item_id]) {
-        const it = ROOM_ITEM[selected.item_id];
+    } else if (selected && roomItem(selected.item_id)) {
+        const it = roomItem(selected.item_id);
         dock = (
             <div className="mx-mo-dock" role="toolbar" aria-label={it.name}>
                 <span className="mx-mo-dock-name"><span aria-hidden="true">{it.emoji}</span> {it.name}</span>
@@ -196,19 +214,30 @@ export function RoomGame() {
         );
     }
 
+    const renderGroup = ([itemId, list]) => (
+        <div key={itemId} className="mx-mo-row">
+            <span className="mx-mo-emoji" aria-hidden="true">{roomItem(itemId).emoji}</span>
+            <span className="mx-mo-row-text"><strong>{roomItem(itemId).name}</strong><em>{list.length > 1 ? `${list.length} in storage` : 'In storage'}</em></span>
+            <button type="button" className="mx-btn mx-btn-primary mx-mo-act" onClick={() => startPlacing(list[0])}>Place</button>
+        </div>
+    );
     const things = storedGroups.length === 0 ? (
         <div className="mx-mo-empty">
             <Sparkles size={22} />
             <p>Everything you own is in the room. New things you buy wait here until you place them.</p>
             <button type="button" className="mx-btn mx-btn-ghost" onClick={() => setTab('shop')}>Browse the shop</button>
         </div>
-    ) : storedGroups.map(([itemId, list]) => (
-        <div key={itemId} className="mx-mo-row">
-            <span className="mx-mo-emoji" aria-hidden="true">{ROOM_ITEM[itemId].emoji}</span>
-            <span className="mx-mo-row-text"><strong>{ROOM_ITEM[itemId].name}</strong><em>{list.length > 1 ? `${list.length} in storage` : 'In storage'}</em></span>
-            <button type="button" className="mx-btn mx-btn-primary mx-mo-act" onClick={() => startPlacing(list[0])}>Place</button>
-        </div>
-    ));
+    ) : (
+        <>
+            {shopGroups.map(renderGroup)}
+            {gardenGroups.length > 0 && (
+                <>
+                    <h3 className="mx-mo-section"><Flower2 size={12} aria-hidden="true" /> From your garden</h3>
+                    {gardenGroups.map(renderGroup)}
+                </>
+            )}
+        </>
+    );
 
     const shop = SHOP_ITEMS.map((it) => {
         const owned = ownedCount(it.id);
@@ -234,7 +263,7 @@ export function RoomGame() {
                 title="Your cozy room" status={status}
                 pausedTitle="Your room waits while you focus."
                 offText="The cozy room uses Momentum coins. Turn rewards on in Settings to play."
-                fitZoom={{ maxScale: expanded ? 1.25 : 1.6 }}
+                fitZoom={{ maxScale: expanded ? 1.25 : 1.6, camKey: 'room' }}
                 onLeave={saveShot} onHelp={() => setHelp(true)} stageProps={touch.stageProps} hint={hint} dock={dock}
                 stage={(
                     <RoomScene captureRef={captureRef} rows={rows} expanded={expanded} phase={phase} accent={accent}

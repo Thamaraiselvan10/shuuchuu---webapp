@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Settings.jsx @ 114133f
+// MIRRORS src/pages/Settings.jsx @ 0102ed4
 // The same wiring as the desktop Settings page: the SAME `buildRows()` registry (so the row count and the capability filtering are
 // identical), the same reset-with-Undo logic, the same "Saved" tick. Nothing here stores anything on its own.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

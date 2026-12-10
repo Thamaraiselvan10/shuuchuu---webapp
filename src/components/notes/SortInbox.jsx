@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, CheckSquare, Archive, Trash2, SkipForward, Tag, Plus } from 'lucide-react';
 import Modal from '../Modal';
+import { useSpellcheck } from '../../utils/spellcheck';
 
 /*
  * Sort the inbox (NOTE-7, non-AI): one capture at a time, decide once.
  * Keep as note (with labels / goal link) · Turn into task · Archive · Delete · Skip.
  */
 const SortInbox = ({ isOpen, onClose, inbox, labels, goals, onKeep, onTask, onArchive, onDelete, onCreateLabel, limit = null }) => {
+    const spell = useSpellcheck(); // NOTE-13
     const [queue, setQueue] = useState([]);
     const [pos, setPos] = useState(0);
     const [done, setDone] = useState(0);
@@ -70,7 +72,7 @@ const SortInbox = ({ isOpen, onClose, inbox, labels, goals, onKeep, onTask, onAr
                                         onClick={() => setPicked(p => (p.includes(l.id) ? p.filter(x => x !== l.id) : [...p, l.id]))}>{l.name}</button>
                                 ))}
                                 <span className="nt-newlabel">
-                                    <input className="gl-input" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="New label"
+                                    <input className="gl-input" spellCheck={spell} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="New label"
                                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLabel(); } }} maxLength={30} />
                                     <button type="button" className="tk-icon-btn" onClick={addLabel} aria-label="Add label"><Plus size={15} /></button>
                                 </span>

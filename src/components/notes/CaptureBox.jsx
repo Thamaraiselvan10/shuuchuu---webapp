@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Inbox, Check } from 'lucide-react';
 import { noteService, captureToNote } from '../../services/noteService';
 import { closeCaptureWindow, notifyNotesChanged, onCaptureOpen } from '../../platform';
+import { useSpellcheck } from '../../utils/spellcheck';
 import './notes.css';
 
 /*
@@ -13,6 +14,7 @@ const CaptureBox = () => {
     const [text, setText] = useState('');
     const [saved, setSaved] = useState(false);
     const ref = useRef(null);
+    const spell = useSpellcheck(); // NOTE-13: this window has no providers, so it reads the saved setting
 
     useEffect(() => {
         document.body.classList.add('nt-capture-body');
@@ -51,6 +53,7 @@ const CaptureBox = () => {
                 <textarea
                     ref={ref}
                     className="nt-capture-input"
+                    spellCheck={spell}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => {

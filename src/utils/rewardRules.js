@@ -113,35 +113,77 @@ export const levelFor = (xp) => {
 /* ---------- Badges (collectible cards) ---------- */
 
 /*
- * stats (from rewardService.collectStats):
- * tasksDone, focusSessions, focusMinutes, longestSession, bestHabitStreak, showUpStreak, bestShowUpStreak,
- * planDays, closedDays, goalsAchieved, stepsDone, diaryDays, wellnessCount, comebacks, earlyTasks
+ * stats come from utils/rewardStats.js (one pass over real activity, all history, D-25). Each badge is
+ * B(id, group, name, how, rarity, stat, target). The emblem is code-drawn: components/momentum/badgeArt*.js,
+ * looked up by id. XP only, never coins. Existing ids and stats must never change (unlocked rows reference them).
  */
-const B = (id, name, desc, rarity, art, stat, target) => ({ id, name, desc, rarity, art, stat, target });
+export const BADGE_GROUPS = ['Focus', 'Tasks', 'Habits', 'Goals', 'Notes and Diary', 'Wellness', 'Consistency', 'Explorer', 'Seasonal'];
+const B = (id, group, name, desc, rarity, stat, target) => ({ id, group, name, desc, rarity, stat, target });
 export const BADGES = [
-    B('first-step', 'First Step', 'Finish your first task.', 'common', '👣', 'tasksDone', 1),
-    B('ten-tasks', 'Getting Things Done', 'Finish 10 tasks.', 'common', '✅', 'tasksDone', 10),
-    B('hundred-tasks', 'Centurion', 'Finish 100 tasks.', 'rare', '🏛️', 'tasksDone', 100),
-    B('five-hundred-tasks', 'Unstoppable', 'Finish 500 tasks.', 'epic', '🚂', 'tasksDone', 500),
-    B('first-focus', 'Into the Zone', 'Complete a focus session of 10 minutes or more.', 'common', '🎧', 'focusSessions', 1),
-    B('deep-dive', 'Deep Dive', 'Stay in one focus session for 90 minutes.', 'rare', '🤿', 'longestSession', 90),
-    B('focus-10h', 'Ten Quiet Hours', 'Focus for 10 hours in total.', 'rare', '⏳', 'focusMinutes', 600),
-    B('focus-50h', 'Fifty Hours Deep', 'Focus for 50 hours in total.', 'epic', '🌊', 'focusMinutes', 3000),
-    B('focus-100h', 'The Hundred', 'Focus for 100 hours in total.', 'legendary', '🗻', 'focusMinutes', 6000),
-    B('habit-7', 'One Good Week', 'Keep any habit going for 7 in a row.', 'common', '🌱', 'bestHabitStreak', 7),
-    B('habit-21', 'Taking Root', 'Keep any habit going for 21 in a row.', 'rare', '🌿', 'bestHabitStreak', 21),
-    B('habit-66', 'Automatic', 'Keep a habit going for 66 in a row: it runs itself now.', 'epic', '🌳', 'bestHabitStreak', 66),
-    B('show-7', 'Showing Up', 'Show up 7 days in a row.', 'rare', '🔥', 'bestShowUpStreak', 7),
-    B('show-30', 'A Month of Momentum', 'Show up 30 days in a row.', 'epic', '🌙', 'bestShowUpStreak', 30),
-    B('show-100', 'Hundred Days', 'Show up 100 days in a row.', 'legendary', '☀️', 'bestShowUpStreak', 100),
-    B('planner', 'The Planner', 'Pick Today\'s Focus and finish from it on 5 days.', 'common', '🗺️', 'planDays', 5),
-    B('closer', 'Clean Close', 'Close your day 5 times.', 'common', '🌇', 'closedDays', 5),
-    B('early-bird', 'Early Bird', 'Finish a task before 9 in the morning.', 'common', '🐦', 'earlyTasks', 1),
-    B('step-taker', 'Step by Step', 'Finish 10 goal steps.', 'common', '🪜', 'stepsDone', 10),
-    B('goal-achieved', 'Summit', 'Achieve a goal.', 'rare', '🏔️', 'goalsAchieved', 1),
-    B('writer', 'Dear Diary', 'Write in your diary on 7 days.', 'common', '📖', 'diaryDays', 7),
-    B('caretaker', 'Kind to Yourself', 'Do 10 wellness practices.', 'common', '🫖', 'wellnessCount', 10),
-    B('comeback', 'Welcome Back', 'Come back after a break. Starting again is a skill.', 'rare', '🌅', 'comebacks', 1),
+    // Focus
+    B('first-focus', 'Focus', 'Into the Zone', 'Complete a focus session of 10 minutes or more.', 'common', 'focusSessions', 1),
+    B('focus-sessions-10', 'Focus', 'Ten Sittings', 'Complete 10 focus sessions of 10 minutes or more.', 'common', 'focusSessions', 10),
+    B('full-pomodoro', 'Focus', 'Full Pomodoro', 'Finish a 25-minute session without stopping early.', 'common', 'fullSessions', 1),
+    B('deep-dive', 'Focus', 'Deep Dive', 'Stay in one focus session for 90 minutes.', 'rare', 'longestSession', 90),
+    B('long-day', 'Focus', 'Long Afternoon', 'Focus for 3 hours in a single day.', 'rare', 'bestDayFocus', 180),
+    B('focus-10h', 'Focus', 'Ten Quiet Hours', 'Focus for 10 hours in total.', 'rare', 'focusMinutes', 600),
+    B('focus-50h', 'Focus', 'Fifty Hours Deep', 'Focus for 50 hours in total.', 'epic', 'focusMinutes', 3000),
+    B('focus-100h', 'Focus', 'The Hundred', 'Focus for 100 hours in total.', 'legendary', 'focusMinutes', 6000),
+    // Tasks
+    B('first-step', 'Tasks', 'First Step', 'Finish your first task.', 'common', 'tasksDone', 1),
+    B('ten-tasks', 'Tasks', 'Getting Things Done', 'Finish 10 tasks.', 'common', 'tasksDone', 10),
+    B('hundred-tasks', 'Tasks', 'Centurion', 'Finish 100 tasks.', 'rare', 'tasksDone', 100),
+    B('five-hundred-tasks', 'Tasks', 'Unstoppable', 'Finish 500 tasks.', 'epic', 'tasksDone', 500),
+    B('early-bird', 'Tasks', 'Early Bird', 'Finish a task before 9 in the morning.', 'common', 'earlyTasks', 1),
+    B('planner', 'Tasks', 'The Planner', 'Pick Today\'s Focus and finish from it on 5 days.', 'common', 'planDays', 5),
+    B('big-day', 'Tasks', 'Big Day', 'Finish 8 tasks in a single day.', 'rare', 'bestDayTasks', 8),
+    B('time-blocker', 'Tasks', 'Time Blocker', 'Plan 10 tasks onto your calendar.', 'common', 'plannedTasks', 10),
+    // Habits
+    B('first-habit', 'Habits', 'First Seed', 'Check in a habit for the first time.', 'common', 'habitCheckins', 1),
+    B('habit-7', 'Habits', 'One Good Week', 'Keep any habit going for 7 in a row.', 'common', 'bestHabitStreak', 7),
+    B('habit-21', 'Habits', 'Taking Root', 'Keep any habit going for 21 in a row.', 'rare', 'bestHabitStreak', 21),
+    B('habit-50', 'Habits', 'Fifty Check-ins', 'Check in your habits 50 times.', 'common', 'habitCheckins', 50),
+    B('perfect-day', 'Habits', 'Perfect Day', 'Check in every habit due on a day (you need two or more).', 'rare', 'perfectDays', 1),
+    B('habit-66', 'Habits', 'Automatic', 'Keep a habit going for 66 in a row: it runs itself now.', 'epic', 'bestHabitStreak', 66),
+    // Goals
+    B('first-goal', 'Goals', 'Aim Set', 'Set your first goal.', 'common', 'goalsCreated', 1),
+    B('step-taker', 'Goals', 'Step by Step', 'Finish 10 goal steps.', 'common', 'stepsDone', 10),
+    B('step-day', 'Goals', 'Quick Climb', 'Finish 3 goal steps in a single day.', 'rare', 'bestDaySteps', 3),
+    B('steps-50', 'Goals', 'Staircase', 'Finish 50 goal steps.', 'rare', 'stepsDone', 50),
+    B('goal-achieved', 'Goals', 'Summit', 'Achieve a goal.', 'rare', 'goalsAchieved', 1),
+    B('goals-3', 'Goals', 'Trophy Shelf', 'Achieve 3 goals.', 'epic', 'goalsAchieved', 3),
+    // Notes and Diary
+    B('first-note', 'Notes and Diary', 'First Note', 'Capture your first note.', 'common', 'notesCount', 1),
+    B('notes-25', 'Notes and Diary', 'A Stack of Thoughts', 'Keep 25 notes.', 'common', 'notesCount', 25),
+    B('notes-100', 'Notes and Diary', 'Little Library', 'Keep 100 notes.', 'rare', 'notesCount', 100),
+    B('sketcher', 'Notes and Diary', 'Doodler', 'Draw a sketch inside a note.', 'common', 'sketches', 1),
+    B('diary-first', 'Notes and Diary', 'Open Page', 'Write your first diary entry.', 'common', 'diaryDays', 1),
+    B('writer', 'Notes and Diary', 'Dear Diary', 'Write in your diary on 7 days.', 'common', 'diaryDays', 7),
+    B('diary-30', 'Notes and Diary', 'Month of Pages', 'Write in your diary on 30 days.', 'rare', 'diaryDays', 30),
+    // Wellness
+    B('first-breath', 'Wellness', 'First Breath', 'Do your first wellness practice.', 'common', 'wellnessCount', 1),
+    B('caretaker', 'Wellness', 'Kind to Yourself', 'Do 10 wellness practices.', 'common', 'wellnessCount', 10),
+    B('practice-kinds', 'Wellness', 'Toolkit', 'Try 5 different practices.', 'rare', 'wellnessKinds', 5),
+    B('calm-minutes', 'Wellness', 'An Hour of Calm', 'Spend 60 minutes in wellness practices.', 'rare', 'wellnessMinutes', 60),
+    B('practice-50', 'Wellness', 'Warm Heart', 'Do 50 wellness practices.', 'epic', 'wellnessCount', 50),
+    // Consistency
+    B('show-7', 'Consistency', 'Showing Up', 'Show up 7 days in a row.', 'rare', 'bestShowUpStreak', 7),
+    B('closer', 'Consistency', 'Clean Close', 'Close your day 5 times.', 'common', 'closedDays', 5),
+    B('active-30', 'Consistency', 'Thirty Days In', 'Show up on 30 days, in any order.', 'common', 'activeDayCount', 30),
+    B('full-week', 'Consistency', 'Full Week', 'Show up on all 7 days of one week.', 'rare', 'fullWeeks', 1),
+    B('comeback', 'Consistency', 'Welcome Back', 'Come back after a break. Starting again is a skill.', 'rare', 'comebacks', 1),
+    B('show-30', 'Consistency', 'A Month of Momentum', 'Show up 30 days in a row.', 'epic', 'bestShowUpStreak', 30),
+    B('show-100', 'Consistency', 'Hundred Days', 'Show up 100 days in a row.', 'legendary', 'bestShowUpStreak', 100),
+    // Explorer
+    B('explorer-3', 'Explorer', 'Curious', 'Try 3 sections of the app.', 'common', 'sectionsTried', 3),
+    B('green-thumb', 'Explorer', 'Green Thumb', 'Plant a seed in your garden.', 'common', 'plantsPlanted', 1),
+    B('explorer-6', 'Explorer', 'Wayfinder', 'Try 6 sections of the app.', 'rare', 'sectionsTried', 6),
+    B('explorer-all', 'Explorer', 'Whole World', 'Try all 9 sections: tasks, focus, habits, goals, notes, diary, wellness, calendar and your cozy places.', 'epic', 'sectionsTried', 9),
+    // Seasonal
+    B('strong-start', 'Seasonal', 'Strong Start', 'Show up on 5 of your first 7 days.', 'common', 'firstWeekDays', 5),
+    B('december-show', 'Seasonal', 'Winter Glow', 'Show up on 10 days in December.', 'rare', 'decemberDays', 10),
+    B('december-focus', 'Seasonal', 'Fireside Focus', 'Focus for 5 hours in December.', 'rare', 'decemberFocus', 300),
+    B('new-year', 'Seasonal', 'Fresh Page', 'Show up on New Year\'s Day.', 'rare', 'newYearDay', 1),
 ];
 
 export const RARITY = {
@@ -151,49 +193,102 @@ export const RARITY = {
     legendary: { label: 'Legendary', order: 3 },
 };
 
+export const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
+
 export const badgeProgress = (badge, stats) => {
     const v = Number(stats?.[badge.stat]) || 0;
     return { value: Math.min(v, badge.target), target: badge.target, done: v >= badge.target, ratio: Math.min(1, v / badge.target) };
 };
 
+/** Locked badges closest to done, nearest first: [{ badge, p }]. Skips collected ones. */
+export const nextUp = (collected, stats, n = 3) => BADGES
+    .filter(b => !collected[b.id])
+    .map(b => ({ badge: b, p: badgeProgress(b, stats) }))
+    .sort((a, b) => b.p.ratio - a.p.ratio || RARITY[a.badge.rarity].order - RARITY[b.badge.rarity].order)
+    .slice(0, n);
+
 /* ---------- Quests ---------- */
 
 /*
- * today stats: tasksDone, focusMinutes, longestSession, habitsChecked, focusTaskDone, wellness, diary, planned
- * week stats: focusMinutes, showUpDays, tasksDone, habitsChecked
+ * today / week stats come from utils/rewardStats.js (real activity tables only). Quest keys are `${id}@${date}`
+ * and `${id}@${week}`; never rename an id, claimed quests in the ledger point at it.
+ * theme: one quest per theme in a day, so the three are never all about the same thing. icon: a lucide name for the card.
+ * needs: a cap flag that must be true or the quest can't be done (e.g. no habits yet).
  */
-const DAILY_POOL = [
-    { id: 'tasks3', title: 'Finish 3 tasks', stat: 'tasksDone', target: 3 },
-    { id: 'focus50', title: 'Focus for 50 minutes', stat: 'focusMinutes', target: 50 },
-    { id: 'habits2', title: 'Check in 2 habits', stat: 'habitsChecked', target: 2, needs: 'habits2' },
-    { id: 'focustask', title: 'Finish a task from Today\'s Focus', stat: 'focusTaskDone', target: 1 },
-    { id: 'session25', title: 'Do one 25-minute focus session', stat: 'longestSession', target: 25 },
-    { id: 'wellness1', title: 'Do one wellness practice', stat: 'wellness', target: 1 },
-    { id: 'diary1', title: 'Write in your diary', stat: 'diary', target: 1 },
-    { id: 'plan3', title: 'Pick 3 things for today', stat: 'planned', target: 3 },
+const Q = (id, theme, icon, title, stat, target, needs) => ({ id, theme, icon, title, stat, target, ...(needs ? { needs } : {}) });
+export const DAILY_POOL = [
+    Q('tasks3', 'tasks', 'CheckCircle', 'Finish 3 tasks', 'tasksDone', 3),
+    Q('tasks5', 'tasks', 'ListChecks', 'Finish 5 tasks', 'tasksDone', 5),
+    Q('hightask', 'tasks', 'Flag', 'Finish a high-priority task', 'highTasksDone', 1),
+    Q('focustask', 'tasks', 'Target', 'Finish a task from Today\'s Focus', 'focusTaskDone', 1),
+    Q('focus25', 'focus', 'Timer', 'Focus for 25 minutes', 'focusMinutes', 25),
+    Q('focus50', 'focus', 'Hourglass', 'Focus for 50 minutes', 'focusMinutes', 50),
+    Q('session25', 'focus', 'Timer', 'Do one 25-minute focus session', 'longestSession', 25),
+    Q('sessions2', 'focus', 'Repeat', 'Do two focus sessions of 25+ minutes', 'fullSessions', 2),
+    Q('earlyfocus', 'focus', 'Sunrise', 'Start a focus session before 10 am', 'earlySessions', 1),
+    Q('habits2', 'habits', 'Repeat', 'Check in 2 habits', 'habitsChecked', 2, 'habits2'),
+    Q('allhabits', 'habits', 'Sprout', 'Check in every habit due today', 'habitsAllDone', 1, 'habits1'),
+    Q('wellness1', 'calm', 'Leaf', 'Do one wellness practice', 'wellness', 1),
+    Q('wellness2', 'calm', 'Flower2', 'Do two wellness practices', 'wellness', 2),
+    Q('breakafter', 'calm', 'Coffee', 'Take a real break after a focus session', 'breakAfter', 1),
+    Q('diary1', 'reflect', 'BookOpen', 'Write in your diary', 'diary', 1),
+    Q('notes3', 'reflect', 'StickyNote', 'Capture three notes', 'notesToday', 3),
+    Q('plan3', 'plan', 'ListTodo', 'Pick 3 things for today', 'planned', 3),
+    Q('closeday', 'plan', 'Moon', 'Close your day: plan tomorrow', 'closedToday', 1),
+    Q('calendar1', 'plan', 'CalendarPlus', 'Add something to your calendar', 'eventsToday', 1),
+    Q('step1', 'goals', 'Mountain', 'Move a goal step to done', 'stepsToday', 1, 'goalsOpen'),
 ];
-const WEEKLY_POOL = [
-    { id: 'w-focus5h', title: 'Focus for 5 hours this week', stat: 'focusMinutes', target: 300 },
-    { id: 'w-show5', title: 'Show up on 5 days this week', stat: 'showUpDays', target: 5 },
-    { id: 'w-tasks15', title: 'Finish 15 tasks this week', stat: 'tasksDone', target: 15 },
-    { id: 'w-habits12', title: 'Make 12 habit check-ins this week', stat: 'habitsChecked', target: 12, needs: 'habits2' },
+export const WEEKLY_POOL = [
+    Q('w-focus5h', 'focus', 'Timer', 'Focus for 5 hours this week', 'focusMinutes', 300),
+    Q('w-focus10h', 'focus', 'Hourglass', 'Focus for 10 hours this week', 'focusMinutes', 600),
+    Q('w-show5', 'consistency', 'Flame', 'Show up on 5 days this week', 'showUpDays', 5),
+    Q('w-tasks15', 'tasks', 'CheckCircle', 'Finish 15 tasks this week', 'tasksDone', 15),
+    Q('w-habits12', 'habits', 'Repeat', 'Make 12 habit check-ins this week', 'habitsChecked', 12, 'habits2'),
+    Q('w-perfect3', 'habits', 'Sprout', 'Have 3 perfect habit days this week', 'perfectDays', 3, 'habits2'),
+    Q('w-steps3', 'goals', 'Mountain', 'Finish 3 goal steps this week', 'stepsDone', 3, 'goalsOpen'),
+    Q('w-calm5', 'calm', 'Leaf', 'Do 5 wellness practices this week', 'wellness', 5),
+    Q('w-diary4', 'reflect', 'BookOpen', 'Write in your diary on 4 days this week', 'diaryDays', 4),
 ];
 
-/** Three daily quests, the same all day (seeded by the date). caps: { habits2: bool } */
+/** Shuffle by a seed (stable: the same date always gives the same order). */
+const seeded = (list, seed) => list.map(q => ({ q, k: hashStr(`${seed}:${q.id}`) })).sort((a, b) => a.k - b.k || (a.q.id < b.q.id ? -1 : 1)).map(x => x.q);
+/** First n of an already shuffled list, one per theme while there are enough themes. */
+const takeByTheme = (list, n) => {
+    const out = [];
+    for (const q of list) if (out.length < n && !out.some(x => x.theme === q.theme)) out.push(q);
+    for (const q of list) if (out.length < n && !out.includes(q)) out.push(q);
+    return out;
+};
+const prevDate = (date) => { const d = new Date(date); d.setDate(d.getDate() - 1); return d; };
+const pickDaily = (pool, date, avoid = []) => {
+    const rest = pool.filter(q => !avoid.includes(q.id));
+    return takeByTheme(seeded(rest.length >= 8 ? rest : pool, dayKey(date)), 3);
+};
+
+/**
+ * Three daily quests, the same all day (seeded by the date). caps: { habits1, habits2, goalsOpen }.
+ * Yesterday's three are left out, and the set is never the same as yesterday's shown set.
+ */
 export const dailyQuests = (date, caps = {}) => {
     const pool = DAILY_POOL.filter(q => !q.needs || caps[q.needs]);
-    const seed = hashStr(dayKey(date));
-    const picked = [];
-    const list = [...pool];
-    for (let i = 0; i < 3 && list.length; i++) picked.push(list.splice((seed >>> (i * 5)) % list.length, 1)[0]);
+    const yesterday = prevDate(date);
+    const lastRaw = pickDaily(pool, yesterday).map(q => q.id);
+    let picked = pickDaily(pool, date, lastRaw);
+    const shown = pickDaily(pool, yesterday, pickDaily(pool, prevDate(yesterday)).map(q => q.id)).map(q => q.id);
+    const same = (a, b) => a.length === b.length && a.every(id => b.includes(id));
+    if (same(picked.map(q => q.id), shown)) picked = pickDaily(pool, date, [...lastRaw, picked[0].id]);
     return picked.map(q => ({ ...q, kind: 'daily', key: `${q.id}@${dayKey(date)}`, ...ECONOMY.quest.daily }));
 };
 
-export const weeklyQuest = (date, caps = {}) => {
+/** The week's missions: one or two (decided by the week), never two of the same theme. */
+export const weeklyQuests = (date, caps = {}) => {
     const pool = WEEKLY_POOL.filter(q => !q.needs || caps[q.needs]);
-    const q = pool[hashStr(weekKey(date)) % pool.length];
-    return { ...q, kind: 'weekly', key: `${q.id}@${weekKey(date)}`, ...ECONOMY.quest.weekly };
+    const wk = weekKey(date);
+    const n = hashStr(`count:${wk}`) % 2 === 0 ? 1 : 2;
+    return takeByTheme(seeded(pool, wk), n).map(q => ({ ...q, kind: 'weekly', key: `${q.id}@${wk}`, ...ECONOMY.quest.weekly }));
 };
+/** The first mission (kept for callers that want just one). */
+export const weeklyQuest = (date, caps = {}) => weeklyQuests(date, caps)[0];
 
 /* ---------- Show-up streak with freezes (STREAK-1/2) ---------- */
 

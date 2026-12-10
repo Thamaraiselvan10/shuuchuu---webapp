@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
 import { useRewards } from '../context/RewardsContext';
@@ -12,10 +12,15 @@ import { SHOP_ITEMS } from '../data/roomItems';
 import { LAND, SEED_ITEMS, SPECIES_BY_ID } from '../data/gardenItems';
 import { loadSnapshot } from '../components/game/snapshot';
 import { isQuietNow } from '../utils/quietHours';
-import { dailyQuests, dayKey, levelFor, nextGoal, weeklyQuest } from '../utils/rewardRules';
+import { beatBadgeIds, buildBeats, planReveals } from '../utils/revealRules';
+import { useArrivalOpen } from '../hooks/useArrivalOpen';
+import { useOnboardingOpen } from '../hooks/useOnboardingOpen';
+import { dailyQuests, dayKey, levelFor, nextGoal, nextUp, weeklyQuests } from '../utils/rewardRules';
 import {
     ActivityLog, BadgeDetail, PlacesSection, BadgeShelf, CoinsCard, HowItWorks, LevelCard, Quests, RewardTimeline, StreakCard, WelcomeBack,
 } from '../components/momentum/MomentumParts';
+import Reveal from '../components/momentum/Reveal';
+import { play as playSound } from '../services/sound';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/momentum/momentum.css';
@@ -24,6 +29,11 @@ import '../components/momentum/momentum.css';
  * Momentum (MOM-1..4, STREAK-1/2). The reward engine lives in services/rewardService.js.
  * Brief: docs/phase-one/briefs/momentum.md
  */
+
+const SEEN_DAY_KEY = 'momentum_streak_seen_day';
+const SEEN_XP_KEY = 'momentum_xp_seen';
+const readLs = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const writeLs = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* storage unavailable: the reveal just plays again */ } };
 
 const Momentum = () => {
     const navigate = useNavigate();
@@ -36,7 +46,9 @@ const Momentum = () => {
     const [roomCount, setRoomCount] = useState(0);
     const [gardenStatus, setGardenStatus] = useState(null);
     const [landCount, setLandCount] = useState(0);
-    const { isActive } = useTimerContext();
+    const { isActive, mode: timerMode } = useTimerContext();
+    const arrivalOpen = useArrivalOpen();
+    const onboardingOpen = useOnboardingOpen();
     const { settings } = useSettings();
     useEffect(() => { roomService.list().then(r => setRoomCount(r.filter(x => Number(x.placed)).length)).catch(() => {}); }, []);
     const [welcomeHidden, setWelcomeHidden] = useState(() => localStorage.getItem('momentum_welcome_seen') === dayKey());
@@ -57,22 +69,53 @@ const Momentum = () => {
         gardenService.listLand().then(l => setLandCount(l.length)).catch(() => {});
     }, [state, showedUp]);
 
-    // Badges count as seen a moment after you open the page (clears the sidebar dot).
+    // "Since last time" reveal (MOM-8): planned once from the first load, shown when nothing else is on screen.
+    const revealsOn = rewards.enabled && settings.momentum?.reveals !== false;
+    const [reveal, setReveal] = useState(null);
+    const planned = useRef(false);
+    const pending = useRef(false);
     useEffect(() => {
-        if (!state) return undefined;
+        if (!state || planned.current) return;
+        planned.current = true;
+        if (!revealsOn) { writeLs(SEEN_XP_KEY, state.xp); return; }
+        const xpSeen = readLs(SEEN_XP_KEY);
+        const plan = planReveals({ state, today: dayKey(), seen: { day: readLs(SEEN_DAY_KEY), xp: xpSeen === null ? null : Number(xpSeen) } });
+        if (plan.markXpSilently) writeLs(SEEN_XP_KEY, state.xp);
+        const beats = buildBeats(plan);
+        if (beats.length) { pending.current = true; setReveal(beats); }
+    }, [state, revealsOn]);
+    // XP you watched rise on this page is not replayed next time.
+    useEffect(() => {
+        if (state && planned.current && !pending.current) writeLs(SEEN_XP_KEY, state.xp);
+    }, [state, reveal]);
+    const persistBeat = useCallback((beat) => {
+        if (beat.type === 'streak') writeLs(SEEN_DAY_KEY, dayKey());
+        else if (beat.type === 'xp') writeLs(SEEN_XP_KEY, beat.to);
+        const ids = beatBadgeIds(beat);
+        if (ids.length) rewardService.markBadgesSeen(ids).catch(() => {});
+    }, []);
+    const revealDone = useCallback(() => {
+        pending.current = false;
+        setReveal(null);
+        setTimeout(() => { rewards.refresh({ quiet: true }); }, 150); // clears the sidebar dot
+    }, [rewards]);
+
+    // With reveals off, badges count as seen a moment after you open the page (clears the sidebar dot).
+    useEffect(() => {
+        if (!state || revealsOn) return undefined;
         const t = setTimeout(async () => { await rewardService.markBadgesSeen(); }, 2500);
         return () => clearTimeout(t);
-    }, [state]);
+    }, [state, revealsOn]);
 
     const quests = useMemo(() => {
         if (!state) return null;
         const now = new Date();
         const caps = state.quests.caps;
         const daily = dailyQuests(now, caps);
-        const weekly = weeklyQuest(now, caps);
+        const weekly = weeklyQuests(now, caps);
         const values = {};
         daily.forEach(q => { values[q.key] = state.quests.today[q.stat] || 0; });
-        values[weekly.key] = state.quests.week[weekly.stat] || 0;
+        weekly.forEach(q => { values[q.key] = state.quests.week[q.stat] || 0; });
         const claimed = new Set(state.ledger.filter(r => r.source === 'quest').map(r => r.source_id));
         return { daily, weekly, values, claimed };
     }, [state]);
@@ -92,12 +135,16 @@ const Momentum = () => {
     if (!state || !quests) return <div className="mo-page"><p className="mo-muted">Loading your momentum…</p></div>;
 
     const level = levelFor(state.xp);
+    // Display only (rule 5): never written anywhere.
+    const xpToday = state.ledger.reduce((n, r) => (r.day === dayKey() ? n + (Number(r.xp) || 0) : n), 0);
+    const nextBadge = nextUp(state.badges, state.stats, 1)[0] || null;
     const welcome = state.ledger.find(r => r.source === 'restart' && r.day === dayKey());
 
     const claim = async (q, v) => {
         setBusy(q.key);
         try {
             const row = await rewardService.claimQuest(q, v);
+            if (row) playSound('coin');
             if (row) showToast?.(row.coins > 0 ? `Quest done: +${row.coins} coins, +${row.xp} XP` : `Quest done: +${row.xp} XP (daily coin limit reached)`, 'success');
             await rewards.refresh({ quiet: true });
             await load();
@@ -122,13 +169,12 @@ const Momentum = () => {
             )}
 
             <div className="mo-hero">
-                <LevelCard level={level} />
-                <div className="mo-hero-side">
-                    <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace} />
-                    <StreakCard streak={state.stats.showUpStreak} best={state.stats.bestShowUpStreak} freezes={state.freezes}
-                        pendingFreeze={state.pendingFreeze} balance={state.balance} busy={busy === 'streak-freeze'}
+                <LevelCard level={level} xpToday={xpToday} nextBadge={nextBadge} />
+                <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace}
+                    goal={nextGoal(SHOP_ITEMS.filter(i => i.price > 0), state.balance, state.pace)} />
+                <StreakCard streak={state.stats.showUpStreak} best={state.stats.bestShowUpStreak} freezes={state.freezes}
+                        activeDays={state.stats.activeDays} pendingFreeze={state.pendingFreeze} balance={state.balance} busy={busy === 'streak-freeze'}
                         onBuyFreeze={() => buy({ id: 'streak-freeze', name: 'Streak freeze' })} />
-                </div>
             </div>
 
             <PlacesSection
@@ -151,6 +197,10 @@ const Momentum = () => {
             <BadgeShelf stats={state.stats} badges={state.badges} onOpen={setBadge} />
 
             <HowItWorks startedAt={state.startedAt} />
+
+            {reveal && !arrivalOpen && !onboardingOpen && timerMode !== 'completed' && (
+                <Reveal beats={reveal} state={state} persist={persistBeat} onDone={revealDone} />
+            )}
 
             {badge && <BadgeDetail badge={badge} stats={state.stats} unlocked={state.badges[badge.id]} onClose={() => setBadge(null)} />}
         </div>

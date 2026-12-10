@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { format, parseISO, isValid } from 'date-fns';
 import Modal from '../Modal';
+import DateTimePicker from '../DateTimePicker';
 
 const toInput = (iso) => {
     if (!iso) return '';
@@ -50,12 +51,12 @@ const MilestoneModal = ({ isOpen, onClose, onSave, initialData = null }) => {
                 </div>
                 <div className="gl-form-row">
                     <div className="gl-field">
-                        <label className="gl-label" htmlFor="gl-ms-start">Start <em>(optional)</em></label>
-                        <input id="gl-ms-start" type="date" className="gl-input" value={start} onChange={(e) => setStart(e.target.value)} />
+                        <span className="gl-label">Start <em>(optional)</em></span>
+                        <DateTimePicker mode="date" className="gl-date" value={start} onChange={setStart} ariaLabel="Start date" placeholder="No start date" />
                     </div>
                     <div className="gl-field">
-                        <label className="gl-label" htmlFor="gl-ms-due">Due <em>(optional)</em></label>
-                        <input id="gl-ms-due" type="date" className="gl-input" value={due} onChange={(e) => setDue(e.target.value)} />
+                        <span className="gl-label">Due <em>(optional)</em></span>
+                        <DateTimePicker mode="date" className="gl-date" value={due} onChange={setDue} ariaLabel="Due date" placeholder="No due date" />
                     </div>
                 </div>
                 <div className="gl-confirm-actions">

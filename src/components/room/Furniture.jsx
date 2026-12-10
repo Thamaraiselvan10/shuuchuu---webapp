@@ -1,4 +1,8 @@
 import React from 'react';
+import { DoubleSide, Vector2 } from 'three';
+import { SPECIES_BY_ID } from '../../data/gardenItems';
+import { parseVaseId, rareColor } from '../../utils/gardenPick';
+import { Cyl as PCyl, Flower } from '../garden/Plants';
 
 /*
  * Low-poly furniture for the cozy room (GAME-1, D-24), drawn from simple shapes so it works
@@ -27,8 +31,8 @@ const Cyl = ({ p, rt, rb, h, c, seg = 18, r, e, ei, rot }) => (
         <Mat c={c} r={r} e={e} ei={ei} />
     </mesh>
 );
-const Ball = ({ p, rad, c, sc, seg = 16, r }) => (
-    <mesh position={p} scale={sc} castShadow receiveShadow>
+const Ball = ({ p, rad, c, sc, seg = 16, r, rot }) => (
+    <mesh position={p} rotation={rot} scale={sc} castShadow receiveShadow>
         <sphereGeometry args={[rad, seg, Math.max(8, seg - 4)]} />
         <Mat c={c} r={r} />
     </mesh>
@@ -195,6 +199,59 @@ const Bed = () => (
     </group>
 );
 
+/* ---------- Garden vase (GAME-6): a flower picked in the garden, standing in a ceramic vase ---------- */
+
+const VASE_GLAZE = ['#efe4d0', '#a9c4a4', '#9fb9d6', '#e0a384', '#e8c66f'];
+const glazeFor = (species) => VASE_GLAZE[[...species].reduce((n, ch) => n + ch.charCodeAt(0), 0) % VASE_GLAZE.length];
+// Belly, shoulder, neck, lip: a soft rounded profile turned on a lathe.
+const VASE_PROFILE = [[0, 0], [0.15, 0], [0.19, 0.03], [0.255, 0.16], [0.25, 0.27], [0.18, 0.4], [0.105, 0.49], [0.1, 0.54], [0.125, 0.585], [0.105, 0.585]].map(([x, y]) => new Vector2(x, y));
+const MOUTH_Y = 0.57;
+// Head positions above the vase mouth ([dx, dy, dz]) for a loose, rounded bunch.
+const HEADS = [[-0.17, 0.4, 0.03], [0.16, 0.34, -0.03], [0.01, 0.58, 0.01], [-0.05, 0.3, -0.14], [0.07, 0.27, 0.14]];
+const HEAD_SCALE = { disc: 0.4, daisy: 0.6, cup: 0.66, ball: 0.62, cluster: 0.62 };
+
+const Stem = ({ to, c }) => {
+    const len = Math.hypot(to[0], to[1], to[2]);
+    const rot = [Math.atan2(to[2], to[1]), 0, -Math.atan2(to[0], to[1])];
+    return <PCyl p={[to[0] / 2, MOUTH_Y + to[1] / 2, to[2] / 2]} rt={0.013} rb={0.017} h={len} c={c} seg={6} rot={rot} />;
+};
+
+const Vase = ({ itemId }) => {
+    const v = parseVaseId(itemId);
+    const base = v && SPECIES_BY_ID[v.species];
+    if (!base) return null;
+    const rare = v.variant === 'rare';
+    const sp = rare ? { ...base, petal: rareColor(base.petal), center: rareColor(base.center) } : base;
+    const glaze = glazeFor(base.id);
+    const spike = sp.bloom === 'spike';
+    const heads = spike ? HEADS.slice(0, 3) : sp.bloom === 'disc' ? HEADS.slice(0, 3) : HEADS;
+    const sc = HEAD_SCALE[sp.bloom] || 0.6;
+    return (
+        <group>
+            <mesh castShadow receiveShadow>
+                <latheGeometry args={[VASE_PROFILE, 24]} />
+                <meshStandardMaterial color={glaze} roughness={0.55} side={DoubleSide} />
+            </mesh>
+            <Cyl p={[0, 0.21, 0]} rt={0.262} h={0.035} c={rare ? '#e0a526' : PALETTE.woodLight} seg={24} r={0.5} />
+            <Cyl p={[0, MOUTH_Y - 0.06, 0]} rt={0.1} h={0.01} c="#7fb4c8" seg={16} r={0.3} />
+            {spike ? heads.map(([dx, dy, dz], i) => (
+                <group key={i} position={[dx * 0.8, MOUTH_Y - 0.02, dz * 0.8]} rotation={[dz * 0.9, 0, -dx * 0.9]} scale={0.8 + i * 0.05}>
+                    <Flower sp={sp} h={0.62 + dy * 0.3} />
+                </group>
+            )) : heads.map(([dx, dy, dz], i) => (
+                <group key={i}>
+                    <Stem to={[dx, dy, dz]} c={sp.stem} />
+                    <group position={[dx, MOUTH_Y + dy, dz]} rotation={[Math.atan2(dz, dy) * 0.6, 0, -Math.atan2(dx, dy) * 0.6]} scale={sc}>
+                        <Flower sp={sp} h={0} />
+                    </group>
+                </group>
+            ))}
+            <Ball p={[-0.1, MOUTH_Y + 0.06, 0.04]} rad={0.07} c={PALETTE.leaf} sc={[1.5, 0.28, 0.8]} rot={[0, 0, 0.5]} />
+            <Ball p={[0.1, MOUTH_Y + 0.05, -0.02]} rad={0.07} c={PALETTE.leafDark} sc={[1.5, 0.28, 0.8]} rot={[0, 0, -0.5]} />
+        </group>
+    );
+};
+
 const MODELS = {
     'room-cactus': Cactus, 'room-plant': Monstera, 'room-sidetable': SideTable, 'room-rug': Rug, 'room-chair': Chair,
     'room-lamp': Lamp, 'room-painting': Painting, 'room-armchair': Armchair, 'room-bookshelf': Bookshelf, 'room-desk': Desk,
@@ -202,6 +259,7 @@ const MODELS = {
 };
 
 export const FurnitureModel = ({ itemId, glow }) => {
+    if (itemId.startsWith('vase:')) return <Vase itemId={itemId} />;
     const M = MODELS[itemId];
     return M ? <M glow={glow} /> : null;
 };

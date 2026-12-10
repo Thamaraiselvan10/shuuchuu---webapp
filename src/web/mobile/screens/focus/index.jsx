@@ -1,7 +1,7 @@
 // WEB-ONLY. Phone Focus (WP-2): setup (type, dial, presets, task, today, music, parked thoughts), running (full screen, tab bar hidden,
 // wake lock, park-a-thought) and the session-end card inline. All state lives in TimerContext; this file only renders it.
 import React, { useState } from 'react';
-import { Check, ChevronRight, Coffee, Hourglass, ListTodo, Music, Pause, Play, Plus, Repeat, Square, StickyNote, Target, VolumeX, X, ArrowRight } from 'lucide-react';
+import { Check, ChevronRight, Coffee, Hourglass, ListTodo, Music, Pause, Play, Plus, Repeat, Square, StickyNote, Target, Volume2, VolumeX, X, ArrowRight } from 'lucide-react';
 import Screen from '../../components/Screen';
 import Segmented from '../../components/Segmented';
 import { IconButton } from '../../components/AppBar';
@@ -105,7 +105,7 @@ export default function FocusScreen() {
     });
     const pickTrack = () => choose({
         title: 'Focus music',
-        actions: (f.playlist || []).map((t) => ({ label: t.name, icon: f.currentTrack?.id === t.id ? <Check size={20} /> : <Music size={20} />, onSelect: () => f.changeTrack(t.id) })),
+        actions: f.tracks.map((t) => ({ label: t.name, icon: f.track.id === t.id ? <Check size={20} /> : <Music size={20} />, onSelect: () => f.changeTrack(t.id) })),
     });
     const startFocus = () => { haptic('start'); f.confirmStart(); };
 
@@ -248,13 +248,24 @@ export default function FocusScreen() {
                             <span className="mx-fx-switch-label">{f.isMusicEnabled ? <Music size={20} /> : <VolumeX size={20} />} {f.isMusicEnabled ? 'Focus music on' : 'Focus music off'}</span>
                             <i aria-hidden="true" />
                         </button>
-                        {f.isMusicEnabled && (f.playlist && f.playlist.length > 0 ? (
-                            <button type="button" className="mx-fx-track" onClick={pickTrack}>
-                                <span>Track</span><strong>{f.currentTrack?.name || 'Choose'}</strong><ChevronRight size={18} aria-hidden="true" />
-                            </button>
-                        ) : (
-                            <p className="mx-fx-hint">Add tracks in Settings.</p>
-                        ))}
+                        {f.isMusicEnabled && (
+                            <>
+                                <p className="mx-fx-now" aria-live="polite" data-music-state={f.music.state}><i className="mx-fx-dot" aria-hidden="true" />{f.musicNow}</p>
+                                <button type="button" className="mx-fx-track" onClick={pickTrack}>
+                                    <span>Track</span><strong>{f.track.name}</strong><ChevronRight size={18} aria-hidden="true" />
+                                </button>
+                                <p className="mx-fx-hint mx-fx-blurb">
+                                    {f.track.blurb || 'Your own file, kept on this computer.'}
+                                    {f.track.id === f.DEFAULT_TRACK_ID && <span className="mx-fx-default">Default</span>}
+                                </p>
+                                <label className="mx-fx-vol">
+                                    <Volume2 size={18} aria-hidden="true" />
+                                    <input type="range" min="0" max="1" step="0.05" value={f.musicVolume} aria-label="Music volume"
+                                        onChange={(e) => f.setMusicVolume(e.target.value)} />
+                                    <span>{Math.round(f.musicVolume * 100)}%</span>
+                                </label>
+                            </>
+                        )}
                     </section>
                 )}
             </div>

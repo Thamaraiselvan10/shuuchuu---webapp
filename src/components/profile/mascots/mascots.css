@@ -1,0 +1,71 @@
+/* PROF-1: code-drawn animated mascots (pf-mc / mc- prefix). Transform and opacity only, 2 to 4 s loops.
+   The main colour follows the accent (currentColor); details are monoline ink. Static under reduced motion. */
+.pf-mc { display: block; width: 100%; height: 100%; overflow: visible; color: var(--primary-color); --mc-ink: #1f2a37; --mc-hi: #ffffff; --mc-flame: #ffc857; }
+.pf-mc * { transform-box: fill-box; transform-origin: center; }
+.mc-body { fill: currentColor; }
+.mc-ink { fill: var(--mc-ink); }
+.mc-soft { fill: var(--mc-ink); opacity: 0.16; }
+.mc-hi { fill: var(--mc-hi); opacity: 0.3; }
+.mc-white { fill: var(--mc-hi); }
+.mc-line { fill: none; stroke: var(--mc-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mc-cline { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+.mc-blink { animation: mc-blink 4s ease-in-out infinite; }
+.mc-blink-b { animation: mc-blink 5s ease-in-out 1.2s infinite; }
+.mc-sway { animation: mc-sway 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.mc-bob { animation: mc-bob 3s ease-in-out infinite; }
+.mc-rock { animation: mc-rock 4s ease-in-out infinite; }
+.mc-zzz { animation: mc-zzz 3.6s ease-in infinite; opacity: 0; }
+.mc-zzz.b { animation-delay: 1.8s; }
+.mc-steam { animation: mc-steam 3s ease-in-out infinite; opacity: 0; }
+.mc-steam.b { animation-delay: 1s; }
+.mc-steam.c { animation-delay: 2s; }
+.mc-bounce { animation: mc-bounce 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+.mc-shadow { animation: mc-shadow 2.4s ease-in-out infinite; }
+.mc-ear { animation: mc-ear 3.4s ease-in-out infinite; transform-origin: 50% 100%; }
+.mc-spout { animation: mc-spout 3s ease-in-out infinite; opacity: 0; }
+.mc-wave { animation: mc-wave 3s ease-in-out infinite; }
+.mc-flame { animation: mc-flicker 1.8s ease-in-out infinite; transform-origin: 50% 100%; }
+.mc-glow { animation: mc-glow 1.8s ease-in-out infinite; }
+.mc-top-sand { animation: mc-drain 4s ease-in-out infinite; transform-origin: 50% 100%; }
+.mc-bot-sand { animation: mc-fill 4s ease-in-out infinite; transform-origin: 50% 100%; }
+.mc-grain { animation: mc-grain 1s linear infinite; }
+.mc-tick { animation: mc-tick 4s ease-in-out infinite; }
+.mc-drop { animation: mc-drop 2s ease-in infinite; opacity: 0; }
+.mc-drop.b { animation-delay: 0.5s; }
+.mc-drop.c { animation-delay: 1s; }
+.mc-drop.d { animation-delay: 1.5s; }
+.mc-hop { animation: mc-hop 2.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.mc-hopear { animation: mc-hopear 2.2s ease-in-out infinite; transform-origin: 50% 100%; }
+
+@keyframes mc-blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+@keyframes mc-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes mc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes mc-rock { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes mc-zzz { 0% { opacity: 0; transform: translate(0, 4px) scale(0.7); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: translate(4px, -12px) scale(1.1); } }
+@keyframes mc-steam { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 0.75; } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes mc-bounce { 0%, 100% { transform: translateY(0) scale(1.07, 0.92); } 50% { transform: translateY(-7px) scale(0.96, 1.05); } }
+@keyframes mc-shadow { 0%, 100% { transform: scale(1); opacity: 0.2; } 50% { transform: scale(0.7); opacity: 0.1; } }
+@keyframes mc-ear { 0%, 68%, 100% { transform: rotate(0); } 72% { transform: rotate(-14deg); } 76% { transform: rotate(4deg); } 80% { transform: rotate(-10deg); } 86% { transform: rotate(0); } }
+@keyframes mc-spout { 0%, 35% { opacity: 0; transform: translateY(3px) scale(0.6); } 55% { opacity: 0.85; transform: translateY(-2px) scale(1); } 100% { opacity: 0; transform: translateY(-6px) scale(1.1); } }
+@keyframes mc-wave { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+@keyframes mc-flicker { 0%, 100% { transform: scale(1, 1) rotate(-2deg); opacity: 1; } 30% { transform: scale(0.94, 1.07) rotate(2deg); opacity: 0.92; } 60% { transform: scale(1.04, 0.95) rotate(-1deg); opacity: 1; } }
+@keyframes mc-glow { 0%, 100% { opacity: 0.16; transform: scale(1); } 50% { opacity: 0.28; transform: scale(1.1); } }
+@keyframes mc-drain { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.55); } }
+@keyframes mc-fill { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
+@keyframes mc-grain { 0% { transform: translateY(-2px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+@keyframes mc-tick { 0%, 46%, 54%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } 52% { transform: rotate(3deg); } }
+@keyframes mc-drop { 0% { opacity: 0; transform: translateY(-4px); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(10px); } }
+@keyframes mc-hop { 0%, 55%, 100% { transform: translateY(0) scale(1.05, 0.95); } 12% { transform: translateY(0) scale(1.06, 0.92); } 30% { transform: translateY(-9px) scale(0.96, 1.05); } }
+@keyframes mc-hopear { 0%, 55%, 100% { transform: rotate(0); } 30% { transform: rotate(-7deg); } 42% { transform: rotate(5deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .pf-mc * { animation: none !important; }
+    .mc-zzz, .mc-steam, .mc-spout, .mc-drop, .mc-grain { opacity: 0.6 !important; }
+}
+/* paused while the window is hidden (set by mascots/index.js) */
+html[data-win-hidden] .pf-mc * { animation-play-state: paused !important; }
+.pf-mc-wrap { display: block; width: 100%; height: 100%; padding: 6%; box-sizing: border-box; }
+/* a neutral plate behind a mascot so the accent-coloured art stands out in every frame */
+:is(.pf-avatar-inner, .hd-avatar-in, .sb-avatar, .gl-avatar, .st-me-avatar):has(.pf-mc-wrap) { background: var(--card-elevated) !important; color: inherit; }
+.pf-mascots-drawn button { background: var(--card-elevated); }

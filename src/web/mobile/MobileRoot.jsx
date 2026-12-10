@@ -1,7 +1,7 @@
 // WEB-ONLY. The phone shell. Rendered by Layout (src/layouts/Layout.jsx, WEB-MOBILE block) after all of Layout's hooks ran, so
 // arrival, onboarding, notification filtering, session-end, chime, music and sync keep working unchanged.
 // layout = { arrival, onboarding, notifications, sessionChip, appreciation: {show, message}, sessionEnd: {open, onFold}, syncVersion }
-// (the background-music <audio> stays in Layout).
+// (focus music lives in services/sound.js, driven by Layout hooks; no <audio> element).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import MobileProviders from './components/MobileProviders';

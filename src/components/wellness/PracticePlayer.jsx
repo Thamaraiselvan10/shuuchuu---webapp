@@ -1,28 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Play, Pause, Check, ChevronRight } from 'lucide-react';
 import { practiceSeconds } from '../../data/practices';
+import { play as playSound } from '../../services/sound';
 
 /*
  * Full-screen guided practice. Breath: animated circle through timed phases.
  * Steps: timed steps. Paced: Next button. Gratitude: one line.
  * onDone(seconds, extra) when finished; onClose to leave early.
  */
-const softTone = (enabled) => {
-    if (!enabled) return;
-    try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.value = 528;
-        o.connect(g); g.connect(ctx.destination);
-        g.gain.setValueAtTime(0, ctx.currentTime);
-        g.gain.linearRampToValueAtTime(0.05, ctx.currentTime + 0.05);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-        o.start(); o.stop(ctx.currentTime + 0.65);
-        setTimeout(() => ctx.close(), 900);
-    } catch { /* no audio */ }
-};
+// UI-5: the soft tone now comes from the one sound kit (it also obeys the Sound settings).
+const softTone = (enabled) => { if (enabled) playSound('tone'); };
 
 const PracticePlayer = ({ practice: p, onClose, onDone, sound = true, canSaveGratitude }) => {
     const [running, setRunning] = useState(true);

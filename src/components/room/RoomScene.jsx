@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { GameCanvas } from '../game/scene/GameCanvas';
-import { CameraRig, camPosition } from '../game/scene/CameraRig';
+import { CameraRig, camPosition, isCameraDrag } from '../game/scene/CameraRig';
 import { PhaseLights } from '../game/scene/Lights';
 import { GridGhost } from '../game/scene/GridGhost';
 import { FurnitureModel, PALETTE } from './Furniture';
-import { ROOM_ITEM } from '../../data/roomItems';
+import { roomItem } from '../../data/roomItems';
 import { DIVIDER_X, ROOM_DEPTH, WINDOW_SLOTS, centerOf, roomWidth, sizeOf } from '../../utils/roomGrid';
 
 /*
@@ -134,16 +134,16 @@ export const RoomScene = ({ captureRef, rows, expanded, phase, mode, ghost, sele
             background={phase === 'evening' ? '#1d1b2e' : phase === 'morning' ? '#f6e6d6' : '#e6eef6'}
             onPointerMissed={() => !placing && onPick(null)}
         >
-            <CameraRig target={target} />
-            <Shell width={width} phase={phase} onPointer={placing ? { move: (e) => onFloorMove(e.point), click: (e) => { if (e.delta < 6) onFloorClick(); } } : null} />
-            {rows.filter(r => Number(r.placed) && ROOM_ITEM[r.item_id] && r.id !== ghost?.rowId).map(r => {
-                const item = ROOM_ITEM[r.item_id];
+            <CameraRig persistKey="room" target={target} homePos={camPos} resetKey={!placing} bounds={{ minX: -1, maxX: width + 1, minZ: -1, maxZ: ROOM_DEPTH + 1 }} />
+            <Shell width={width} phase={phase} onPointer={placing ? { move: (e) => onFloorMove(e.point), click: (e) => { if (!isCameraDrag(e)) onFloorClick(); } } : null} />
+            {rows.filter(r => Number(r.placed) && roomItem(r.item_id) && r.id !== ghost?.rowId).map(r => {
+                const item = roomItem(r.item_id);
                 const t = transformOf(item, r.x, r.z, r.rot);
                 const selected = selectedId === r.id;
                 return (
                     <group key={r.id}>
                         <group position={t.position} rotation={t.rotation}
-                            onClick={(e) => { if (placing || e.delta > 6) return; e.stopPropagation(); onPick(r.id); }}
+                            onClick={(e) => { if (placing || isCameraDrag(e)) return; e.stopPropagation(); onPick(r.id); }}
                             onPointerOver={(e) => { if (!placing) { e.stopPropagation(); document.body.style.cursor = 'pointer'; } }}
                             onPointerOut={() => { document.body.style.cursor = ''; }}>
                             <FurnitureModel itemId={r.item_id} glow={glow} />
@@ -152,8 +152,8 @@ export const RoomScene = ({ captureRef, rows, expanded, phase, mode, ghost, sele
                     </group>
                 );
             })}
-            {ghost && ROOM_ITEM[ghost.itemId] && (() => {
-                const item = ROOM_ITEM[ghost.itemId];
+            {ghost && roomItem(ghost.itemId) && (() => {
+                const item = roomItem(ghost.itemId);
                 const t = transformOf(item, ghost.x, ghost.z, ghost.rot);
                 return (
                     <group>

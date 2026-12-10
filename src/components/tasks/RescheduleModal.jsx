@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { format } from 'date-fns';
 import { CheckCircle2 } from 'lucide-react';
 import Modal from '../Modal';
+import DateTimePicker from '../DateTimePicker';
 import { rescheduleDueDate } from '../../utils/taskInsights';
 import CategoryIcon from '../CategoryIcon';
 
@@ -45,13 +46,11 @@ const RescheduleModal = ({ isOpen, onClose, tasks, categoriesByName, now, onSetD
                                     </div>
                                     {pickingId === task.id ? (
                                         <div className="tk-resched-actions">
-                                            <input
-                                                type="datetime-local"
-                                                className="anime-input tk-resched-input"
+                                            <DateTimePicker
                                                 value={pickValue}
-                                                onChange={(e) => setPickValue(e.target.value)}
-                                                aria-label="New due date"
-                                                autoFocus
+                                                onChange={setPickValue}
+                                                ariaLabel="New due date"
+                                                autoOpen
                                             />
                                             <button type="button" className="tk-btn tk-btn-primary" disabled={!pickValue} onClick={() => apply(task, new Date(pickValue).toISOString())}>Set</button>
                                             <button type="button" className="tk-btn tk-btn-ghost" onClick={() => setPickingId(null)}>Cancel</button>

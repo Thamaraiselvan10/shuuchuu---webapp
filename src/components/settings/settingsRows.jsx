@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cloud, Sliders, Timer, Bell, LayoutGrid, Keyboard, Sparkles, ShieldCheck, LifeBuoy, FolderOpen, Download, Upload, Play, Wifi, RotateCcw } from 'lucide-react';
+import { Cloud, Sliders, Volume2, Timer, Bell, LayoutGrid, Keyboard, Sparkles, ShieldCheck, LifeBuoy, FolderOpen, Download, Upload, Play, Wifi, RotateCcw } from 'lucide-react';
 import { useConfirm } from '../../context/ConfirmContext';
 import { deleteWithUndo } from '../../utils/undo';
 import { DEFAULT_SETTINGS } from '../../context/SettingsContext';
@@ -13,8 +13,11 @@ import { previewArrival } from '../arrival/arrivalEvents';
 import { previewWelcome, startTour } from '../onboarding/onboardingEvents';
 import { writePref } from '../../services/syncedStore';
 import {
-    AccentPicker, ChipToggles, KeyRecorder, MusicBlock, NumberField, Segmented, Select, Switch, TimeField, comboLabel, playChime, sameCombo,
+    AccentPicker, ChipToggles, KeyRecorder, MusicBlock, NumberField, Segmented, Select, Switch, TimeField, comboLabel, sameCombo,
 } from './controls';
+import { play as playSound } from '../../services/sound';
+import { SOUND_CATEGORIES, DEFAULT_SOUND_CATEGORIES } from '../../data/soundKit';
+import { trackRef } from '../../utils/focusMusic';
 
 /*
  * Settings registry. Every row: group, title, one plain sentence, search keywords,
@@ -22,9 +25,10 @@ import {
  */
 
 export const GROUPS = [
-    { id: 'general', label: 'General', icon: Sliders, blurb: 'Look, sound and how the app starts.', resetKeys: ['soundEnabled', 'soundVolume', 'general', 'startup', 'sidebar'], resetTheme: true },
+    { id: 'general', label: 'General', icon: Sliders, blurb: 'Look, clock and how the app starts.', resetKeys: ['general', 'startup', 'sidebar'], resetTheme: true },
+    { id: 'sound', label: 'Sound', icon: Volume2, blurb: 'Soft, playful sounds made in the app. Quiet in quiet hours, and during a focus session only the timer sounds play.', resetKeys: ['soundEnabled', 'soundVolume', 'soundCategories'] },
     { id: 'account', label: 'Account & sync', icon: Cloud, blurb: 'An optional account, to keep your devices in step. Everything stays on this PC unless you sync.', resetKeys: [] },
-    { id: 'focus', label: 'Focus & breaks', icon: Timer, blurb: 'Timer lengths, music, and reminders to rest.', resetKeys: ['timer', 'isMusicEnabled', 'focusLines', 'wellness'] },
+    { id: 'focus', label: 'Focus & breaks', icon: Timer, blurb: 'Timer lengths, music, and reminders to rest.', resetKeys: ['timer', 'isMusicEnabled', 'musicVolume', 'focusLines', 'wellness'] },
     { id: 'notifications', label: 'Notifications', icon: Bell, blurb: 'What may interrupt you, and when it may not.', resetKeys: ['notificationsEnabled', 'taskNotificationMinutes', 'motivationalNotificationsEnabled', 'motivationalNotificationInterval', 'notifyAboutHabits', 'notifyAboutFocusTasks', 'notifyAboutGoals', 'notifications'] },
     { id: 'sections', label: 'Sections', icon: LayoutGrid, blurb: 'Options for Tasks, Calendar, Dashboard and more.', resetKeys: ['autoDeleteDoneTasks', 'autoDeleteDoneTasksHours', 'calendar', 'dashboardWidgets', 'dashboardOrder', 'momentum', 'sidebar'] },
     { id: 'keyboard', label: 'Keyboard', icon: Keyboard, blurb: 'Shortcuts, all of them yours to change.', resetKeys: ['shortcuts', 'notes'] },
@@ -210,6 +214,7 @@ export const buildRows = (c) => {
     const setNested = (key, patch) => up({ [key]: { ...s[key], ...patch } });
     const quiet = s.notifications?.quiet || D.notifications.quiet;
     const notifOff = s.notificationsEnabled === false;
+    const soundCats = { ...DEFAULT_SOUND_CATEGORIES, ...s.soundCategories };
 
     const rows = [
         /* ---- General ---- */
@@ -219,16 +224,26 @@ export const buildRows = (c) => {
         { id: 'accent', group: 'general', full: true, title: 'Accent theme', desc: 'The color buttons, links and highlights take across the app. Every option stays readable.', keywords: 'accent color colour theme palette anime movie series custom',
             control: <AccentPicker accent={accent} customAccent={customAccent} onPick={setAccent} />,
             changed: accent !== DEFAULT_ACCENT },
-        { id: 'sound', group: 'general', title: 'Sounds', desc: 'Check-in pops, timer chimes and breathing tones.', keywords: 'sound audio mute volume chime',
+        { id: 'sound', group: 'sound', title: 'Sounds', desc: 'Check-in plucks, the timer ta-da and soft chimes. Turn this off for a silent app.', keywords: 'sound audio mute volume chime',
             control: sw('soundEnabled', 'Sounds'), changed: s.soundEnabled !== D.soundEnabled },
-        { id: 'volume', group: 'general', title: 'Volume', desc: 'How loud app sounds are.', keywords: 'volume loud quiet sound test',
+        { id: 'volume', group: 'sound', title: 'Volume', desc: 'How loud app sounds are.', keywords: 'volume loud quiet sound test',
             control: (
                 <span className="st-volume">
                     <input type="range" min="0.05" max="1" step="0.05" value={s.soundVolume} disabled={!s.soundEnabled} aria-label="Volume" onChange={(e) => up({ soundVolume: Number(e.target.value) })} />
-                    <button type="button" className="tk-btn tk-btn-ghost" disabled={!s.soundEnabled} onClick={() => playChime(s.soundVolume)}><Play size={13} /> Test</button>
+                    <button type="button" className="tk-btn tk-btn-ghost" disabled={!s.soundEnabled} onClick={() => playSound('habitCheck', { sample: true })}><Play size={13} /> Test</button>
                 </span>
             ),
             changed: s.soundVolume !== D.soundVolume },
+        ...SOUND_CATEGORIES.map(c => ({
+            id: `sound-${c.key}`, group: 'sound', title: c.label, desc: c.desc, keywords: `sound ${c.label} ${c.key} sample play`,
+            control: (
+                <span className="st-volume">
+                    <button type="button" className="tk-btn tk-btn-ghost" disabled={!s.soundEnabled} onClick={() => playSound(c.sample, { sample: true })}><Play size={13} /> Play a sample</button>
+                    <Switch checked={soundCats[c.key] === true} disabled={!s.soundEnabled} label={c.label}
+                        onChange={(v) => up({ soundCategories: { ...soundCats, [c.key]: v } })} />
+                </span>
+            ),
+            changed: soundCats[c.key] !== DEFAULT_SOUND_CATEGORIES[c.key] })),
         { id: 'timefmt', group: 'general', title: 'Clock', desc: 'How times look in the Calendar.', keywords: 'time format 12 24 hour clock am pm',
             control: <Segmented value={s.general.timeFormat} onChange={(v) => setNested('general', { timeFormat: v })} label="Clock" options={[{ value: '12', label: '12-hour' }, { value: '24', label: '24-hour' }]} />,
             changed: s.general.timeFormat !== D.general.timeFormat },
@@ -241,6 +256,9 @@ export const buildRows = (c) => {
         { id: 'sidebar-counts', group: 'general', title: 'Show counts in the sidebar', desc: 'Show a number instead of a soft dot when something needs you now. Off keeps the sidebar calm.', keywords: 'sidebar counts numbers badges dots notifications',
             control: <Switch checked={s.sidebar?.showCounts === true} onChange={(v) => setNested('sidebar', { showCounts: v })} label="Show counts in the sidebar" />,
             changed: (s.sidebar?.showCounts === true) !== D.sidebar.showCounts },
+        { id: 'spellcheck', group: 'general', title: 'Underline spelling mistakes', desc: 'Red underlines from Windows spell check in Notes and Diary.', keywords: 'spellcheck spell check spelling red underline squiggle typo notes diary writing',
+            control: <Switch checked={s.writing?.spellcheck === true} onChange={(v) => setNested('writing', { spellcheck: v })} label="Underline spelling mistakes" />,
+            changed: (s.writing?.spellcheck === true) !== D.writing.spellcheck },
         { id: 'login', needs: 'launchAtLogin', group: 'general', title: 'Open Shuuchuu when I sign in to Windows', desc: launch.supported ? 'Starts the app in the background when your computer starts.' : 'Available in the installed app (not in development).', keywords: 'startup start login windows boot autostart',
             control: <Switch checked={launch.enabled} disabled={!launch.supported} onChange={onLaunch} label="Open at sign-in" />,
             changed: launch.enabled },
@@ -283,14 +301,21 @@ export const buildRows = (c) => {
             changed: s.timer.longBreak !== D.timer.longBreak },
         { id: 'focus-lines', group: 'focus', title: 'Show focus lines', desc: 'One short, calm line under the timer that fits the moment. It changes gently, never during a hover. Off shows nothing.', keywords: 'focus lines words quotes text companion motivation phrases mini timer',
             control: sw('focusLines', 'Show focus lines'), changed: s.focusLines !== D.focusLines },
-        { id: 'music-on', group: 'focus', title: 'Music while I focus', desc: 'Play your playlist during focus sessions.', keywords: 'music focus playlist lofi audio',
+        { id: 'music-on', group: 'focus', title: 'Music while I focus', desc: 'Play your focus sound while a session runs. Soft rain is the default.', keywords: 'music focus playlist lofi audio rain sound',
             control: sw('isMusicEnabled', 'Music while I focus'), changed: s.isMusicEnabled !== D.isMusicEnabled },
-        { id: 'music', group: 'focus', full: true, title: 'Your music', desc: 'Add MP3s from your computer. They stay on this computer.', keywords: 'music mp3 upload playlist tracks',
-            control: <MusicBlock playlist={s.playlist} onAdd={(t) => { addTrack(t); up({ currentTrack: t }); }} onRemove={(id) => {
+        { id: 'music', group: 'focus', full: true, title: 'Focus sound', desc: 'Built-in sounds are made in the app and work offline. Add your own MP3s; they stay on this computer.', keywords: 'music mp3 upload playlist tracks rain brown noise drone lofi built-in sound',
+            control: <MusicBlock playlist={s.playlist} current={s.currentTrack} onPick={(t) => up({ currentTrack: trackRef(t) })} onAdd={(t) => { addTrack(t); up({ currentTrack: trackRef(t) }); }} onRemove={(id) => {
                 const before = { playlist: s.playlist, currentTrack: s.currentTrack };
                 const track = (s.playlist || []).find(t => t.id === id);
                 deleteWithUndo({ message: `Removed ${track?.name ? `"${track.name}"` : 'the track'} from your playlist.`, remove: () => removeTrack(id), restore: () => up(before) });
-            }} notify={notify} />, changed: false },
+            }} notify={notify} />, changed: s.currentTrack?.id !== D.currentTrack?.id },
+        { id: 'music-volume', group: 'focus', title: 'Music volume', desc: 'How loud the focus sound is. Separate from app sounds.', keywords: 'music volume loud quiet focus sound',
+            control: (
+                <span className="st-volume">
+                    <input type="range" min="0" max="1" step="0.05" value={s.musicVolume ?? 0.5} disabled={!s.isMusicEnabled} aria-label="Music volume" onChange={(e) => up({ musicVolume: Number(e.target.value) })} />
+                </span>
+            ),
+            changed: s.musicVolume !== D.musicVolume },
         { id: 'breaks', group: 'focus', title: 'Break reminders', desc: 'A gentle nudge to rest your eyes or stretch. Never during a focus session.', keywords: 'break reminder eyes stretch rest wellness 20-20-20',
             control: <Switch checked={s.wellness.breaks.enabled} onChange={(v) => setNested('wellness', { breaks: { ...s.wellness.breaks, enabled: v } })} label="Break reminders" />,
             changed: s.wellness.breaks.enabled !== D.wellness.breaks.enabled },
@@ -306,6 +331,9 @@ export const buildRows = (c) => {
         { id: 'wind-lead', group: 'focus', title: 'Start winding down', desc: 'How long before bedtime the quiet mode begins.', keywords: 'wind down start lead minutes before bed',
             control: <Select value={s.wellness.windDown.leadMin} disabled={!s.wellness.windDown.enabled} label="Wind-down lead time" onChange={(v) => setNested('wellness', { windDown: { ...s.wellness.windDown, leadMin: Number(v) } })} options={[30, 45, 60, 90].map(m => ({ value: m, label: `${m} minutes before` }))} />,
             changed: s.wellness.windDown.leadMin !== D.wellness.windDown.leadMin },
+        { id: 'read-voice', group: 'focus', title: 'Read-aloud voice', desc: 'Natural plays recorded narration of the articles. System uses your Windows voice. Both work offline.', keywords: 'read aloud voice narration articles speech tts wellness natural system',
+            control: <Segmented value={s.wellness.voice} onChange={(v) => setNested('wellness', { voice: v })} label="Read-aloud voice" options={[{ value: 'natural', label: 'Natural' }, { value: 'system', label: 'System' }]} />,
+            changed: s.wellness.voice !== D.wellness.voice },
 
         /* ---- Notifications ---- */
         { id: 'notif', group: 'notifications', title: 'Notifications', desc: 'Allow Shuuchuu to show reminders and nudges.', keywords: 'notifications alerts enable disable master all',
@@ -360,6 +388,9 @@ export const buildRows = (c) => {
         { id: 'momentum-toasts', group: 'sections', title: 'Reward notes', desc: 'Small "+5 coins" notes when you finish something.', keywords: 'momentum rewards coins toast popup note',
             control: <Switch checked={s.momentum?.toasts !== false} disabled={s.momentum?.enabled === false} onChange={(v) => setNested('momentum', { toasts: v })} label="Reward notes" />,
             changed: s.momentum?.toasts === false },
+        { id: 'momentum-reveals', group: 'sections', title: 'Reveal moments', desc: 'Open new badges from a crate and see streak and XP fill when you visit Momentum.', keywords: 'momentum reveal crate chest badge animation streak xp celebrate',
+            control: <Switch checked={s.momentum?.reveals !== false} disabled={s.momentum?.enabled === false} onChange={(v) => setNested('momentum', { reveals: v })} label="Reveal moments" />,
+            changed: s.momentum?.reveals === false },
         { id: 'ext-sidebar', group: 'sections', title: 'Extensions in the sidebar', desc: 'Show the Extensions page (coming soon) in the sidebar. Hiding it only removes the menu item.', keywords: 'extensions sidebar hide show coming soon plugins add-ons',
             control: <Switch checked={s.sidebar?.showExtensions !== false} onChange={(v) => setNested('sidebar', { showExtensions: v })} label="Extensions in the sidebar" />,
             changed: s.sidebar?.showExtensions === false },
@@ -400,6 +431,7 @@ export const buildRows = (c) => {
         accent: () => setAccent(DEFAULT_ACCENT),
         sound: top('soundEnabled'),
         volume: top('soundVolume'),
+        ...Object.fromEntries(SOUND_CATEGORIES.map(c => [`sound-${c.key}`, () => up({ soundCategories: { ...soundCats, [c.key]: DEFAULT_SOUND_CATEGORIES[c.key] } })])),
         timefmt: nest('general', 'timeFormat'),
         weekstart: nest('general', 'weekStartsOn'),
         'sidebar-mode': nest('sidebar', 'mode'),
@@ -429,6 +461,7 @@ export const buildRows = (c) => {
         widgets: top('dashboardWidgets'),
         momentum: nest('momentum', 'enabled'),
         'momentum-toasts': nest('momentum', 'toasts'),
+        'momentum-reveals': nest('momentum', 'reveals'),
         'ext-sidebar': nest('sidebar', 'showExtensions'),
         'capture-key': nest('notes', 'captureHotkey'),
         'ai-endpoint': top('aiEndpoint'),

@@ -13,7 +13,7 @@ import { expandEvents } from '../utils/calendarInsights';
 import { dayKey, dayPhase } from '../utils/dashboardInsights';
 import { summarize } from '../utils/gardenGrowth';
 import { isQuietNow } from '../utils/quietHours';
-import { dailyQuests, weeklyQuest } from '../utils/rewardRules';
+import { dailyQuests, weeklyQuests } from '../utils/rewardRules';
 import { navSignals, todayGlyph } from '../utils/navSignals';
 
 /*
@@ -76,8 +76,7 @@ const useNavSignals = () => {
                 const { caps, today: todayStats, week } = st.quests;
                 let claimable = 0;
                 dailyQuests(today, caps).forEach(q => { if ((todayStats[q.stat] || 0) >= q.target && !claimed.has(q.key)) claimable++; });
-                const wq = weeklyQuest(today, caps);
-                if ((week[wq.stat] || 0) >= wq.target && !claimed.has(wq.key)) claimable++;
+                weeklyQuests(today, caps).forEach(wq => { if ((week[wq.stat] || 0) >= wq.target && !claimed.has(wq.key)) claimable++; });
                 const garden = await gardenService.status({ showedUp: st.stats.activeDays.includes(dayKey(today)) }).catch(() => null);
                 const sum = summarize(plants, today);
                 if (alive) setExtra({ claimable, thirsty: garden?.thirsty || 0, giftReady: Boolean(garden?.giftReady), bloomed: sum.bloomed });

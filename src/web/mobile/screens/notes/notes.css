@@ -248,3 +248,16 @@ body[data-device='phone'] .nt-sort-done .tk-btn { min-height: 48px; }
 body[data-device='tablet'] .mx-nt-tablet .mx-chips { margin: 0 -16px; }
 
 @media (prefers-reduced-motion: reduce) { .mx-nt-card:active { transform: none; } }
+
+/* ---------- Note colour popover, Tasks panel inside sheets (NOTE-10, NOTE-11) ---------- */
+.mx-nt-snip, .mx-nt-card-text { overflow-wrap: anywhere; }
+.mx-nt-sheet .nt-pop.nt-pop { position: static; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; transform: none; }
+.mx-nt-sheet .nt-pop.nt-pop.nt-colors { width: auto; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 6px 0 12px; }
+.mx-nt-sheet .nt-pop.nt-pop > .nt-swatch { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.mx-nt-tasksheet .nt-pop.nt-tp { overflow: visible; }
+.mx-nt-tasksheet .nt-tp-list li { min-height: 44px; }
+.mx-nt-tasksheet .nt-tp-title, .mx-nt-tasksheet .nt-tp-pick { min-height: 44px; font-size: 15px; }
+.mx-nt-tasksheet .nt-tp-x { width: 44px; height: 44px; }
+.mx-nt-tasksheet .nt-tp-create, .mx-nt-tasksheet .nt-tp-back { min-height: 44px; }
+.mx-nt-tasksheet .nt-tp-foot .tk-btn { min-height: 44px; }
+.mx-nt-sheet .nt-pop.nt-pop.nt-tp { width: 100%; max-width: 100%; max-height: none; overflow: visible; }

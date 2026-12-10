@@ -6,7 +6,8 @@ import { COMMON_SPECIES, SPECIES_BY_ID } from '../data/gardenItems';
  *
  * - Growth accrues in real time, but only while within 24 hours of the last watering.
  * - After 5 hours without water the plant looks thirsty (a visible, gentle prompt).
- * - Nothing dies and nothing goes back a stage. Growth is stored (growth_ms) and re-derived from
+ * - Nothing dies. The one deliberate step back is picking a bloom (GAME-6, utils/gardenPick.js): the plant returns to Leafy and
+ *   regrows. tick() handles that row (bloomed_at NULL, growth below total) like any other. Growth is stored (growth_ms) and re-derived from
  *   growth_ms + last_tick + watered_at, so it is exact after any absence.
  */
 

@@ -53,3 +53,9 @@ export const idbPut = async (key, value) => { await run('readwrite', (s) => s.pu
 
 /** Remove `key`. */
 export const idbDel = async (key) => { await run('readwrite', (s) => s.delete(key)); };
+
+/** All keys that start with `prefix` (strings only). */
+export const idbKeys = async (prefix = '') => {
+    const keys = await run('readonly', (s) => s.getAllKeys());
+    return (keys || []).filter((k) => typeof k === 'string' && k.startsWith(prefix));
+};

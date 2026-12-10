@@ -4,6 +4,7 @@ import {
     Sunrise, Layers, Target, PartyPopper, RotateCcw,
 } from 'lucide-react';
 import CategoryIcon from '../CategoryIcon';
+import TaskNoteBadge from './TaskNoteBadge';
 import {
     describeDue, formatMinutes, formatClock, PRIORITY_LABEL,
 } from '../../utils/taskInsights';
@@ -75,6 +76,7 @@ const FocusRow = ({ task, now, category, isLeaving, onComplete, onStartFocus, on
                             <Hourglass size={12} /> {formatMinutes(est)}
                         </span>
                     )}
+                    <TaskNoteBadge taskId={task.id} className="tk-meta tk-note-badge" />
                     {due && (
                         <span className={`tk-meta tk-due-${due.tone}`}>
                             <Clock size={12} /> {due.text}

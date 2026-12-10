@@ -1,19 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCw, X, Upload, ShoppingBag, Trash2 } from 'lucide-react';
+import { RotateCw, X, Upload, ShoppingBag, Trash2, Search } from 'lucide-react';
 import Modal from '../Modal';
 import { STARTER_STICKERS } from '../../data/diaryData';
 import { deleteWithUndo } from '../../utils/undo';
+import { STICKER_GROUPS, searchStickers, stickerSvg } from '../../data/stickerArt';
 
 /*
  * Stickers (DIARY-3, DIARY-4 starter pack).
- * Placement: { id, kind: 'emoji' | 'photo', value (emoji or sticker id), x (% of width), y (px), size (px), rot (deg) }
+ * Placement: { id, kind: 'emoji' | 'art' (DIARY-6, drawn) | 'photo', value (emoji, art id or photo id), x (% of width), y (px), size (px), rot (deg) }
  */
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const makePlacement = (kind, value, width = 600, top = 80) => ({
     // Lands in the right margin, so it decorates the page without covering words.
-    id: uid(), kind, value, x: 82 + Math.random() * 8, y: top + Math.random() * 80, size: kind === 'emoji' ? 64 : 110, rot: Math.round(Math.random() * 24 - 12),
+    id: uid(), kind, value, x: 82 + Math.random() * 8, y: top + Math.random() * 80, size: kind === 'emoji' ? 64 : kind === 'art' ? 96 : 110, rot: Math.round(Math.random() * 24 - 12),
 });
 
 /* ---------- Layer on the page ---------- */
@@ -102,7 +103,9 @@ export const StickerLayer = ({ placements, photos, onChange }) => {
                     >
                         {p.kind === 'emoji'
                             ? <span className="dy-sticker-emoji" style={{ fontSize: p.size * 0.78 }}>{p.value}</span>
-                            : <img src={photo.src} alt="" draggable={false} />}
+                            : p.kind === 'art'
+                                ? <span className="dy-sticker-art" dangerouslySetInnerHTML={{ __html: stickerSvg(p.value) }} />
+                                : <img src={photo.src} alt="" draggable={false} />}
                         {sel === p.id && (
                             <>
                                 <span className="dy-st-rot" onPointerDown={(e) => start(e, p, 'rot')} title="Rotate"><RotateCw size={11} /></span>
@@ -121,29 +124,56 @@ export const StickerLayer = ({ placements, photos, onChange }) => {
 
 export const StickerTray = ({ photos, onPick, onMake, onDeletePhoto, onClose }) => {
     const ref = useRef(null);
+    const [tab, setTab] = useState('moods');
+    const [q, setQ] = useState('');
     useEffect(() => {
         const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
         const t = setTimeout(() => document.addEventListener('mousedown', onDown), 0);
         return () => { clearTimeout(t); document.removeEventListener('mousedown', onDown); };
     }, [onClose]);
+    const tabs = [...STICKER_GROUPS.map(g => ({ id: g.id, label: g.label })), { id: 'starter', label: 'Emoji' }, { id: 'mine', label: 'Photos' }];
+    const searching = q.trim().length > 0;
+    const artList = searching ? searchStickers(q) : (STICKER_GROUPS.find(g => g.id === tab)?.items || []);
+    const artGrid = (list) => (
+        <div className="dy-tray-grid" role="list">
+            {list.map(a => (
+                <button key={a.id} type="button" role="listitem" className="dy-tray-item is-art" onClick={() => onPick('art', a.id)} title={a.name} aria-label={`Sticker ${a.name}`}
+                    dangerouslySetInnerHTML={{ __html: stickerSvg(a.id) }} />
+            ))}
+        </div>
+    );
     return (
-        <div className="dy-tray" ref={ref}>
-            <span className="nt-pop-sub">Starter pack (free)</span>
-            <div className="dy-tray-grid">
-                {STARTER_STICKERS.map(s => (
-                    <button key={s} type="button" className="dy-tray-item" onClick={() => onPick('emoji', s)} aria-label={`Sticker ${s}`}><span>{s}</span></button>
-                ))}
-            </div>
-            <span className="nt-pop-sub">Your photo stickers</span>
-            <div className="dy-tray-grid">
-                <button type="button" className="dy-tray-item is-make" onClick={onMake} title="Make a sticker from a photo"><Upload size={18} /></button>
-                {photos.map(p => (
-                    <span key={p.id} className="dy-tray-photo">
-                        <button type="button" className="dy-tray-item" onClick={() => onPick('photo', p.id)}><img src={p.src} alt={p.name} /></button>
-                        <button type="button" className="dy-tray-del" onClick={() => onDeletePhoto(p)} aria-label="Delete sticker"><Trash2 size={10} /></button>
-                    </span>
-                ))}
-            </div>
+        <div className="dy-tray" ref={ref} role="dialog" aria-label="Stickers">
+            <label className="dy-tray-search">
+                <Search size={13} />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stickers" aria-label="Search stickers" />
+            </label>
+            {!searching && (
+                <div className="dy-tray-tabs" role="tablist" aria-label="Sticker groups">
+                    {tabs.map(t => (
+                        <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`dy-tray-tab ${tab === t.id ? 'is-on' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>
+                    ))}
+                </div>
+            )}
+            {(searching || STICKER_GROUPS.some(g => g.id === tab)) && (artList.length ? artGrid(artList) : <p className="dy-tray-empty">No sticker matches "{q}".</p>)}
+            {!searching && tab === 'starter' && (
+                <div className="dy-tray-grid">
+                    {STARTER_STICKERS.map(s => (
+                        <button key={s} type="button" className="dy-tray-item" onClick={() => onPick('emoji', s)} aria-label={`Sticker ${s}`}><span>{s}</span></button>
+                    ))}
+                </div>
+            )}
+            {!searching && tab === 'mine' && (
+                <div className="dy-tray-grid">
+                    <button type="button" className="dy-tray-item is-make" onClick={onMake} title="Make a sticker from a photo"><Upload size={18} /></button>
+                    {photos.map(p => (
+                        <span key={p.id} className="dy-tray-photo">
+                            <button type="button" className="dy-tray-item" onClick={() => onPick('photo', p.id)}><img src={p.src} alt={p.name} /></button>
+                            <button type="button" className="dy-tray-del" onClick={() => onDeletePhoto(p)} aria-label="Delete sticker"><Trash2 size={10} /></button>
+                        </span>
+                    ))}
+                </div>
+            )}
             <button type="button" className="dy-shop" disabled title="The sticker shop opens when coins arrive (M7)"><ShoppingBag size={14} /> Sticker shop <span className="gl-soon">Soon</span></button>
         </div>
     );

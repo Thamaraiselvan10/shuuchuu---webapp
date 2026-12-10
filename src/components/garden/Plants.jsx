@@ -25,7 +25,7 @@ const Ball = ({ p, rad, c, sc, o, seg = 10, e, ei }) => (
         <Mat c={c} o={o} e={e} ei={ei} />
     </mesh>
 );
-const Cyl = ({ p, rt, rb, h, c, o, seg = 6, rot }) => (
+export const Cyl = ({ p, rt, rb, h, c, o, seg = 6, rot }) => (
     <mesh position={p} rotation={rot}>
         <cylinderGeometry args={[rt, rb ?? rt, h, seg]} />
         <Mat c={c} o={o} />
@@ -57,7 +57,7 @@ const Petals = ({ n, r, len, wid, c, tilt = 0, o, y = 0 }) => Array.from({ lengt
     );
 });
 
-const Flower = ({ sp, h, o }) => {
+export const Flower = ({ sp, h, o }) => {
     const top = h;
     switch (sp.bloom) {
         case 'disc': // sunflower: big face tilted a little toward the camera

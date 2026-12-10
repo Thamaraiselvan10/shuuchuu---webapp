@@ -167,35 +167,55 @@ export const SupportCard = ({ onDismiss }) => (
 
 /* ---------- Export ---------- */
 
-export const ExportModal = ({ isOpen, onClose, onExport, counts }) => {
+export const ExportModal = ({ isOpen, onClose, onExport, counts, hasCurrent = false, today = '' }) => {
     const [scope, setScope] = useState('all');
-    const [fmt, setFmt] = useState('md');
+    const [fmt, setFmt] = useState('pdf');
+    const [plain, setPlain] = useState(false);
+    const [from, setFrom] = useState('');
+    const [to, setTo] = useState('');
     const [busy, setBusy] = useState(false);
-    useEffect(() => { if (isOpen) setBusy(false); }, [isOpen]);
+    useEffect(() => { if (isOpen) { setBusy(false); setFrom(f => f || today.slice(0, 8) + '01'); setTo(t => t || today); } }, [isOpen, today]);
+    const scopes = [
+        ...(hasCurrent ? [['current', 'This entry']] : []),
+        ['month', `This month (${counts.month})`], ['year', `This year (${counts.year})`], ['all', `Everything (${counts.all})`], ['range', 'Date range'],
+    ];
+    const seg = (items, value, set, label) => (
+        <div className="gl-seg" role="radiogroup" aria-label={label}>
+            {items.map(([id, text]) => (
+                <button key={id} type="button" role="radio" aria-checked={value === id} className={`gl-seg-btn ${value === id ? 'is-on' : ''}`} onClick={() => set(id)}>{text}</button>
+            ))}
+        </div>
+    );
+    const hint = fmt === 'pdf'
+        ? 'A printed-journal PDF: cover, one entry per page on ruled paper, with your mood and stickers.'
+        : fmt === 'md' ? 'Plain text that any notes app can open.' : 'Opens in a browser and keeps formatting and sketches.';
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Export your diary" maxWidth="460px">
+        <Modal isOpen={isOpen} onClose={onClose} title="Export your diary" maxWidth="500px">
             <div className="gl-form">
                 <p className="gl-lead">It's your story. Save a copy you keep, outside the app.</p>
                 <div className="gl-field">
                     <span className="gl-label">What</span>
-                    <div className="gl-seg" role="radiogroup">
-                        {[['all', `Everything (${counts.all})`], ['year', `This year (${counts.year})`], ['month', `This month (${counts.month})`]].map(([id, label]) => (
-                            <button key={id} type="button" role="radio" aria-checked={scope === id} className={`gl-seg-btn ${scope === id ? 'is-on' : ''}`} onClick={() => setScope(id)}>{label}</button>
-                        ))}
-                    </div>
+                    {seg(scopes, scope, setScope, 'What to export')}
+                    {scope === 'range' && (
+                        <div className="dy-range">
+                            <label>From <input type="date" className="gl-input" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} aria-label="From date" /></label>
+                            <label>To <input type="date" className="gl-input" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} aria-label="To date" /></label>
+                        </div>
+                    )}
                 </div>
                 <div className="gl-field">
                     <span className="gl-label">Format</span>
-                    <div className="gl-seg" role="radiogroup">
-                        <button type="button" role="radio" aria-checked={fmt === 'md'} className={`gl-seg-btn ${fmt === 'md' ? 'is-on' : ''}`} onClick={() => setFmt('md')}>Markdown (.md)</button>
-                        <button type="button" role="radio" aria-checked={fmt === 'html'} className={`gl-seg-btn ${fmt === 'html' ? 'is-on' : ''}`} onClick={() => setFmt('html')}>Web page (.html)</button>
-                    </div>
-                    <p className="gl-hint">{fmt === 'md' ? 'Plain text that any notes app can open.' : 'Opens in a browser and keeps formatting and sketches.'} The file is not encrypted.</p>
+                    {seg([['pdf', 'Journal (.pdf)'], ['md', 'Markdown (.md)'], ['html', 'Web page (.html)']], fmt, setFmt, 'Format')}
+                    <p className="gl-hint">{hint} The file is not encrypted.</p>
+                    {fmt === 'pdf' && (
+                        <label className="dy-plain"><input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} /> Print-friendly (white paper, no texture)</label>
+                    )}
                 </div>
                 <div className="gl-confirm-actions">
                     <button type="button" className="tk-btn tk-btn-ghost" onClick={onClose}>Cancel</button>
-                    <button type="button" className="tk-btn tk-btn-primary" disabled={busy} onClick={async () => { setBusy(true); await onExport(scope, fmt); setBusy(false); }}>
-                        <FileDown size={14} /> {busy ? 'Saving…' : 'Save file'}
+                    <button type="button" className="tk-btn tk-btn-primary" disabled={busy || (scope === 'range' && (!from || !to || from > to))}
+                        onClick={async () => { setBusy(true); await onExport(scope, fmt, { plain, from, to }); setBusy(false); }}>
+                        <FileDown size={14} /> {busy ? 'Saving…' : fmt === 'pdf' ? 'Save PDF' : 'Save file'}
                     </button>
                 </div>
             </div>

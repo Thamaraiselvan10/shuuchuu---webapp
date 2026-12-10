@@ -38,6 +38,34 @@ export const pullAll = async (db, cloud, ctx) => {
     const changed = new Set();
     let todo = syncedTables(db, ctx).map(t => t.table);
     let guard = 0;
+    const applyRows = async (tbl, rows) => {
+        // Phase 1 (async): open every row. Diary rows arrive as ciphertext; one that cannot be opened is skipped, never applied.
+        const opened = await Promise.all(rows.map(async (raw) => {
+            // Safety net: a malformed cloud row (not an object) is skipped, never allowed to block the whole pull.
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { console.warn(`[sync] skipped a malformed ${tbl} row from the cloud`); return null; }
+            const r = ctx && ctx.codec && !raw.deleted_at ? await ctx.codec.open(tbl, raw) : raw;
+            return r ? { raw, r } : null;
+        }));
+        // Phase 2 (synchronous, NO awaits): read pending, decide and apply in one go, so a local write
+        // cannot slip in between "pending" and applyRemote.
+        const pending = new Set(db.pendingMap().keys());
+        const ups = [], dels = [];
+        for (const item of opened) {
+            if (!item) continue;
+            const { raw, r } = item;
+            // The vault has its own rules (another key here, delete safety): see sync/diary.js judgeVault.
+            const g = ctx && ctx.codec && ctx.codec.gate ? ctx.codec.gate(tbl, r, Boolean(raw.deleted_at)) : true;
+            if (!g) continue;
+            const act = g === 'force' ? 'upsert' : decide(db, tbl, r, pending);
+            if (act === 'upsert') ups.push(rowFromCloud(tbl, r));
+            else if (act === 'delete') dels.push(keyOf(db, tbl, r));
+        }
+        if (ups.length || dels.length) {
+            const out = db.applyRemote(tbl, ups, dels);
+            if (out.upserted || out.deleted) changed.add(tbl);
+        }
+    };
+    let lateVault = [];
     while (todo.length && guard++ < 200) {
         const since = Object.fromEntries(todo.map(t => [t, live[t] || null]));
         const res = await cloud.pull(since, PAGE);
@@ -45,30 +73,13 @@ export const pullAll = async (db, cloud, ctx) => {
         for (const tbl of todo) {
             const rows = Array.isArray(res[tbl]) ? res[tbl] : [];
             if (!rows.length) continue;
-            // Phase 1 (async): open every row. Diary rows arrive as ciphertext; one that cannot be opened is skipped, never applied.
-            const opened = await Promise.all(rows.map(async (raw) => {
-                // Safety net: a malformed cloud row (not an object) is skipped, never allowed to block the whole pull.
-                if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { console.warn(`[sync] skipped a malformed ${tbl} row from the cloud`); return null; }
-                const r = ctx && ctx.codec && !raw.deleted_at ? await ctx.codec.open(tbl, raw) : raw;
-                return r ? { raw, r } : null;
-            }));
-            // Phase 2 (synchronous, NO awaits): read pending, decide and apply in one go, so a local write
-            // cannot slip in between "pending" and applyRemote.
-            const pending = new Set(db.pendingMap().keys());
-            const ups = [], dels = [];
-            for (const item of opened) {
-                if (!item) continue;
-                const { raw, r } = item;
-                // The vault has its own rules (another key here, delete safety): see sync/diary.js judgeVault.
-                const g = ctx && ctx.codec && ctx.codec.gate ? ctx.codec.gate(tbl, r, Boolean(raw.deleted_at)) : true;
-                if (!g) continue;
-                const act = g === 'force' ? 'upsert' : decide(db, tbl, r, pending);
-                if (act === 'upsert') ups.push(rowFromCloud(tbl, r));
-                else if (act === 'delete') dels.push(keyOf(db, tbl, r));
-            }
-            if (ups.length || dels.length) {
-                const out = db.applyRemote(tbl, ups, dels);
-                if (out.upserted || out.deleted) changed.add(tbl);
+            // DIARY-8: the vault is listed before the entries, so a replaced vault is judged against the entries this device had
+            // before the pull. A vault DELETE waits until the entries of this page are applied (they may have just become plain).
+            if (tbl === 'diary_vault') {
+                await applyRows(tbl, rows.filter(r => !(r && r.deleted_at)));
+                lateVault.push(...rows.filter(r => r && r.deleted_at));
+            } else {
+                await applyRows(tbl, rows);
             }
             const stamps = rows.map(r => r.synced_at).filter(Boolean);
             const last = stamps[stamps.length - 1];
@@ -83,6 +94,7 @@ export const pullAll = async (db, cloud, ctx) => {
             }
             stored[tbl] = withOverlap(live[tbl]);
         }
+        if (lateVault.length) { await applyRows('diary_vault', lateVault); lateVault = []; }
         writeCursors(db, stored); // after each page is applied
         todo = next;
     }

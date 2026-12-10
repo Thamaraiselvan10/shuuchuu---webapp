@@ -1,9 +1,11 @@
-// MIRRORS src/pages/CozyGarden.jsx @ 9fc5474
+// MIRRORS src/pages/CozyGarden.jsx @ 0102ed4
 // WEB-ONLY. Cozy garden on touch: full-screen stage, floating controls, tool dock (Water / Sunshine / Plant / Pouch), seed strip,
 // and a drawer (Seeds with daily gift, Shop with seeds + land, Almanac). Same services and storage as the desktop page
 // (gardenService, rewardService.buy, snapshot key game_snapshot_garden, coach key game_coach_garden).
+// GAME-3: a drag turns the camera, so watering is a tap (onTileClick), never a drag. GAME-6: Pick tool + Basket tab, vases go to /momentum/room?place=<rowId>.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Droplets, Gift, Lock, Sprout, Sun, X, Check, Backpack } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Droplets, Flower2, Gift, Lock, Sprout, Sparkles, Sun, X, Check, Backpack, ShoppingBasket } from 'lucide-react';
 import { useRewards } from '../../../../context/RewardsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useTimerContext } from '../../../../context/TimerContext';
@@ -14,6 +16,9 @@ import { LAND, SEED_ITEMS, SEED_PACK, SPECIES, SPECIES_BY_ID } from '../../../..
 import { STAGE_LABEL, SUN_HOLD_MAX, summarize, tick, view } from '../../../../utils/gardenGrowth';
 import { BLOCK, canPlant, nextPatchNumber, ownedBlocks, saleSites, tilesOf } from '../../../../utils/gardenGrid';
 import { daysToAfford } from '../../../../utils/rewardRules';
+import { canPick, parseVaseId } from '../../../../utils/gardenPick';
+import { roomItem } from '../../../../data/roomItems';
+import { play } from '../../../../services/sound';
 import { dayPhase } from '../../../../utils/dashboardInsights';
 import { GardenScene } from '../../../../components/garden/GardenScene';
 import { Almanac } from '../../../../components/garden/Almanac';
@@ -26,7 +31,7 @@ import Segmented from '../../components/Segmented';
 import GameFrame, { CoachCard, HelpSheet, useCanvasTouch } from './GameFrame';
 
 const COACH = [
-    { title: 'Water your plants', body: 'Pick the watering can, then tap or drag across plants. A little water each day keeps everything growing.' },
+    { title: 'Water your plants', body: 'Pick the watering can, then tap a plant. A little water each day keeps everything growing.' },
     { title: 'Seeds and sunshine', body: 'Seeds in your pouch go on empty soil. A focus session of 10+ minutes gives sunshine that helps one plant grow.' },
     { title: 'Come back tomorrow', body: 'Nothing dies and nothing is lost while you are away. Plants just wait, and show you what bloomed.' },
 ];
@@ -39,6 +44,7 @@ export function GardenGame() {
     const tabVisible = useTabVisible();
     const reduced = useMemo(prefersReducedMotion, []);
     const touch = useCanvasTouch();
+    const navigate = useNavigate();
 
     const [plants, setPlants] = useState([]);
     const [seeds, setSeeds] = useState({});
@@ -46,6 +52,8 @@ export function GardenGame() {
     const [sun, setSun] = useState(0);
     const [gift, setGift] = useState({ available: false, claimed: false, species: 'tulip' });
     const [pace, setPace] = useState(0);
+    const [basket, setBasket] = useState([]);
+    const [picking, setPicking] = useState(null);
     const [tab, setTab] = useState('seeds');
     const [drawer, setDrawer] = useState(false);
     const [help, setHelp] = useState(false);
@@ -60,7 +68,6 @@ export function GardenGame() {
     const [restNote, setRestNote] = useState(false);
     const [accent, setAccent] = useState('#4988c4');
     const captureRef = useRef(null);
-    const dragging = useRef(false);
     const lastWater = useRef({});
     const arrived = useRef(false);
 
@@ -69,10 +76,11 @@ export function GardenGame() {
 
     const load = useCallback(async () => {
         await gardenService.syncSunshine();
-        const [p, s, l, held, showed] = await Promise.all([
-            gardenService.listPlants(), gardenService.listSeeds(), gardenService.listLand(), gardenService.sunshineHeld(), rewardService.hasShownUpToday(),
+        await gardenService.migrateAlbum(); // GAME-6: pressed flowers from the old album become vases in the basket
+        const [p, s, l, held, showed, bk] = await Promise.all([
+            gardenService.listPlants(), gardenService.listSeeds(), gardenService.listLand(), gardenService.sunshineHeld(), rewardService.hasShownUpToday(), gardenService.basket(),
         ]);
-        setPlants(p); setSeeds(s); setLand(l); setSun(held);
+        setPlants(p); setSeeds(s); setLand(l); setSun(held); setBasket(bk);
         setGift(await gardenService.giftState({ showedUp: showed }));
         setNow(new Date());
         return p;
@@ -106,12 +114,6 @@ export function GardenGame() {
     useEffect(() => () => { saveShot(); gardenService.setLastVisit(new Date().toISOString()).catch(() => {}); }, [saveShot]);
     useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
     useEffect(() => { const t = setTimeout(() => setRestNote(true), 15 * 60000); return () => clearTimeout(t); }, []);
-    useEffect(() => {
-        const up = () => { dragging.current = false; };
-        window.addEventListener('pointerup', up);
-        window.addEventListener('pointercancel', up);
-        return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
-    }, []);
 
     const views = useMemo(() => plants.map((row) => ({ row, v: view(row, now) })), [plants, now]);
     const sum = useMemo(() => summarize(plants, now), [plants, now]);
@@ -122,6 +124,12 @@ export function GardenGame() {
     const sites = useMemo(() => (nextPatch?.available ? saleSites(blocks) : []), [blocks, nextPatch]);
     const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd, windDown: settings.wellness?.windDown });
     const plantAtTile = (x, z) => views.find(({ row }) => row.x === x && row.z === z);
+    const readyToPick = views.filter(({ row, v }) => canPick(row, v.bloomed));
+    const basketGroups = useMemo(() => {
+        const grp = {};
+        basket.forEach((r) => { (grp[r.item_id] ||= []).push(r); });
+        return Object.entries(grp);
+    }, [basket]);
     const seedList = SPECIES.filter((s) => seeds[s.id] > 0);
 
     /* ---------- Actions ---------- */
@@ -165,6 +173,23 @@ export function GardenGame() {
         } catch (err) { showToast?.(err.message || 'Could not plant that.', 'info'); } finally { setBusy(false); }
     };
 
+    // GAME-6: pick a bloom into the basket. The plant steps back to Leafy and blooms again; no coins, no seeds.
+    const doPick = async (plantId) => {
+        const entry = views.find(({ row }) => row.id === plantId);
+        if (!entry || !canPick(entry.row, entry.v.bloomed)) {
+            showToast?.('Only a flower in bloom can be picked.', 'info');
+            return;
+        }
+        setPicking(plantId);
+        try {
+            const r = await gardenService.pick(plantId);
+            await load();
+            setPulses((p) => ({ ...p, [plantId]: Date.now() }));
+            play('goalStep');
+            showToast?.(`Picked a ${SPECIES_BY_ID[r.species].name.toLowerCase()}. It's in your basket; the plant will bloom again.`, 'success');
+        } catch (err) { showToast?.(err.message || 'Could not pick that.', 'info'); } finally { setPicking(null); }
+    };
+
     const doSun = async (entry) => {
         if (sun < 1) { showToast?.('No sunshine right now. A focus session of 10+ minutes brings one.', 'info'); return; }
         if (entry.v.bloomed) { showToast?.('That one is already in bloom.', 'info'); return; }
@@ -177,22 +202,14 @@ export function GardenGame() {
         } catch (err) { showToast?.(err.message || 'Could not do that.', 'info'); }
     };
 
-    const onTileDown = (x, z) => {
-        if (tool !== 'water') return;
-        dragging.current = true;
-        const e = plantAtTile(x, z);
-        if (e) waterRow(e.row);
-    };
     const onHover = useCallback((h) => {
         setHover((prev) => (prev?.x === h?.x && prev?.z === h?.z ? prev : h));
-        if (h && dragging.current && tool === 'water') {
-            const e = views.find(({ row }) => row.x === h.x && row.z === h.z);
-            if (e) waterRow(e.row);
-        }
-    }, [tool, views, waterRow]);
+    }, []);
     const onTileClick = (x, z) => {
-        if (tool === 'plant') doPlant(x, z);
+        if (tool === 'water') { const e = plantAtTile(x, z); if (e) waterRow(e.row); }
+        else if (tool === 'plant') doPlant(x, z);
         else if (tool === 'sun') { const e = plantAtTile(x, z); if (e) doSun(e); }
+        else if (tool === 'pick') { const e = plantAtTile(x, z); if (e) doPick(e.row.id); }
     };
 
     const claimGift = async () => {
@@ -237,6 +254,7 @@ export function GardenGame() {
             if (e.key === '1') pickTool('water');
             else if (e.key === '2') pickTool('sun');
             else if (e.key === '3') pickTool('plant');
+            else if (e.key === '4') pickTool('pick');
             else if (e.key === 'Escape') { setSiteSel(null); setTool('water'); }
         };
         window.addEventListener('keydown', onKey);
@@ -252,7 +270,8 @@ export function GardenGame() {
             const sp = SPECIES_BY_ID[hoverEntry.row.species];
             return `${sp.name} · ${STAGE_LABEL[hoverEntry.v.stage]} · ${hoverEntry.v.thirsty && !hoverEntry.v.dry ? 'would love water' : hoverEntry.v.etaText}`;
         }
-        if (tool === 'water') return 'Tap or drag across plants to water them.';
+        if (tool === 'water') return 'Tap a plant to water it. Drag to turn the view.';
+        if (tool === 'pick') return 'Tap a flower in bloom to pick it. It grows back in a day or two.';
         if (tool === 'sun') return sun ? 'Tap a plant to give it sunshine.' : 'No sunshine yet. Focus 10+ minutes to earn some.';
         return seedSel ? `Tap empty soil to plant ${SPECIES_BY_ID[seedSel].name.toLowerCase()}.` : 'Pick a seed from your pouch first.';
     })();
@@ -297,6 +316,9 @@ export function GardenGame() {
                 <button type="button" className={`mx-mo-tool${tool === 'plant' ? ' is-on' : ''}`} aria-pressed={tool === 'plant'}
                     onClick={() => { pickTool('plant'); if (!seedSel && seedList[0]) setSeedSel(seedList[0].id); else if (!seedList.length) openDrawer('seeds'); }}>
                     <Sprout size={20} /><span>Plant</span>
+                </button>
+                <button type="button" className={`mx-mo-tool${tool === 'pick' ? ' is-on' : ''}`} onClick={() => pickTool('pick')} aria-pressed={tool === 'pick'}>
+                    <Flower2 size={20} /><span>Pick</span>{readyToPick.length > 0 && <b className="mx-mo-badge" aria-label={`${readyToPick.length} ready to pick`}>{readyToPick.length}</b>}
                 </button>
                 <button type="button" className="mx-mo-tool" onClick={() => openDrawer('seeds')}>
                     <Backpack size={20} /><span>Pouch</span>{gift.available && <b className="mx-mo-badge" aria-label="Gift waiting">1</b>}
@@ -390,6 +412,56 @@ export function GardenGame() {
         </>
     );
 
+    const basketTab = (
+        <>
+            <div className="mx-mo-basket-head">
+                <ShoppingBasket size={18} />
+                <strong>{basket.length === 0 ? 'Your basket' : `${basket.length} ${basket.length === 1 ? 'bouquet' : 'bouquets'} in your basket`}</strong>
+            </div>
+            {readyToPick.length > 0 && (
+                <>
+                    <h3 className="mx-mo-section">Ready to pick</h3>
+                    {readyToPick.map(({ row }) => {
+                        const sp = SPECIES_BY_ID[row.species];
+                        return (
+                            <div key={row.id} className="mx-mo-row">
+                                <span className="mx-mo-emoji" aria-hidden="true">{sp.emoji}</span>
+                                <span className="mx-mo-row-text"><strong>{sp.name}</strong><em>In bloom. Pick it for a vase; the plant grows back.</em></span>
+                                <button type="button" className="mx-btn mx-btn-ghost mx-mo-act" disabled={picking === row.id} onClick={() => doPick(row.id)}>Pick</button>
+                            </div>
+                        );
+                    })}
+                </>
+            )}
+            {basketGroups.length === 0 ? (
+                <div className="mx-mo-empty">
+                    <Flower2 size={22} />
+                    <p>{readyToPick.length ? 'Pick your first flower above. It waits here until you put it in a vase.' : 'When a flower blooms, pick it and it waits here, ready for a vase in your room. The plant blooms again later.'}</p>
+                </div>
+            ) : (
+                <>
+                    <h3 className="mx-mo-section">In your basket</h3>
+                    {basketGroups.map(([itemId, list]) => {
+                        const it = roomItem(itemId);
+                        const rare = parseVaseId(itemId)?.variant === 'rare';
+                        if (!it) return null;
+                        return (
+                            <div key={itemId} className={`mx-mo-row${rare ? ' is-rare' : ''}`}>
+                                <span className="mx-mo-emoji" aria-hidden="true">{it.emoji}</span>
+                                <span className="mx-mo-row-text">
+                                    <strong>{it.name}{rare && <Sparkles size={12} className="mx-mo-rare-mark" aria-label="Rare colour" />}</strong>
+                                    <em>{list.length > 1 ? `${list.length} in the basket` : 'In the basket'}</em>
+                                </span>
+                                <button type="button" className="mx-btn mx-btn-primary mx-mo-act mx-mo-vase" onClick={() => navigate(`/momentum/room?place=${encodeURIComponent(list[0].id)}`)}>Put in a vase in your room</button>
+                            </div>
+                        );
+                    })}
+                </>
+            )}
+            <p className="mx-mo-tip">Picking never costs or earns coins. The plant stays and blooms again.</p>
+        </>
+    );
+
     const note = restNote ? (
         <div className="mx-mo-note" role="status">
             <span>Your garden's happy. Ready to get back to your day?</span>
@@ -397,7 +469,7 @@ export function GardenGame() {
         </div>
     ) : null;
 
-    const drawerTitle = tab === 'shop' ? 'Shop' : tab === 'almanac' ? 'Almanac' : 'Seed pouch';
+    const drawerTitle = tab === 'shop' ? 'Shop' : tab === 'almanac' ? 'Almanac' : tab === 'basket' ? 'Basket' : 'Seed pouch';
     return (
         <>
             <GameFrame
@@ -410,18 +482,18 @@ export function GardenGame() {
                     <GardenScene
                         captureRef={captureRef} phase={phase} accent={accent}
                         tiles={tiles} blocks={blocks} sites={sites} siteSel={siteSel} sitePrice={nextPatch?.price}
-                        plants={views} tool={tool} hover={hover} ghost={ghost} sparkleIds={sparkleIds} pulses={pulses}
+                        plants={views} hover={hover} ghost={ghost} sparkleIds={sparkleIds} pulses={pulses}
                         sway={!reduced && tabVisible && !isActive}
-                        onHover={onHover} onTileDown={onTileDown} onTileClick={onTileClick} onPickSite={pickSite}
+                        onHover={onHover} onTileClick={onTileClick} onPickSite={pickSite}
                     />
                 )}
             />
             <Sheet open={drawer} onClose={() => setDrawer(false)} title={drawerTitle} detents={['medium', 'full']}
                 headerRight={<span className="mx-mo-wallet is-sheet"><Coin size={16} /> {rewards.balance}</span>}>
                 <Segmented value={tab} onChange={setTab} aria-label="Garden panel"
-                    options={[{ value: 'seeds', label: 'Seeds', count: gift.available ? 1 : undefined }, { value: 'shop', label: 'Shop' }, { value: 'almanac', label: 'Almanac' }]} />
+                    options={[{ value: 'seeds', label: 'Seeds', count: gift.available ? 1 : undefined }, { value: 'shop', label: 'Shop' }, { value: 'almanac', label: 'Almanac' }, { value: 'basket', label: 'Basket', count: readyToPick.length || undefined }]} />
                 <div className="mx-mo-list">
-                    {tab === 'seeds' ? seedsTab : tab === 'shop' ? shopTab : <div className="mx-mo-almanac"><Almanac plants={plants} now={now} /></div>}
+                    {tab === 'seeds' ? seedsTab : tab === 'shop' ? shopTab : tab === 'basket' ? basketTab : <div className="mx-mo-almanac"><Almanac plants={plants} now={now} /></div>}
                 </div>
             </Sheet>
             <HelpSheet open={help} onClose={() => setHelp(false)} title="Your cozy garden" steps={COACH} />

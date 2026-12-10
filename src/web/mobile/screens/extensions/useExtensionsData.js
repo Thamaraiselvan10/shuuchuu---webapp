@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Extensions.jsx @ 9fc5474
+// MIRRORS src/pages/Extensions.jsx @ 0102ed4
 // Same service (extensionService, app_meta), same limits, same Undo behaviour as the desktop page. No network calls.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EXTENSIONS } from '../../../../data/extensions';

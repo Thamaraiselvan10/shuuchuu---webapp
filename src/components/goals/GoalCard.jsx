@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, ArrowRight, Moon, Sun, Trash2, Trophy, RotateCcw } from 'lucide-react';
 import MilestoneTrack from './MilestoneTrack';
+import GoalCover from './GoalCover';
 import Menu from './Menu';
 import { AvatarStack, useGoalMembers } from './people';
 import { colorOf, goalStatus, gradientCopy, horizonOf, isQuiet, daysSinceActivity, timeAgo } from '../../utils/goalInsights';
@@ -35,8 +36,9 @@ const GoalCard = ({ goal, nextStep, onOpen, onCompleteStep, onSetStatus, onDelet
             aria-label={goal.title}
         >
             <div className="gl-card-band">
+                <GoalCover goal={goal} />
                 <span className="gl-card-emoji" aria-hidden="true">{status === 'achieved' ? '🏆' : (goal.emoji || '🎯')}</span>
-                <Menu items={menuItems} label={`Actions for ${goal.title}`} />
+                <span className="gl-card-menu"><Menu items={menuItems} label={`Actions for ${goal.title}`} /></span>
             </div>
 
             <div className="gl-card-body">

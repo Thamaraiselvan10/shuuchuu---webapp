@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import Modal from '../components/Modal';
 import { useToast } from './ToastContext';
+import { play as playSound } from '../services/sound';
 import { useTimerContext } from './TimerContext';
 import { useArrivalOpen } from '../hooks/useArrivalOpen';
 import { useOnboardingOpen } from '../hooks/useOnboardingOpen';
@@ -38,18 +39,22 @@ export const CelebrationProvider = ({ children }) => {
     const triggerCelebration = useCallback((type, customData = '') => {
         switch (type) {
             case 'habits':
+                playSound('habitsAllDone'); // UI-5
                 showToast?.("All habits done today. That's a full day.", 'success');
                 break;
             case 'goals':
+                playSound('goalStep');
                 showToast?.(customData ? `Step done. One closer to ${customData}.` : 'Step done.', 'success');
                 break;
             case 'tasks_category':
                 showToast?.(`${customData || 'Your list'} is clear.`, 'success');
                 break;
             case 'habit_milestone':
+                playSound('goalAchieved');
                 setMoment({ title: 'Habit milestone', line: customData || 'You kept showing up.' });
                 break;
             case 'goal_achieved':
+                playSound('goalAchieved');
                 setMoment({ title: 'Goal achieved', line: customData ? `You finished "${customData}".` : 'You did what you set out to do.' });
                 break;
             default:

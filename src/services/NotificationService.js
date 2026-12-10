@@ -1,6 +1,7 @@
 import { capabilities, sendNativeNotification } from "../platform";
 import { isInTodayFocus } from "../utils/taskInsights";
 import { isQuietNow } from "../utils/quietHours";
+import { play as playSound } from "./sound";
 
 /**
  * NotificationService - Handles periodic gentle nudges
@@ -175,6 +176,7 @@ export const sendMotivationalNotification = (settings, data, onNotification = nu
         rotation = (rotation + i + 1) % kinds.length;
         const message = pick.text();
         sendNotification(pick.title, message);
+        playSound('notify'); // UI-5: a gentle two-tone chime (silent in quiet hours and during focus)
         if (onNotification) onNotification({ title: pick.title, message, type: 'system', subType: pick.kind, timestamp: new Date() });
         return true;
     }

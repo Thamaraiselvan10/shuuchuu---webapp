@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, isToday, parseISO, startOfMonth, startOfWeek, subMonths,
 } from 'date-fns';
 import {
     Plus, ChevronDown, ChevronLeft, ChevronRight, Lock, ShieldCheck, Search, BarChart3, BookOpen, Sticker, Trash2,
-    FileDown, Shuffle, Check, X, Mic, Settings2,
+    FileDown, Shuffle, Check, X, Mic, Settings2, RefreshCw, Moon,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { deleteWithUndo } from '../utils/undo';
 import NoteEditor from '../components/notes/NoteEditor';
 import LockScreen from '../components/diary/LockScreen';
-import { VaultSetup, VaultSettings } from '../components/diary/VaultModal';
+import { useSpellcheck } from '../utils/spellcheck';
+import { VaultSetup, VaultSettings, SyncedPinForm } from '../components/diary/VaultModal';
 import MoodBar from '../components/diary/MoodBar';
 import { StickerLayer, StickerTray, StickerMaker, makePlacement } from '../components/diary/Stickers';
 import { Insights, TodayCard, SupportCard, ExportModal } from '../components/diary/DiaryPanels';
@@ -20,7 +21,8 @@ import { diaryService } from '../services/diaryService';
 import { calendarService } from '../services/calendarService';
 import { htmlToText } from '../services/noteService';
 import * as vaultApi from '../services/diaryVault';
-import { onAppHidden, saveTextFile, sync } from '../platform';
+import { onAppHidden, saveTextFile, exportPdf, sync, onSyncStatus } from '../platform';
+import { useProfile } from '../context/ProfileContext';
 import { FORMATS, MOODS, TEMPLATES, moodOf, promptFor } from '../data/diaryData';
 import { daysWrittenThisMonth, needsSupport, yearStart, dayKey } from '../utils/diaryInsights';
 import { expandEvents } from '../utils/calendarInsights';
@@ -55,12 +57,15 @@ const userText = (e) => {
         .join(' · ');
 };
 
-const isEmptyEntry = (e) => e && !e.mood_score && !(e.stickers || []).length && !e.title?.trim()
+// DIARY-8: a locked or broken entry only looks empty (its text could not be opened). Never treat it as empty.
+const isEmptyEntry = (e) => e && !e.locked && !e.broken && !e.mood_score && !(e.stickers || []).length && !e.title?.trim()
     && htmlToText(e.content).trim() === htmlToText(TEMPLATES[e.entry_type] || '').trim();
 
 const Diary = () => {
+    const spell = useSpellcheck(); // NOTE-13
     const { showToast } = useToast();
     const confirm = useConfirm();
+    const { profile } = useProfile() || {};
     const [vault, setVault] = useState(undefined);          // undefined = loading, null = no lock
     const [unlocked, setUnlocked] = useState(vaultApi.isUnlocked());
     const [entries, setEntries] = useState([]);
@@ -76,8 +81,14 @@ const Diary = () => {
     const [trayOpen, setTrayOpen] = useState(false);
     const [makerOpen, setMakerOpen] = useState(false);
     const [setupOpen, setSetupOpen] = useState(false);
-    const [syncedVault, setSyncedVault] = useState(false);   // sync found another diary PIN on the account (this PC kept its own)
+    const [syncedVault, setSyncedVault] = useState(false);   // another diary PIN can be adopted: the account's (this PC kept its own) or another PC's offer (DIARY-9)
+    const [syncedOffer, setSyncedOffer] = useState(false);   // ...and it is another PC's offer, not the cloud's vault
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [lockNotice, setLockNotice] = useState('');         // shown on the lock screen (the diary PIN changed on another device)
+    const [syncing, setSyncing] = useState(false);
+    const [entriesLoaded, setEntriesLoaded] = useState(false);  // WELL-5: the deep link waits for the list
+    const [fromRoutine, setFromRoutine] = useState(false);       // WELL-5: opened from the evening routine
+    const navigate = useNavigate();
     const [exportOpen, setExportOpen] = useState(false);
     const [supportHidden, setSupportHidden] = useState({});
     const [signals, setSignals] = useState({});
@@ -94,24 +105,39 @@ const Diary = () => {
 
     const load = useCallback(async () => {
         const v = await diaryService.getVault();
+        // DIARY-8: the key in memory belongs to an older vault (sync replaced it from another device): lock, ask for that PIN.
+        if (v && vaultApi.isUnlocked() && vaultApi.unlockedFor() !== vaultApi.vaultPrint(v)) {
+            vaultApi.lock();
+            setUnlocked(false);
+            setDraft(null);
+            setLockNotice('Your diary PIN changed on another device. Enter that PIN.');
+        }
         setVault(v);
-        sync.status().then(st => setSyncedVault(Boolean(st?.vaultConflict)));
-        if (v && !vaultApi.isUnlocked()) { setEntries([]); return; }
+        sync.status().then(st => { setSyncedVault(Boolean(st?.vaultConflict || st?.vaultOffer)); setSyncedOffer(Boolean(!st?.vaultConflict && st?.vaultOffer)); });
+        if (v && !vaultApi.isUnlocked()) { setEntries([]); setEntriesLoaded(false); return; }
         const [list, st] = await Promise.all([diaryService.getAll(), diaryService.getStickers()]);
         setEntries(list);
         setPhotos(st);
+        setEntriesLoaded(true);
     }, []);
     useEffect(() => { load(); }, [load]);
+    // DIARY-9: an offer from another PC arrives with a sync cycle; show the PIN form as soon as it is there.
+    useEffect(() => onSyncStatus((st) => { setSyncedVault(Boolean(st?.vaultConflict || st?.vaultOffer)); setSyncedOffer(Boolean(!st?.vaultConflict && st?.vaultOffer)); }), []);
 
     // Deep link from Wellness' evening routine: /diary?new=evening (after unlocking, if protected).
+    // WELL-5: an evening entry for today that already exists is opened, never doubled; &from=winddown shows the way back.
     const [params, setParams] = useSearchParams();
     useEffect(() => {
         const type = params.get('new');
-        if (!type || vault === undefined || (vault && !unlocked)) return;
+        if (!type || vault === undefined || (vault && !unlocked) || !entriesLoaded) return;
         setParams({}, { replace: true });
-        if (FORMATS.some(f => f.id === type)) createEntry(type);
+        if (params.get('from') === 'winddown') setFromRoutine(true);
+        if (!FORMATS.some(f => f.id === type)) return;
+        const today = entries.find(e => e.entry_type === type && e.entry_date === dayKey() && !e.locked && !e.broken);
+        if (type === 'evening' && today) select(today.id);
+        else createEntry(type);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [params, vault, unlocked]);
+    }, [params, vault, unlocked, entriesLoaded]);
 
     /* ---------- Save (autosave 700 ms after the last change) ---------- */
 
@@ -120,7 +146,12 @@ const Diary = () => {
         if (!pending.current || !draftRef.current) return;
         pending.current = false;
         const d = draftRef.current;
-        await diaryService.save(d, { vault: Boolean(vault) });
+        try {
+            await diaryService.save(d, { vault: Boolean(vault) });
+        } catch (err) {
+            if (err?.code === 'DIARY_LOCKED_ENTRY') { setSaveState('saved'); return; } // DIARY-8: never overwrite what this PC cannot open
+            throw err;
+        }
         const wordCount = (htmlToText(d.content).match(/\S+/g) || []).length;
         setEntries(prev => prev.map(e => (e.id === d.id ? { ...e, ...d, word_count: wordCount } : e)));
         setSaveState('saved');
@@ -146,6 +177,7 @@ const Diary = () => {
         setUnlocked(false);
         setDraft(null);
         setEntries([]);
+        setEntriesLoaded(false);
         setTrayOpen(false);
     }, [vault, flush]);
 
@@ -171,13 +203,14 @@ const Diary = () => {
 
     const unlock = async (pin) => {
         const ok = await vaultApi.unlockWithPin(vault, pin);
-        if (ok) { setUnlocked(true); await load(); }
+        if (ok) { setLockNotice(''); setUnlocked(true); await load(); }
         return ok;
     };
     const recover = async (code, newPin) => {
         const rec = await vaultApi.recoverWithCode(vault, code, newPin);
         if (!rec) return false;
         await diaryService.updateVault(rec);
+        setLockNotice('');
         setUnlocked(true);
         await load();
         showToast('PIN reset. Welcome back.', 'success');
@@ -200,13 +233,14 @@ const Diary = () => {
     };
     const adoptSynced = async (syncedPin) => {
         await flush();
-        const rec = await sync.getVaultConflict();
+        const rec = await sync.getVaultConflict(); // read again right before acting: a conflict may have appeared since the banner showed
         if (!rec || !(await diaryService.adoptSyncedVault(rec, syncedPin))) return false;
-        await sync.resolveVaultConflict();
+        const res = await sync.resolveVaultConflict({ adopted: rec.source });
+        if (res && res.refused) showToast('Your diary PIN changed again while you were entering it. Open the Diary again and re-enter the PIN.', 'error');
+        else { await sync.now(); showToast('This PC now uses the PIN from your other devices.', 'success'); }
         setSyncedVault(false);
         await load();
-        showToast('This PC now uses the PIN from your other devices.', 'success');
-        return true;
+        return !(res && res.refused);
     };
     const setAutoLock = async (min) => { await diaryService.updateVault({ auto_lock_min: min }); await load(); };
     const turnOff = async () => {
@@ -225,8 +259,10 @@ const Diary = () => {
         await flush();
         const prev = draftRef.current;
         if (prev && prev.id !== id && isEmptyEntry(prev)) {
-            await diaryService.delete(prev.id);
-            setEntries(list => list.filter(e => e.id !== prev.id));
+            try {
+                await diaryService.delete(prev.id);
+                setEntries(list => list.filter(e => e.id !== prev.id));
+            } catch { /* locked on this PC: keep it */ }
         }
         const e = entries.find(x => x.id === id);
         setDraft(e ? { ...e } : null);
@@ -245,7 +281,7 @@ const Diary = () => {
         const list = await diaryService.getAll();
         setEntries(list);
         const prev = draftRef.current;
-        if (prev && isEmptyEntry(prev)) { await diaryService.delete(prev.id); setEntries(l => l.filter(e => e.id !== prev.id)); }
+        if (prev && isEmptyEntry(prev)) { try { await diaryService.delete(prev.id); setEntries(l => l.filter(e => e.id !== prev.id)); } catch { /* locked on this PC: keep it */ } }
         const e = list.find(x => x.id === id);
         setDraft(e ? { ...e } : null);
         setEditorKey(k => k + 1);
@@ -263,7 +299,7 @@ const Diary = () => {
             cancelLabel: 'Keep it',
         });
         if (!ok) return;
-        await diaryService.delete(e.id);
+        try { await diaryService.delete(e.id); } catch (err) { showToast(err?.message || 'Could not delete the entry.', 'error'); return; }
         if (draft?.id === e.id) setDraft(null);
         setEntries(list => list.filter(x => x.id !== e.id));
         showToast('Entry deleted.', 'info');
@@ -314,6 +350,8 @@ const Diary = () => {
     }, [entries]);
 
     const customTags = useMemo(() => [...new Set(entries.flatMap(e => e.tags || []))], [entries]);
+    const orphanLocked = !vault && entries.some(e => e.locked); // encrypted rows arrived but their vault has not (yet)
+    const syncNowAndReload = async () => { setSyncing(true); try { await sync.now(); await load(); } finally { setSyncing(false); } };
     const written = daysWrittenThisMonth(entries);
     const text = draft ? htmlToText(draft.content) : '';
     const showSupport = draft && !supportHidden[draft.id] && needsSupport(text);
@@ -331,9 +369,31 @@ const Diary = () => {
 
     /* ---------- Export ---------- */
 
-    const exportDiary = async (scope, fmt) => {
+    const exportDiary = async (scope, fmt, opts = {}) => {
+        // Only while unlocked: locked entries (and everything, if the diary is locked) are never exported.
+        if (locked || (vault && !vaultApi.isUnlocked())) { showToast('Unlock your diary to export it.', 'info'); return; }
+        await flush();
         const nowKey = dayKey();
-        const list = entries.filter(e => !e.locked && (scope === 'all' || (scope === 'year' ? e.entry_date.slice(0, 4) === nowKey.slice(0, 4) : e.entry_date.slice(0, 7) === nowKey.slice(0, 7))));
+        const pool = entries.filter(e => !e.locked);
+        const inScope = (e) => {
+            if (scope === 'all') return true;
+            if (scope === 'year') return e.entry_date.slice(0, 4) === nowKey.slice(0, 4);
+            if (scope === 'month') return e.entry_date.slice(0, 7) === nowKey.slice(0, 7);
+            if (scope === 'range') return e.entry_date >= opts.from && e.entry_date <= opts.to;
+            return e.id === draftRef.current?.id;
+        };
+        let list = pool.filter(inScope);
+        if (scope === 'current' && draftRef.current) list = [{ ...(pool.find(e => e.id === draftRef.current.id) || {}), ...draftRef.current }];
+        list = list.filter(e => !isEmptyEntry(e));
+        if (!list.length) { showToast('No entries to export for that choice.', 'info'); return; }
+        if (fmt === 'pdf') {
+            const { buildDiaryPdfHtml } = await import('../utils/diaryPdf'); // lazy: carries the PDF fonts
+            const html = await buildDiaryPdfHtml({ entries: list, photos, name: profile?.name?.trim() || '', plain: Boolean(opts.plain) });
+            const res = await exportPdf({ html, suggestedName: `My diary ${scope === 'current' ? list[0].entry_date : nowKey}.pdf` });
+            if (res?.ok) { setExportOpen(false); showToast(`Saved ${list.length} entr${list.length === 1 ? 'y' : 'ies'}${res.path ? ` to ${res.path}` : ''}`, 'success'); }
+            else if (!res?.cancelled) showToast(res?.error || 'Could not create the PDF.', 'error');
+            return;
+        }
         const content = fmt === 'md' ? buildMarkdown(list) : buildHtml(list);
         const res = await saveTextFile({
             defaultName: `diary-${scope}-${nowKey}.${fmt}`,
@@ -361,7 +421,7 @@ const Diary = () => {
     if (locked) {
         return (
             <div className="gl-page dy-page is-locked">
-                <LockScreen onUnlock={unlock} onRecover={recover} />
+                <LockScreen onUnlock={unlock} onRecover={recover} notice={lockNotice} />
             </div>
         );
     }
@@ -369,7 +429,7 @@ const Diary = () => {
     const fmtInfo = draft ? FORMATS.find(f => f.id === draft.entry_type) : null;
 
     return (
-        <div className="gl-page dy-page">
+        <div className="gl-page dy-page" spellCheck={spell}>
             {/* Left: calendar, search, timeline */}
             <aside className="dy-side">
                 <div className="dy-side-head">
@@ -450,13 +510,14 @@ const Diary = () => {
                                 {list.map(e => {
                                     const m = moodOf(e.mood_score);
                                     const f = FORMATS.find(x => x.id === e.entry_type);
+                                    const isLocked = e.locked || e.broken;
                                     return (
                                         <li key={e.id}>
                                             <button type="button" className={`dy-tl-item ${draft?.id === e.id ? 'is-on' : ''}`} onClick={() => select(e.id)} style={m ? { '--dy-m': m.color } : undefined}>
                                                 <span className="dy-tl-date"><strong>{format(parseISO(e.entry_date), 'd')}</strong>{format(parseISO(e.entry_date), 'EEE')}</span>
                                                 <span className="dy-tl-body">
-                                                    <span className="dy-tl-title">{e.title || (e.entry_type === 'prompt' && e.prompt) || userText(e).slice(0, 70) || f?.label}</span>
-                                                    <span className="dy-tl-meta">{f?.emoji} {[...(e.emotions || []).slice(0, 2), ...(e.tags || []).slice(0, 2).map(t => `#${t}`)].join(' · ') || `${e.word_count || 0} words`}</span>
+                                                    <span className="dy-tl-title">{isLocked ? 'Locked entry' : e.title || (e.entry_type === 'prompt' && e.prompt) || userText(e).slice(0, 70) || f?.label}</span>
+                                                    <span className="dy-tl-meta">{isLocked ? <><Lock size={11} /> {e.broken ? 'Locked with another PIN' : 'Locked on another device'}</> : <>{f?.emoji} {[...(e.emotions || []).slice(0, 2), ...(e.tags || []).slice(0, 2).map(t => `#${t}`)].join(' · ') || `${e.word_count || 0} words`}</>}</span>
                                                 </span>
                                                 <span className="dy-tl-mood">{m?.emoji || ''}</span>
                                             </button>
@@ -471,6 +532,11 @@ const Diary = () => {
 
             {/* Right: entry or insights */}
             <main className="dy-main">
+                {fromRoutine && (
+                    <button type="button" className="dy-back-routine" data-testid="diary-back-routine" onClick={async () => { await flush(); navigate('/wellness?winddown=1'); }}>
+                        <ChevronLeft size={14} /> <Moon size={13} /> Back to evening routine
+                    </button>
+                )}
                 <header className="dy-main-head">
                     <div className="gl-seg" role="radiogroup" aria-label="View">
                         <button type="button" role="radio" aria-checked={panel === 'entry'} className={`gl-seg-btn ${panel === 'entry' ? 'is-on' : ''}`} onClick={() => setPanel('entry')}><BookOpen size={14} /> Entry</button>
@@ -483,13 +549,31 @@ const Diary = () => {
                                 <button type="button" className="tk-icon-btn" onClick={() => setSettingsOpen(true)} title="Privacy settings"><Settings2 size={16} /></button>
                                 <button type="button" className="tk-btn tk-btn-ghost" onClick={lockNow} title="Lock now"><Lock size={14} /> Lock</button>
                             </>
-                        ) : (
+                        ) : !orphanLocked && (
                             <button type="button" className="tk-btn tk-btn-soft" onClick={() => setSetupOpen(true)}><ShieldCheck size={14} /> Protect</button>
                         )}
                     </div>
                 </header>
 
-                {!vault && !protectHidden && (
+                {orphanLocked && (
+                    <div className="dy-protect dy-notice" role="status" data-testid="diary-orphan-banner">
+                        <Lock size={16} />
+                        <span>Some entries were locked on another device. Their key hasn't arrived yet.</span>
+                        <button type="button" className="tk-btn tk-btn-soft" onClick={syncNowAndReload} disabled={syncing}>
+                            <RefreshCw size={13} /> {syncing ? 'Syncing…' : 'Sync now'}
+                        </button>
+                    </div>
+                )}
+
+                {syncedVault && unlocked && (
+                    <div className="dy-notice dy-notice-col" role="status" data-testid="diary-synced-banner">
+                        <strong>{syncedOffer ? 'Your other PC uses a different diary PIN' : 'Some entries use another diary PIN'}</strong>
+                        {syncedOffer && <span>Enter it to open its entries here. Your entries on this PC are re-locked with it.</span>}
+                        <SyncedPinForm onAdopt={adoptSynced} />
+                    </div>
+                )}
+
+                {!vault && !orphanLocked && !protectHidden && (
                     <div className="dy-protect">
                         <ShieldCheck size={16} />
                         <span>Make it truly private: lock your diary with a PIN and encrypt your entries.</span>
@@ -500,6 +584,26 @@ const Diary = () => {
 
                 {panel === 'insights' ? (
                     <div className="dy-scroll"><Insights entries={entries} signals={signals} onOpenDay={openDay} /></div>
+                ) : draft && (draft.locked || draft.broken) ? (
+                    <div className="dy-cant-open" data-testid="diary-cant-open">
+                        <span className="dy-lock-icon"><Lock size={24} /></span>
+                        <h2>Can't open this entry on this PC</h2>
+                        <p>
+                            {draft.entry_date ? `Your entry from ${format(parseISO(draft.entry_date), 'EEEE, MMM d')} ` : 'This entry '}
+                            {draft.broken ? 'was locked with a different diary PIN.' : 'was locked on another device, and its key is not here yet.'}
+                            {' '}It is kept safe and untouched.
+                        </p>
+                        {syncedVault ? (
+                            <SyncedPinForm onAdopt={adoptSynced} hint={syncedOffer ? "Your other PC uses a different diary PIN. Enter it to open this entry. Your entries on this PC are re-locked with it." : ''} />
+                        ) : (
+                            <>
+                                <button type="button" className="tk-btn tk-btn-soft" onClick={syncNowAndReload} disabled={syncing}>
+                                    <RefreshCw size={13} /> {syncing ? 'Syncing…' : 'Sync now'}
+                                </button>
+                                <p className="dy-hint">Open Shuuchuu once on the PC where you wrote this. After it syncs, you can enter that PC's PIN here.</p>
+                            </>
+                        )}
+                    </div>
                 ) : draft ? (
                     <div className="dy-entry">
                         <div className="dy-entry-main">
@@ -524,7 +628,7 @@ const Diary = () => {
                                     <button type="button" className="tk-icon-btn" onClick={() => removeEntry(draft)} title="Delete entry"><Trash2 size={16} /></button>
                                 </span>
                             </div>
-                            <input className="dy-entry-title" value={draft.title} onChange={(e) => update({ title: e.target.value })}
+                            <input className="dy-entry-title" spellCheck={spell} value={draft.title} onChange={(e) => update({ title: e.target.value })}
                                 placeholder={draft.entry_type === 'checkin' ? 'Quick check-in' : `${format(parseISO(draft.entry_date), 'EEEE')}${isToday(parseISO(draft.entry_date)) ? '' : `, ${format(parseISO(draft.entry_date), 'MMM d')}`} · give it a title (optional)`} maxLength={120} aria-label="Title" />
 
                             <MoodBar mood={draft.mood_score} emotions={draft.emotions || []} tags={draft.tags || []} customTags={customTags} onChange={(patch) => update(patch)} />
@@ -533,7 +637,7 @@ const Diary = () => {
 
                             {draft.entry_type === 'checkin' ? (
                                 <div className="dy-checkin">
-                                    <textarea className="gl-input" rows={3} placeholder="A few words, if you want. That's it, you're done."
+                                    <textarea className="gl-input" spellCheck={spell} rows={3} placeholder="A few words, if you want. That's it, you're done."
                                         value={htmlToText(draft.content)} onChange={(e) => update({ content: e.target.value ? `<p>${e.target.value.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '' })} />
                                 </div>
                             ) : (
@@ -588,7 +692,7 @@ const Diary = () => {
 
             <VaultSetup isOpen={setupOpen} onClose={() => setSetupOpen(false)} onCreate={createVault} onDone={() => setSetupOpen(false)} />
             <VaultSettings isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} autoLock={vault?.auto_lock_min || 5} onAutoLock={setAutoLock} onChangePin={changePin} onTurnOff={turnOff} syncedVault={syncedVault && unlocked} onAdoptSynced={adoptSynced} />
-            <ExportModal isOpen={exportOpen} onClose={() => setExportOpen(false)} onExport={exportDiary}
+            <ExportModal isOpen={exportOpen} onClose={() => setExportOpen(false)} onExport={exportDiary} hasCurrent={Boolean(draft)} today={dayKey()}
                 counts={{
                     all: entries.length,
                     year: entries.filter(e => e.entry_date.slice(0, 4) === dayKey().slice(0, 4)).length,

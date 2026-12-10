@@ -5,7 +5,7 @@ import { Lock, Delete, KeyRound, ArrowLeft } from 'lucide-react';
  * Diary lock screen (DIARY-1). PIN pad, or recovery code + new PIN.
  * onUnlock(pin) and onRecover(code, newPin) resolve true/false.
  */
-const LockScreen = ({ onUnlock, onRecover }) => {
+const LockScreen = ({ onUnlock, onRecover, notice = '' }) => {
     const [pin, setPin] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
@@ -53,6 +53,7 @@ const LockScreen = ({ onUnlock, onRecover }) => {
                     <>
                         <h2>Your diary is locked</h2>
                         <p>Enter your PIN to open it.</p>
+                        {notice && <p className="dy-lock-notice" role="status">{notice}</p>}
                         <div className="dy-pin-dots" aria-label={`${pin.length} digits entered`}>
                             {Array.from({ length: Math.max(4, pin.length) }).map((_, i) => <span key={i} className={i < pin.length ? 'is-on' : ''} />)}
                         </div>

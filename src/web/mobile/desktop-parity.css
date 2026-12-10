@@ -1,0 +1,45 @@
+/* WEB-ONLY mobile layer: touch fixes for desktop components added in the 849c949..177f61e port
+   (camera pill, date-time picker, category chooser, QuickCapture, note tasks panel).
+   Scoped to body[data-device='phone'] (set by hooks/useDeviceClass.js) or a coarse pointer.
+   No scrollbar-width / scrollbar-color here (UI-6: only `none` may be set on an element). */
+
+/* The camera pill (garden / room) sits bottom-right of the stage; on phones the tab bar is there.
+   Lift it above the bar and give its buttons a 44px target. */
+body[data-device='phone'] .gm-cam {
+  bottom: calc(var(--mx-tabs-h, 56px) + 12px);
+  right: 10px;
+  z-index: 4;
+}
+body[data-device='phone'] .gm-cam-btn { width: 44px; height: 44px; }
+
+/* Date-time picker (dtp-) and category chooser (tk-cat-): 44px touch targets on phones. */
+body[data-device='phone'] .dtp-trigger,
+body[data-device='phone'] .dtp-done,
+body[data-device='phone'] .dtp-link { min-height: 44px; }
+body[data-device='phone'] .dtp-chip { min-height: 44px; padding-inline: 14px; }
+body[data-device='phone'] .dtp-nav { width: 44px; height: 44px; }
+body[data-device='phone'] .dtp-day { height: 44px; }
+body[data-device='phone'] .dtp-typed { min-height: 44px; }
+body[data-device='phone'] .tk-cat-find { height: 44px; }
+body[data-device='phone'] .tk-cat-cell { min-height: 44px; }
+body[data-device='phone'] .tk-cat-new { min-height: 44px; }
+body[data-device='phone'] .tk-cat-actions { opacity: 1; }
+body[data-device='phone'] .tk-cat-grid { max-height: 176px; }
+
+/* iOS zooms the page when an input is under 16px. These inputs set their own font-size, which out-ranks the generic
+   rule in touch.css, so they are named here (any coarse pointer). */
+@media (pointer: coarse) {
+  html body .tk-capture input,
+  html body .tk-cat-find input,
+  html body .nt-tp-search input,
+  html body .nt-tp .gl-input,
+  html body .dtp-typed { font-size: 16px; }
+}
+body[data-device='phone'] .tk-capture input,
+body[data-device='phone'] .tk-cat-find input,
+body[data-device='phone'] .nt-tp-search input,
+body[data-device='phone'] .nt-tp .gl-input,
+body[data-device='phone'] .dtp-typed { font-size: 16px; }
+
+/* Mascot avatars (PROF-1): the face fills the round frame on a neutral card, like the desktop frames. */
+.mx-avatar:has(.pf-mc-wrap), .mx-st-avatar:has(.pf-mc-wrap) { background: var(--card-elevated, var(--card-bg)); }

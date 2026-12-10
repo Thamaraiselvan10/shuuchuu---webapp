@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import FaceAvatar from '../components/Avatar';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Pin, X } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
@@ -78,7 +79,7 @@ const Avatar = ({ profile }) => {
     const initial = profile.name ? profile.name.trim()[0].toUpperCase() : null;
     return (
         <span className="sb-avatar" aria-hidden="true">
-            {profile.photo ? <img src={profile.photo} alt="" /> : (initial || <span className="sb-avatar-empty" />)}
+            <FaceAvatar value={profile.photo}>{initial || <span className="sb-avatar-empty" />}</FaceAvatar>
         </span>
     );
 };

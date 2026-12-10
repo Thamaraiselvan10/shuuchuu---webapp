@@ -3,6 +3,7 @@ import React from 'react';
 import { Check, MoreHorizontal, Moon, Sun, Trophy, RotateCcw, Trash2, ArrowRight, X, Sparkles, Plus } from 'lucide-react';
 import MilestoneTrack from '../../../../components/goals/MilestoneTrack';
 import GoalTimeline from '../../../../components/goals/GoalTimeline';
+import GoalCover from '../../../../components/goals/GoalCover';
 import { AvatarStack, useGoalMembers } from '../../../../components/goals/people';
 import { colorOf, goalStatus, gradientCopy, horizonOf, isQuiet, daysSinceActivity, timeAgo } from '../../../../utils/goalInsights';
 import Segmented from '../../components/Segmented';
@@ -40,6 +41,7 @@ export function GoalCard({ goal, nextStep, selected, onOpen, onCompleteStep, dat
             <SwipeRow leading={leading} trailing={trailing} fullSwipeCommits={leading.length ? 'leading' : 'none'}
                 onTap={(e) => { if (!noTap(e)) onOpen(goal); }} onLongPress={menu}>
                 <div className="mx-gl-card-in">
+                    <div className="mx-gl-card-band" aria-hidden="true"><GoalCover goal={goal} /></div>
                     <div className="mx-gl-card-top">
                         <span className="mx-gl-emoji" aria-hidden="true">{status === 'achieved' ? '🏆' : (goal.emoji || '🎯')}</span>
                         <div className="mx-gl-card-head">

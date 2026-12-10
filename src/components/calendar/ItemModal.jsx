@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { format, addMinutes, differenceInMinutes } from 'date-fns';
 import { CalendarDays, CheckSquare, Moon, Trash2 } from 'lucide-react';
+import DateTimePicker from '../DateTimePicker';
 import Modal from '../Modal';
 import { EVENT_COLORS, REPEATS, toDate } from '../../utils/calendarInsights';
 
@@ -48,6 +49,21 @@ const ItemModal = ({ isOpen, onClose, initial, onSave, onDelete }) => {
         setRepeat(ev?.repeat || initial?.repeat || '');
         setNotes(ev?.notes || '');
     }, [isOpen, initial]);
+
+    // Start/end: keep the length. If a new start lands at or after the end, or the end is picked before the start,
+    // the end moves forward by the same duration.
+    const mins = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; };
+    const hhmm = (m) => { const x = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+    const length = Math.max(15, mins(end) - mins(start) > 0 ? mins(end) - mins(start) : 30);
+    const onStart = (v) => {
+        if (!v) return;
+        setStart(v);
+        if (mins(v) >= mins(end)) setEnd(hhmm(Math.min(mins(v) + length, 23 * 60 + 59)));
+    };
+    const onEnd = (v) => {
+        if (!v) return;
+        setEnd(mins(v) <= mins(start) ? hhmm(Math.min(mins(start) + length, 23 * 60 + 59)) : v);
+    };
 
     const s = combine(date, allDay ? '00:00' : start);
     let e = combine(date, allDay ? '23:59' : end);
@@ -103,12 +119,12 @@ const ItemModal = ({ isOpen, onClose, initial, onSave, onDelete }) => {
                 </p>
 
                 <div className="cl-form-when">
-                    <input type="date" className="gl-input" value={date} onChange={(ev) => setDate(ev.target.value)} aria-label="Date" />
+                    <DateTimePicker mode="date" value={date} onChange={(v) => v && setDate(v)} ariaLabel="Date" placeholder="Pick a date" />
                     {!allDay && (
                         <>
-                            <input type="time" className="gl-input" value={start} step={900} onChange={(ev) => setStart(ev.target.value)} aria-label="Start time" />
+                            <DateTimePicker mode="time" value={start} onChange={onStart} ariaLabel="Start time" placeholder="Start" />
                             <span className="cl-form-to">to</span>
-                            <input type="time" className="gl-input" value={end} step={900} onChange={(ev) => setEnd(ev.target.value)} aria-label="End time" />
+                            <DateTimePicker mode="time" value={end} onChange={onEnd} ariaLabel="End time" placeholder="End" />
                         </>
                     )}
                     {kind !== 'task' && (

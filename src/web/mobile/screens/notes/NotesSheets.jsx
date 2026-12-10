@@ -2,7 +2,7 @@
 // labels (pick / create / rename / delete), colour, link to goal or task, templates, inbox sorting, and the per-note action list.
 import React, { useEffect, useState } from 'react';
 import {
-    Archive, ArchiveRestore, Check, CheckSquare, ChevronRight, FileText, Inbox, Link2, Palette, Pin, PinOff, PenTool, Plus, RotateCcw,
+    Archive, ArchiveRestore, Check, CheckSquare, ChevronRight, FileDown, FileText, Inbox, Link2, Palette, Pin, PinOff, PenTool, Plus, RotateCcw,
     Tag, Target, Trash2,
 } from 'lucide-react';
 import { Sheet } from '../../components/Sheet';
@@ -11,12 +11,14 @@ import Field from '../../components/Field';
 import Segmented from '../../components/Segmented';
 import EmptyHero from '../../components/EmptyHero';
 import SortInbox from '../../../../components/notes/SortInbox';
+import NoteColorPicker from '../../../../components/notes/NoteColorPicker';
+import NoteTasksPanel from '../../../../components/notes/NoteTasksPanel';
+import { useMobileNav } from '../../hooks/useMobileNav';
 import { NOTE_TEMPLATES, fillTemplate } from '../../../../data/noteTemplates';
-import { NOTE_COLORS } from './useNotesData';
 
 /** The open/close state of every sheet the notes screens can show. One per screen instance. */
 export function useNotesUi() {
-    const [noteSheet, setNoteSheet] = useState(null);   // { type: 'labels' | 'color' | 'link', id }
+    const [noteSheet, setNoteSheet] = useState(null);   // { type: 'labels' | 'color' | 'tasks' | 'link', id }
     const [labelEdit, setLabelEdit] = useState(null);   // { id | null, name, attachTo? }
     const [manage, setManage] = useState(false);
     const [templates, setTemplates] = useState(false);
@@ -43,7 +45,9 @@ export function noteActions({ note, data, ui, onGone, onOpenFocus }) {
         { id: 'pin', label: note.pinned ? 'Unpin' : 'Pin to top', icon: note.pinned ? <PinOff size={20} /> : <Pin size={20} />, onSelect: () => data.patchNote(note, { pinned: note.pinned ? 0 : 1 }) },
         { id: 'labels', label: 'Labels', icon: <Tag size={20} />, onSelect: () => later(() => ui.setNoteSheet({ type: 'labels', id: note.id })) },
         { id: 'color', label: 'Colour', icon: <Palette size={20} />, onSelect: () => later(() => ui.setNoteSheet({ type: 'color', id: note.id })) },
+        { id: 'tasks', label: `Tasks${note.links.filter((l) => l.target_type === 'task').length ? ` (${note.links.filter((l) => l.target_type === 'task').length})` : ''}`, icon: <CheckSquare size={20} />, onSelect: () => later(() => ui.setNoteSheet({ type: 'tasks', id: note.id })) },
         { id: 'link', label: 'Link to a goal or task', icon: <Link2 size={20} />, onSelect: () => later(() => ui.setNoteSheet({ type: 'link', id: note.id })) },
+        { id: 'pdf', label: 'Export as PDF', icon: <FileDown size={20} />, disabled: data.pdfBusy, onSelect: () => data.exportNotePdf(note) },
         onOpenFocus ? { id: 'focus', label: 'Focus mode', icon: <FileText size={20} />, onSelect: onOpenFocus } : { id: 'focus', hidden: true },
         note.inbox
             ? { id: 'sorted', label: 'Mark sorted', icon: <Check size={20} />, onSelect: () => data.patchNote(note, { inbox: 0 }) }
@@ -90,21 +94,34 @@ function NoteLabelsSheet({ note, data, ui }) {
 /* ---------- Colour ---------- */
 
 function ColorSheet({ note, data, ui }) {
+    const close = () => ui.setNoteSheet(null);
     return (
-        <Sheet open onClose={() => ui.setNoteSheet(null)} title="Colour" detents={['auto']}>
-            <div className="mx-nt-sheet">
-                <div className="mx-nt-swatches" role="radiogroup" aria-label="Note colour">
-                    {NOTE_COLORS.map((c) => {
-                        const on = (note.color || '') === c;
-                        return (
-                            <button key={c || 'none'} type="button" role="radio" aria-checked={on} aria-label={c || 'No colour'}
-                                className={`mx-nt-swatch ${c ? `gl-c-${c}` : 'is-none'}${on ? ' is-on' : ''}`}
-                                onClick={() => { data.patchNote(note, { color: c || null }); ui.setNoteSheet(null); }}>
-                                {on ? <Check size={20} strokeWidth={3} /> : null}
-                            </button>
-                        );
-                    })}
-                </div>
+        <Sheet open onClose={close} title="Colour" detents={['auto']}>
+            <div className="mx-nt-sheet mx-nt-colorsheet">
+                <NoteColorPicker value={note.color || ''} onPick={(c) => { data.patchNote(note, { color: c || null }); close(); }} onClose={close} />
+            </div>
+        </Sheet>
+    );
+}
+
+/* ---------- Tasks linked to a note (NOTE-11) ---------- */
+
+function TasksSheet({ note, data, ui }) {
+    const nav = useMobileNav();
+    const close = () => ui.setNoteSheet(null);
+    return (
+        <Sheet open onClose={close} title="Tasks" detents={['medium', 'large']}>
+            <div className="mx-nt-sheet mx-nt-tasksheet">
+                <NoteTasksPanel
+                    note={note}
+                    tasks={data.tasks}
+                    selectionText=""
+                    onClose={close}
+                    onLink={(taskId) => data.linkTo(note, 'task', taskId)}
+                    onUnlink={data.removeLink}
+                    onOpenTasks={() => { close(); setTimeout(() => nav.push('/tasks'), 320); }}
+                    onCreate={(taskData) => data.createTaskFromNote(note, taskData)}
+                />
             </div>
         </Sheet>
     );
@@ -218,6 +235,7 @@ export default function NotesSheets({ data, ui, onCreated }) {
         <>
             {target && ui.noteSheet.type === 'labels' && <NoteLabelsSheet note={target} data={data} ui={ui} />}
             {target && ui.noteSheet.type === 'color' && <ColorSheet note={target} data={data} ui={ui} />}
+            {target && ui.noteSheet.type === 'tasks' && <TasksSheet note={target} data={data} ui={ui} />}
             {target && ui.noteSheet.type === 'link' && <LinkSheet note={target} data={data} ui={ui} />}
             <LabelManageSheet data={data} ui={ui} />
             <LabelEditSheet data={data} ui={ui} />

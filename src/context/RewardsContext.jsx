@@ -6,6 +6,7 @@ import { useHabits } from './HabitsContext';
 import { useTimerContext } from './TimerContext';
 import { useSettings } from './SettingsContext';
 import { useToast } from './ToastContext';
+import { play as playSound } from '../services/sound';
 
 /*
  * Momentum (MOM-1..3): keeps the reward ledger in step with what you do.
@@ -45,6 +46,7 @@ export const RewardsProvider = ({ children }) => {
             if (!quiet && toasts && showToast && res) {
                 const earned = res.added.filter(r => ['task', 'focus', 'habit', 'lucky', 'restore'].includes(r.source));
                 const coins = earned.reduce((s, r) => s + r.coins, 0);
+                if (coins > 0) playSound('coin'); // UI-5: sound only; the coins were already paid by the engine
                 if (earned.length === 1 && coins > 0) {
                     const r = earned[0];
                     showToast(`+${r.coins} coins for a ${SOURCE_WORDS[r.source] || 'win'}${r.source === 'lucky' ? '!' : ''}`, 'success');

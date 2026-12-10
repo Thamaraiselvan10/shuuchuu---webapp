@@ -154,3 +154,18 @@ body[data-device] .mx-dy-tray .nt-pop-sub { padding: 6px 2px 0; font-size: 13px;
 .mx-dy-pane-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px 6px; }
 .mx-dy-pane-bar .mx-seg { flex: 0 0 260px; width: 260px; }
 .mx-dy-pane-actions { display: flex; gap: 2px; }
+
+/* ---------- Sync notices, locked entries, back to the evening routine (DIARY-8/9, WELL-5) ---------- */
+.mx-dy-notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--primary-color) 12%, transparent); color: var(--text-color); font-size: 14px; line-height: 1.4; }
+.mx-dy-notice > span { flex: 1 1 160px; min-width: 0; }
+.mx-dy-notice.is-col { flex-direction: column; align-items: stretch; gap: 8px; }
+.mx-dy-notice .dy-synced-pin { flex-direction: column; align-items: stretch; }
+.mx-dy-notice .dy-synced-pin .gl-input, .mx-dy-cant .dy-synced-pin .gl-input { width: 100%; min-height: 48px; font-size: 16px; box-sizing: border-box; }
+.mx-dy-notice .dy-synced-pin button, .mx-dy-cant .dy-synced-pin button { min-height: 44px; white-space: normal; }
+.mx-dy-cant { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 8px; text-align: center; }
+.mx-dy-cant h2 { margin: 0; font-size: 20px; color: var(--text-color); }
+.mx-dy-cant p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.mx-dy-cant-icon { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 16px; background: color-mix(in srgb, var(--text-color) 8%, transparent); color: var(--text-muted); }
+.mx-dy-cant .dy-synced-pin { width: 100%; flex-direction: column; align-items: stretch; }
+.mx-dy-meta svg { vertical-align: -1px; }
+.mx-dy-back-routine { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; margin: 0 0 8px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--primary-color) 12%, transparent); color: var(--text-color); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }

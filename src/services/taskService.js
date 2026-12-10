@@ -51,11 +51,13 @@ export const taskService = {
 
     delete: async (id) => {
         await dbQuery('DELETE FROM tasks WHERE id = ?', [id]);
+        // NOTE-11: a deleted task takes its note links with it; the notes stay.
+        await dbQuery("DELETE FROM note_links WHERE target_type = 'task' AND target_id = ?", [id]);
         return { success: true };
     },
 
     /** Everything delete(id) removes, so Undo can put it back with the same ids (UI-1). */
-    capture: (id) => captureRows([['tasks', 'id = ?', [id]], ['subtasks', 'task_id = ?', [id]]]),
+    capture: (id) => captureRows([['tasks', 'id = ?', [id]], ['subtasks', 'task_id = ?', [id]], ['note_links', "target_type = 'task' AND target_id = ?", [id]]]),
     restore: (captured) => restoreRows(captured),
 
     toggleStatus: async (id, currentStatus) => {

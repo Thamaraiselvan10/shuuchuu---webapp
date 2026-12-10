@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { format, parseISO, isValid } from 'date-fns';
-import { Check, Plus } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
 /**
  * Horizontal milestone track with "You are here" on the current milestone.
@@ -9,15 +9,87 @@ import { Check, Plus } from 'lucide-react';
  */
 const JourneyPath = ({ phases, steps, currentIndex, selectedId, onSelect, onAdd }) => {
     const scrollRef = useRef(null);
+    const didInit = useRef(false);
+    const [canL, setCanL] = useState(false);
+    const [canR, setCanR] = useState(false);
 
-    // Keep the selected milestone in view.
+    const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    // Centre one element in the strip without touching the page's vertical scroll.
+    const centerIn = (list, el, smooth) => {
+        if (!list || !el) return;
+        const left = el.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft
+            - (list.clientWidth - el.offsetWidth) / 2;
+        list.scrollTo({ left: Math.max(0, left), behavior: smooth && !reduced() ? 'smooth' : 'auto' });
+    };
+
+    const update = useCallback(() => {
+        const list = scrollRef.current;
+        if (!list) return;
+        setCanL(list.scrollLeft > 1);
+        setCanR(list.scrollLeft + list.clientWidth < list.scrollWidth - 1);
+    }, []);
+
+    const page = (dir) => {
+        const list = scrollRef.current;
+        list?.scrollBy({ left: dir * list.clientWidth * 0.8, behavior: reduced() ? 'auto' : 'smooth' });
+    };
+
+    // Scroll and resize keep the fades and arrows honest.
     useEffect(() => {
-        const el = scrollRef.current?.querySelector('.gl-jp-node.is-selected');
-        el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+        const list = scrollRef.current;
+        if (!list) return undefined;
+        let raf = 0;
+        const onScroll = () => {
+            if (raf) return;
+            raf = requestAnimationFrame(() => { raf = 0; update(); });
+        };
+        list.addEventListener('scroll', onScroll, { passive: true });
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+        ro?.observe(list);
+        return () => {
+            list.removeEventListener('scroll', onScroll);
+            ro?.disconnect();
+            if (raf) cancelAnimationFrame(raf);
+        };
+    }, [update]);
+
+    useEffect(() => { update(); }, [phases.length, update]);
+
+    // First paint: centre "You are here" (else the selected node, else the last done one).
+    useLayoutEffect(() => {
+        const list = scrollRef.current;
+        if (!list || didInit.current || phases.length === 0) return;
+        didInit.current = true;
+        const el = list.querySelector('.gl-jp-item.is-current')
+            || list.querySelector('.gl-jp-node.is-selected')
+            || Array.from(list.querySelectorAll('.gl-jp-item.is-done')).pop();
+        if (el) centerIn(list, el, false);
+        update();
+    }, [phases.length, update]);
+
+    // Keep a newly selected milestone in view.
+    const lastSel = useRef(selectedId);
+    useEffect(() => {
+        if (!didInit.current || lastSel.current === selectedId) { lastSel.current = selectedId; return; }
+        lastSel.current = selectedId;
+        const list = scrollRef.current;
+        centerIn(list, list?.querySelector('.gl-jp-node.is-selected'), true);
     }, [selectedId]);
 
     return (
         <nav className="gl-jp" aria-label="Milestones">
+            <div className={`gl-jp-scroller ${canL ? 'has-left' : ''} ${canR ? 'has-right' : ''}`}>
+            {canL && (
+                <button type="button" className="gl-jp-arrow is-left" onClick={() => page(-1)} aria-label="Scroll milestones left">
+                    <ChevronLeft size={16} />
+                </button>
+            )}
+            {canR && (
+                <button type="button" className="gl-jp-arrow is-right" onClick={() => page(1)} aria-label="Scroll milestones right">
+                    <ChevronRight size={16} />
+                </button>
+            )}
             <ol className="gl-jp-list" ref={scrollRef}>
                 {phases.map((p, i) => {
                     const done = p.status === 'completed';
@@ -52,6 +124,7 @@ const JourneyPath = ({ phases, steps, currentIndex, selectedId, onSelect, onAdd 
                     </button>
                 </li>
             </ol>
+            </div>
         </nav>
     );
 };

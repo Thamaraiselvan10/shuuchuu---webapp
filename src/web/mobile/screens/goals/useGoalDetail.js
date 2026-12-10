@@ -1,4 +1,4 @@
-// MIRRORS src/pages/GoalDetails.jsx @ 9fc5474
+// MIRRORS src/pages/GoalDetails.jsx @ 0102ed4
 // Goal detail logic for phones and tablets: same contexts, services and activity types as the desktop page.
 // Presentation lives in GoalDetail.jsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { useHabits } from '../../../../context/HabitsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useConfirm } from '../../../../context/ConfirmContext';
 import { useCelebration } from '../../../../context/CelebrationContext';
+import { play as playSound } from '../../../../services/sound';
 import { deleteWithUndo } from '../../../../utils/undo';
 import { goalService } from '../../../../services/goalService';
 import { noteService } from '../../../../services/noteService';
@@ -122,6 +123,11 @@ export function useGoalDetail(id, { onMissing, onDeleted } = {}) {
         await load();
     };
 
+    const saveCover = async (data) => {
+        await updateGoal(goal.id, data);
+        await load();
+    };
+
     const saveWhy = async (value) => {
         const v = (value || '').trim();
         if (v !== (goal.why || '')) await updateGoal(goal.id, { why: v });
@@ -199,7 +205,11 @@ export function useGoalDetail(id, { onMissing, onDeleted } = {}) {
         await refreshAll();
     };
 
-    const toggleStep = async (step, done) => { await setStepDone(step, done); await refreshAll(); };
+    const toggleStep = async (step, done) => {
+        await setStepDone(step, done);
+        if (done) playSound('goalStep');
+        await refreshAll();
+    };
 
     const patchStep = async (step, updates) => {
         setSteps(prev => prev.map(s => (s.id === step.id ? { ...s, ...updates } : s)));
@@ -235,7 +245,7 @@ export function useGoalDetail(id, { onMissing, onDeleted } = {}) {
 
     return {
         goal, goals, loading, members, phases, steps, activity, selectedId, setSelectedId, currentIdx, linkedNotes, tasksById, ...derived,
-        setStatus, saveEdit, saveWhy, askDeleteGoal, saveMilestone, moveMilestone, finishMilestone, reopenMilestone, deleteMilestone,
+        setStatus, saveEdit, saveCover, saveWhy, askDeleteGoal, saveMilestone, moveMilestone, finishMilestone, reopenMilestone, deleteMilestone,
         addStepTo, toggleStep, patchStep, reorder, sendToTasks, deleteStepNow, newLinkedNote,
     };
 }

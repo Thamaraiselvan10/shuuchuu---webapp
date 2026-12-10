@@ -27,7 +27,8 @@ export const SYNCED_KEYS = [
     'focus_daily_goal', 'focus_duration', 'focus_history', 'focus_parking_lot',
     'calendar_create_kind', 'calendar_quick_kind', 'calendar_plan_dismissed',
     'habits_intro_seen', 'habits_ideas_collapsed', 'habits_cards_hidden',
-    'wellness_checkin', 'wellness_tried',
+    'wellness_checkin', 'wellness_tried', 'evening_routine',
+    'garden_album', // GAME-5: pressed-flower album
 ];
 
 export const ROW_PREFIX = 'state:';
@@ -38,6 +39,14 @@ const ts = (s) => { const n = Date.parse(s); return Number.isFinite(n) ? n : 0; 
 
 /** Keys whose two copies are merged instead of one replacing the other. */
 const MERGERS = {
+    // GAME-5: [{ id, species, variant, pressedAt, plantId }]: union by id so two PCs never lose a pressed flower.
+    garden_album: (a, b) => {
+        try {
+            const byId = new Map();
+            [...JSON.parse(a), ...JSON.parse(b)].forEach(p => { if (p && p.id && !byId.has(p.id)) byId.set(p.id, p); });
+            return JSON.stringify([...byId.values()].sort((x, y) => (String(x.pressedAt) < String(y.pressedAt) ? -1 : 1)).slice(-300));
+        } catch { return b; }
+    },
     // [{ date, minutes }]: per day, the larger total wins (two PCs that both focused today must not lose minutes).
     focus_history: (a, b) => {
         try {

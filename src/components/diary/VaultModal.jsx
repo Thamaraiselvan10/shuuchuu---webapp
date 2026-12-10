@@ -90,6 +90,29 @@ export const VaultSetup = ({ isOpen, onClose, onCreate, onDone }) => {
     );
 };
 
+/** DIARY-8: "Enter the PIN from your other device" (adopt the synced vault). Used in the banner and the can't-open panel. */
+export const SyncedPinForm = ({ onAdopt, hint = '' }) => {
+    const [pin, setPin] = useState('');
+    const [msg, setMsg] = useState('');
+    const [busy, setBusy] = useState(false);
+    const submit = async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        const done = await onAdopt(pin);
+        setBusy(false);
+        if (!done) { setMsg('That is not the PIN from your other devices.'); setPin(''); }
+    };
+    return (
+        <form className="dy-synced-pin" onSubmit={submit}>
+            {hint && <p className="dy-hint">{hint}</p>}
+            <input className="gl-input" type="password" inputMode="numeric" value={pin} aria-label="PIN from your other device"
+                onChange={(e) => { setMsg(''); setPin(e.target.value.replace(/\D/g, '').slice(0, 8)); }} placeholder="PIN from your other device" />
+            <button type="submit" className="tk-btn tk-btn-soft" disabled={pin.length < 4 || busy}>Enter the PIN from your other device</button>
+            {msg && <span className="dy-lock-error" role="alert">{msg}</span>}
+        </form>
+    );
+};
+
 export const VaultSettings = ({ isOpen, onClose, autoLock, onAutoLock, onChangePin, onTurnOff, syncedVault = false, onAdoptSynced }) => {
     const [pin, setPin] = useState('');
     const [pin2, setPin2] = useState('');

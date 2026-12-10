@@ -7,6 +7,9 @@
  * offline and can be swapped for a CC0 model pack later without touching game logic.
  */
 
+import { SPECIES_BY_ID } from './gardenItems';
+import { parseVaseId } from '../utils/gardenPick';
+
 export const ROOM_ITEMS = [
     { id: 'room-cactus', name: 'Little cactus', price: 0, emoji: '🌵', w: 1, d: 1, layer: 'floor', starter: true, desc: 'A small friend to start with.' },
     { id: 'room-plant', name: 'Potted monstera', price: 40, emoji: '🪴', w: 1, d: 1, layer: 'floor', desc: 'Big leaves for a calm corner.' },
@@ -25,4 +28,20 @@ export const ROOM_ITEMS = [
 ];
 
 export const ROOM_ITEM = Object.fromEntries(ROOM_ITEMS.map(i => [i.id, i]));
+/**
+ * One lookup for everything that can stand in the room: the catalog, plus vases picked in the garden (GAME-6).
+ * A vase id is 'vase:<species>' or 'vase:<species>:rare'. Vases are free (price 0), floor items, one cell, never in the shop.
+ */
+export const roomItem = (id) => {
+    if (ROOM_ITEM[id]) return ROOM_ITEM[id];
+    const v = parseVaseId(id);
+    const sp = v && SPECIES_BY_ID[v.species];
+    if (!sp) return undefined;
+    return {
+        id, name: `${v.variant === 'rare' ? 'Rare ' : ''}${sp.name.toLowerCase()} bouquet`.replace(/^./, c => c.toUpperCase()),
+        price: 0, emoji: sp.emoji, w: 1, d: 1, layer: 'floor', fromGarden: true, rare: v.variant === 'rare', species: v.species,
+        desc: 'Picked in your garden.',
+    };
+};
+
 export const SHOP_ITEMS = ROOM_ITEMS.filter(i => !i.starter);

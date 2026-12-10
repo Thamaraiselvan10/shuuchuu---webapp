@@ -175,6 +175,12 @@ export const noteService = {
         [targetType, targetId]
     )) || [],
 
+    /** NOTE-11: every live note linked to a task, for the note count on task rows. [{ task_id, note_id, title }] */
+    taskLinks: async () => (await dbQuery(
+        `SELECT l.target_id AS task_id, n.id AS note_id, n.title AS title FROM note_links l JOIN notes n ON n.id = l.note_id
+         WHERE l.target_type = 'task' AND n.trashed_at IS NULL ORDER BY l.created_at ASC`
+    )) || [],
+
     /** Create a note already linked to something (Goals, Calendar). Returns its id. */
     createLinked: async ({ title, content, targetType, targetId }) => {
         const id = await noteService.create({ title, content });

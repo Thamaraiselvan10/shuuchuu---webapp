@@ -52,9 +52,15 @@ export const makeRecoveryCode = () => {
 const normCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 let dataKey = null; // CryptoKey while unlocked
+let keyFor = null;  // DIARY-8: fingerprint of the vault the key was unlocked for
+
+/** Same value across PIN changes (the data key stays the same); changes when another device replaces the vault. Same rule as sync/diary.cjs sameKey. */
+export const vaultPrint = (record) => (record ? `${record.salt_rec}|${record.wrapped_rec}` : null);
+/** Fingerprint of the vault the key in memory belongs to, or null when locked. */
+export const unlockedFor = () => (dataKey ? keyFor : null);
 
 export const isUnlocked = () => Boolean(dataKey);
-export const lock = () => { dataKey = null; };
+export const lock = () => { dataKey = null; keyFor = null; };
 
 const importDataKey = (raw) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
 
@@ -71,6 +77,7 @@ export const createVault = async (pin) => {
         wrapped_rec: await sealBytes(await deriveKey(normCode(recoveryCode), saltRec), raw),
     };
     dataKey = await importDataKey(raw);
+    keyFor = vaultPrint(record);
     return { record, recoveryCode };
 };
 
@@ -79,6 +86,7 @@ export const unlockWithPin = async (record, pin) => {
     try {
         const raw = await openBytes(await deriveKey(pin, unb64(record.salt_pin)), record.wrapped_pin);
         dataKey = await importDataKey(raw);
+        keyFor = vaultPrint(record);
         return true;
     } catch {
         return false;
@@ -90,6 +98,7 @@ export const recoverWithCode = async (record, code, newPin) => {
     try {
         const raw = await openBytes(await deriveKey(normCode(code), unb64(record.salt_rec)), record.wrapped_rec);
         dataKey = await importDataKey(raw);
+        keyFor = vaultPrint(record);
         const saltPin = random(16);
         return { salt_pin: b64(saltPin), wrapped_pin: await sealBytes(await deriveKey(newPin, saltPin), raw) };
     } catch {
@@ -110,7 +119,7 @@ export const keyFromRecord = async (record, pin) => {
     try { return await importDataKey(await openBytes(await deriveKey(pin, unb64(record.salt_pin)), record.wrapped_pin)); } catch { return null; }
 };
 export const currentKey = () => dataKey;
-export const useKey = (key) => { dataKey = key; };
+export const useKey = (key, record) => { dataKey = key; keyFor = record ? vaultPrint(record) : keyFor; };
 export const decryptWith = async (key, sealed) => JSON.parse(dec.decode(await openBytes(key, sealed)));
 export const encryptWith = (key, obj) => sealBytes(key, enc.encode(JSON.stringify(obj)));
 

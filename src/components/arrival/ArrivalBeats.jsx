@@ -104,7 +104,7 @@ export const PlanCard = ({ suggestions, picked, max, onToggle, onConfirm, onAdd,
 };
 
 /** Begin: today's list is made. One tap to the first task. */
-export const BeginCard = ({ open, startId, onSelect, onStart, onToday }) => {
+export const BeginCard = ({ open, startId, onSelect, onStart, onToday, lastNight = [] }) => {
     if (open.length === 0) {
         return (
             <>
@@ -117,10 +117,12 @@ export const BeginCard = ({ open, startId, onSelect, onStart, onToday }) => {
         );
     }
     const first = open.find(t => t.id === startId) || open[0];
+    const mine = open.filter(t => lastNight.includes(t.id));
     return (
         <>
             <h2 className="ar-title">Your day is set.</h2>
             <p className="ar-lede">{open.length === 1 ? 'One thing is waiting for you.' : 'Begin with one. The others will wait.'}</p>
+            {mine.length > 0 && <p className="ar-note ar-lastnight" data-testid="arrival-lastnight"><Moon size={13} style={{ verticalAlign: '-2px' }} /> You picked {mine.length === 1 ? 'this' : 'these'} last night: {mine.map(t => t.title).join(' · ')}</p>}
             <ul className="ar-list">
                 {open.slice(0, 3).map((t, i) => <TaskPick key={t.id} index={i} task={t} on={t.id === first.id} onToggle={() => onSelect(t.id)} />)}
             </ul>

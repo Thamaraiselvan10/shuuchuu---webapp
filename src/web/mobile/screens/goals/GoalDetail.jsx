@@ -4,11 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { format, parseISO, isValid } from 'date-fns';
 import {
     Pencil, MoreHorizontal, Trophy, Plus, Check, Flag, RotateCcw, ArrowRight, Trash2, ChevronLeft, ChevronRight,
-    Moon, Sun, UserPlus, CornerDownLeft,
+    Moon, Sun, UserPlus, CornerDownLeft, Image as ImageIcon,
 } from 'lucide-react';
 import GoalWizard from '../../../../components/goals/GoalWizard';
 import JourneyPath from '../../../../components/goals/JourneyPath';
 import MilestoneModal from '../../../../components/goals/MilestoneModal';
+import GoalCover from '../../../../components/goals/GoalCover';
+import CoverPicker from '../../../../components/goals/CoverPicker';
 import { AvatarStack, Avatar, memberById } from '../../../../components/goals/people';
 import { HabitGlyph } from '../../../../components/SproutIcon';
 import { colorOf, describeActivity, gradientCopy, timeAgo } from '../../../../utils/goalInsights';
@@ -340,6 +342,7 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
     const d = useGoalDetail(id, { onMissing, onDeleted });
     const [tab, setTab] = useState('plan');
     const [editOpen, setEditOpen] = useState(false);
+    const [coverOpen, setCoverOpen] = useState(false);
     const [msModal, setMsModal] = useState({ open: false, data: null });
     const goal = d.goal;
 
@@ -366,6 +369,7 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
     const goalMenu = () => choose({
         title: goal.title,
         actions: [
+            { label: 'Change cover', icon: <ImageIcon size={20} />, onSelect: () => later(() => setCoverOpen(true)) },
             { label: 'Move to someday', icon: <Moon size={20} />, onSelect: () => d.setStatus('someday'), hidden: d.status !== 'active' },
             { label: 'Make active', icon: <Sun size={20} />, onSelect: () => d.setStatus('active'), hidden: d.status !== 'someday' },
             { label: 'Mark achieved', icon: <Trophy size={20} />, onSelect: () => d.setStatus('achieved'), hidden: d.achieved },
@@ -376,7 +380,9 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
 
     const body = (
         <div className={`mx-gl-detail gl-c-${colorOf(goal)}`}>
-            <header className={`mx-gl-hero is-${d.status}`}>
+            <header className={`mx-gl-hero has-cover is-${d.status}`}>
+                <GoalCover goal={goal} />
+                <div className="gl-hero-scrim" aria-hidden="true" />
                 <span className="mx-gl-hero-emoji" aria-hidden="true">{d.achieved ? '🏆' : (goal.emoji || '🎯')}</span>
                 <div className="mx-gl-hero-main">
                     <div className="mx-gl-hero-tags">
@@ -391,6 +397,7 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
                     <div className="mx-gl-hero-meta">
                         <button type="button" className={`gl-horizon tone-${d.horizon.tone} mx-gl-horizon`} onClick={() => setEditOpen(true)}>{d.horizon.text}</button>
                         <AvatarStack people={d.members} size={26} />
+                        <button type="button" className="mx-gl-coverbtn" aria-label="Change cover" onClick={() => setCoverOpen(true)}><ImageIcon size={16} /> Cover</button>
                     </div>
                 </div>
                 {embedded && (
@@ -441,6 +448,7 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
 
             <GoalWizard isOpen={editOpen} onClose={() => setEditOpen(false)} onSave={d.saveEdit} initialData={goal}
                 areas={[...new Set(d.goals.map(g => g.category).filter(Boolean))]} />
+            <CoverPicker isOpen={coverOpen} onClose={() => setCoverOpen(false)} goal={goal} onSave={d.saveCover} />
             <MilestoneModal isOpen={msModal.open} initialData={msModal.data}
                 onClose={() => setMsModal({ open: false, data: null })} onSave={(data) => d.saveMilestone(data, msModal.data)} />
         </div>

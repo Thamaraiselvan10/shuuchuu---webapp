@@ -67,7 +67,7 @@ export const diaryService = {
             await dbQuery('UPDATE diary_entries SET cipher = ? WHERE id = ?', [await encryptWith(newKey, obj), r.id]);
         }
         await diaryService.saveVault(record);
-        useKey(newKey);
+        useKey(newKey, record);
         return true;
     },
 
@@ -98,8 +98,20 @@ export const diaryService = {
         return out.sort((a, b) => (b.entry_date || '').localeCompare(a.entry_date || '') || (b.created_at || '').localeCompare(a.created_at || ''));
     },
 
+    /** DIARY-8: throws DIARY_LOCKED_ENTRY when the stored row is PIN-encrypted and the key in memory cannot open it.
+     * Saving or deleting such a row would overwrite or erase the only copy (and sync it everywhere). */
+    assertOpenable: async (id) => {
+        if (!id) return;
+        const row = (await dbQuery('SELECT encrypted, cipher FROM diary_entries WHERE id = ?', [id]))?.[0];
+        if (!row || !row.encrypted || !row.cipher) return;
+        let ok = isUnlocked();
+        if (ok) { try { await decryptJSON(row.cipher); } catch { ok = false; } }
+        if (!ok) throw Object.assign(new Error("This entry is locked with a PIN this PC doesn't have, so it can't be changed."), { code: 'DIARY_LOCKED_ENTRY' });
+    },
+
     /** Create or update. `entry` has the private fields plus entry_date, entry_type, mood_score. */
     save: async (entry, { vault }) => {
+        if (entry.id) await diaryService.assertOpenable(entry.id);
         const id = entry.id || uuidv4();
         const priv = {
             title: entry.title || '',
@@ -134,7 +146,10 @@ export const diaryService = {
         return id;
     },
 
-    delete: (id) => dbQuery('DELETE FROM diary_entries WHERE id = ?', [id]),
+    delete: async (id) => {
+        await diaryService.assertOpenable(id);
+        return dbQuery('DELETE FROM diary_entries WHERE id = ?', [id]);
+    },
 
     /** Encrypt every plain entry (after the vault is created and unlocked). */
     encryptAll: async () => {

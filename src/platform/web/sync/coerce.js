@@ -4,7 +4,7 @@
 
 const BIGINT = {
     task_completions: ['priority', 'estimated_minutes', 'was_focus'],
-    goals: ['priority'],
+    goals: ['priority', 'cover_pos'],
     goal_phases: ['order_index', 'is_completed'],
     goal_steps: ['done', 'estimate_minutes', 'order_index'],
     habits: ['max_streak', 'weekly_target', 'is_replacement'],

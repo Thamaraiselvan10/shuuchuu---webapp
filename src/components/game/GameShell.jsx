@@ -17,11 +17,14 @@ import './game.css';
 const coachKey = (id) => `game_coach_${id}`;
 const readCoach = (id) => { try { return localStorage.getItem(coachKey(id)) === '1'; } catch { return false; } };
 
-const CoachMarks = ({ id, steps }) => {
+/** GAME-3: shown once per game, after the game's own tour (or at once when it has none). */
+const CAMERA_COACH = [{ title: 'Look around', body: 'Drag to turn, right-drag to move. Scroll to zoom. The buttons at the bottom right turn the view in steps, or press Q, E and R.' }];
+
+const CoachMarks = ({ id, steps, onFinish }) => {
     const [i, setI] = useState(0);
     const [done, setDone] = useState(() => readCoach(id));
     if (done || !steps?.length) return null;
-    const finish = () => { try { localStorage.setItem(coachKey(id), '1'); } catch { /* storage unavailable */ } setDone(true); };
+    const finish = () => { try { localStorage.setItem(coachKey(id), '1'); } catch { /* storage unavailable */ } setDone(true); onFinish?.(); };
     const s = steps[i];
     const last = i === steps.length - 1;
     return (
@@ -44,6 +47,7 @@ const CoachMarks = ({ id, steps }) => {
  */
 export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar, tabs, tab, onTab, side, coachId, coach, note, onLeave }) => {
     const navigate = useNavigate();
+    const [tourDone, setTourDone] = useState(() => !coachId || readCoach(coachId));
     const rewards = useRewards();
     const { isActive } = useTimerContext();
 
@@ -81,7 +85,8 @@ export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar,
                         <>
                             {stage}
                             {note}
-                            {coachId && <CoachMarks id={coachId} steps={coach} />}
+                            {coachId && <CoachMarks id={coachId} steps={coach} onFinish={() => setTourDone(true)} />}
+                            {tourDone && <CoachMarks id={`camera:${title}`} steps={CAMERA_COACH} />}
                         </>
                     )}
                     {!isActive && toolbar}
@@ -92,8 +97,8 @@ export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar,
                         {tabs.map(t => {
                             const Icon = t.icon;
                             return (
-                                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => onTab(t.id)}>
-                                    {Icon && <Icon size={14} />} {t.label} {t.badge ? <span className="gm-dot">{t.badge}</span> : null}
+                                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} title={t.label} onClick={() => onTab(t.id)}>
+                                    {Icon && <Icon size={14} className="gm-tab-ico" />}<span className="gm-tab-label">{t.label}</span>{t.badge ? <span className="gm-dot">{t.badge}</span> : null}
                                 </button>
                             );
                         })}

@@ -5,17 +5,9 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import Menu from './Menu';
+import EstimateChip from './EstimateChip';
+import DateTimePicker from '../DateTimePicker';
 import { Avatar, memberById } from './people';
-
-const ESTIMATES = [
-    { v: 0, label: 'Est.' },
-    { v: 15, label: '15m' },
-    { v: 30, label: '30m' },
-    { v: 60, label: '1h' },
-    { v: 120, label: '2h' },
-    { v: 240, label: '4h' },
-    { v: 480, label: '1 day' },
-];
 
 const TASK_STATUS = { pending: 'To do', progress: 'In progress', completed: 'Done' };
 
@@ -88,24 +80,20 @@ const StepRow = ({ step, members, linkedTask, onToggle, onUpdate, onDelete, onSe
             <div className="gl-step-meta">
                 {!done && (
                     <>
-                        <select
-                            className={`gl-mini-select ${step.estimate_minutes ? 'has-value' : ''}`}
+                        <EstimateChip
                             value={step.estimate_minutes || 0}
-                            onChange={(e) => onUpdate(step, { estimate_minutes: Number(e.target.value) })}
-                            aria-label="Estimate"
-                            title="How long will this take?"
-                        >
-                            {ESTIMATES.map(o => <option key={o.v} value={o.v}>{o.label}</option>)}
-                        </select>
-                        <label className={`gl-mini-date ${step.due_at ? 'has-value' : ''}`} title="Due date">
-                            <span>{fmtDay(step.due_at) || 'Due'}</span>
-                            <input
-                                type="date"
-                                value={toInput(step.due_at)}
-                                onChange={(e) => onUpdate(step, { due_at: e.target.value ? new Date(`${e.target.value}T17:00:00`).toISOString() : null })}
-                                aria-label="Due date"
-                            />
-                        </label>
+                            onChange={(m) => onUpdate(step, { estimate_minutes: m })}
+                        />
+                        {/* Date-only value: picked day is stored as that local day at 17:00, read back with parseISO (local). */}
+                        <DateTimePicker
+                            mode="date"
+                            className="gl-mini-date"
+                            value={toInput(step.due_at)}
+                            onChange={(v) => onUpdate(step, { due_at: v ? new Date(`${v}T17:00:00`).toISOString() : null })}
+                            ariaLabel="Due date"
+                            title="Due date"
+                            placeholder="Due"
+                        />
                     </>
                 )}
 

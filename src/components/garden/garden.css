@@ -45,3 +45,9 @@
 .gd-page-text strong { font-size: 13.5px; }
 .gd-page-text em { font-style: normal; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
 .gd-tier { flex-shrink: 0; align-self: flex-start; font-size: 10px; font-weight: 800; text-transform: none; color: var(--text-muted); }
+
+/* Basket (GAME-6) */
+.gd-ready { border-color: color-mix(in srgb, var(--primary-color, #4988c4) 30%, transparent); }
+.gd-rare { border-color: color-mix(in srgb, #e0a526 55%, transparent); }
+.gd-rare-mark { margin-left: 5px; vertical-align: -1px; color: #b9770e; }
+[data-theme="dark"] .gd-rare-mark, .dark .gd-rare-mark { color: #f2c46b; }

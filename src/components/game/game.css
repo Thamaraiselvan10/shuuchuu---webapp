@@ -50,8 +50,12 @@
 .gm-hint.is-bad { color: #ef7b6b; }
 
 .gm-side { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 22px; border: 1px solid var(--border-color); background: var(--card-bg); }
-.gm-tabs { align-self: stretch; }
-.gm-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.gm-side { container-type: inline-size; }
+.gm-tabs { align-self: stretch; display: flex; min-width: 0; }
+.gm-tabs button { flex: 1 1 0; min-width: 0; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; }
+.gm-tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-tabs .gm-dot { flex: none; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10.5px; }
+@container (max-width: 300px) { .gm-tab-ico { display: none; } }
 .gm-dot { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--primary-color); color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .gm-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
 .gm-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 14px; border: 1px solid var(--gl-line, rgba(255, 255, 255, 0.08)); }
@@ -65,6 +69,7 @@
 .gm-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 12px; text-align: center; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
 .gm-empty p { margin: 0; }
 .gm-tip { margin: 6px 4px 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.gm-section { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
 
 /* First-visit coach marks (3 steps, skippable, shown once) */
 .gm-coach { position: absolute; left: 16px; top: 16px; z-index: 5; width: min(300px, calc(100% - 32px)); padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--card-elevated, var(--card-bg)) 94%, transparent); border: 1px solid var(--border-color); box-shadow: 0 16px 38px -16px rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px); }
@@ -85,3 +90,15 @@
     .gm-body { grid-template-columns: 1fr; }
     .gm-stage { height: 60vh; }
 }
+
+/* Camera pill (GAME-3): bottom right of the stage */
+.gm-cam { position: absolute; right: 14px; bottom: 16px; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--card-elevated, var(--card-bg)) 92%, transparent); border: 1px solid var(--border-color); box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px); }
+.gm-cam-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: none; border-radius: 999px; background: transparent; color: var(--text-color); cursor: pointer; }
+.gm-cam-btn:hover { background: var(--tk-hover, rgba(255, 255, 255, 0.08)); }
+.gm-cam-btn:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.gm-cam-btn:active { transform: scale(0.94); }
+@media (prefers-reduced-motion: reduce) { .gm-cam-btn:active { transform: none; } }
+@media (max-width: 900px) { .gm-cam { bottom: 64px; } }
+/* The toolbar sits bottom left so the camera pill keeps the bottom right (GAME-3) */
+.gm-stage .gm-toolbar { left: 16px; transform: none; max-width: calc(100% - 230px); }
+@media (max-width: 900px) { .gm-stage .gm-toolbar { max-width: calc(100% - 32px); } }

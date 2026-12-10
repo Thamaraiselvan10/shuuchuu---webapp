@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, format, parseISO, isValid, differenceInCalendarDays } from 'date-fns';
 import { Sparkles, Users, User, X, Plus } from 'lucide-react';
 import Modal from '../Modal';
+import DateTimePicker from '../DateTimePicker';
 import { GOAL_COLORS, GOAL_EMOJIS, HORIZONS } from '../../utils/goalInsights';
 
 /*
@@ -205,12 +206,13 @@ const GoalWizard = ({ isOpen, onClose, onSave, initialData = null, areas = [] })
                                     <button key={h.id} type="button" className={`gl-chip ${horizon === h.id ? 'is-on' : ''}`} onClick={() => pickHorizon(h)}>{h.label}</button>
                                 ))}
                                 <button type="button" className={`gl-chip ${!date ? 'is-on' : ''}`} onClick={() => { setDate(''); setHorizon(null); }}>No date</button>
-                                <input
-                                    type="date"
-                                    className="gl-input gl-date"
+                                <DateTimePicker
+                                    mode="date"
+                                    className="gl-date"
                                     value={date}
-                                    onChange={(e) => { setDate(e.target.value); setHorizon(null); }}
-                                    aria-label="Pick a date"
+                                    onChange={(v) => { setDate(v); setHorizon(null); }}
+                                    ariaLabel="Pick a date"
+                                    placeholder="Pick a date"
                                 />
                             </div>
                             <p className="gl-hint">{datePreview}</p>

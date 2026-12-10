@@ -5,6 +5,7 @@ import { HabitIdeasRow } from '../../../../components/habits/HabitIdeas';
 import { StrengthMeter } from '../../../../components/habits/HabitRow';
 import SproutIcon, { HabitGlyph } from '../../../../components/SproutIcon';
 import { cueSentence, scheduleLabel, scheduleOf } from '../../../../utils/habitInsights';
+import { nextDueLabel } from './useHabitsData';
 import SwipeRow from '../../components/SwipeRow';
 import EmptyHero from '../../components/EmptyHero';
 import { ListRow } from '../../components/ListRow';
@@ -206,7 +207,8 @@ export function HabitsBody({ d, onOpen, selectedId }) {
                                 <ListRow key={h.id} className={`gl-c-${h.color || 'teal'}`} chevron onClick={() => onOpen(h)} selected={selectedId === h.id}
                                     leading={<span className="mx-hb-mini-icon"><HabitGlyph emoji={h.emoji} size={18} /></span>}
                                     title={h.title}
-                                    subtitle={h.stats.unit === 'week' ? `${h.stats.week.done}/${h.stats.week.target} this week ✓` : scheduleLabel(h)} />
+                                    subtitle={h.stats.unit === 'week' ? `${h.stats.week.done}/${h.stats.week.target} this week ✓` : (nextDueLabel(h) || scheduleLabel(h))}
+                                    trailing={<button type="button" data-mx-no-tap className="mx-btn mx-btn-ghost mx-hb-mini-btn" aria-label={`Check in ${h.title} anyway`} onClick={(e) => { e.stopPropagation(); d.check(h); }}>Check in</button>} />
                             ))}
                         </Collapsible>
                     )}

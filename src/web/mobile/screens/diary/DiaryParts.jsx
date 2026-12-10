@@ -4,10 +4,10 @@ import {
     addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, isToday, parseISO, startOfMonth, startOfWeek, subMonths,
 } from 'date-fns';
 import {
-    CalendarDays, Check, ChevronLeft, ChevronRight, Mic, Search, ShieldCheck, Shuffle, Trash2, X, ChevronDown,
+    CalendarDays, Check, ChevronLeft, ChevronRight, Lock, Mic, RefreshCw, Search, ShieldCheck, Shuffle, Trash2, X, ChevronDown, Moon,
 } from 'lucide-react';
 import LockScreen from '../../../../components/diary/LockScreen';
-import { VaultSetup, VaultSettings } from '../../../../components/diary/VaultModal';
+import { VaultSetup, VaultSettings, SyncedPinForm } from '../../../../components/diary/VaultModal';
 import MoodBar from '../../../../components/diary/MoodBar';
 import { StickerLayer, StickerTray, StickerMaker, makePlacement } from '../../../../components/diary/Stickers';
 import { TodayCard, SupportCard, ExportModal } from '../../../../components/diary/DiaryPanels';
@@ -21,6 +21,7 @@ import { ListRow, ListSection } from '../../components/ListRow';
 import SwipeRow from '../../components/SwipeRow';
 import EmptyHero from '../../components/EmptyHero';
 import { userText } from './useDiaryData';
+import { useSpellcheck } from '../../../../utils/spellcheck';
 
 const PLACEHOLDERS = {
     free: 'Write whatever is on your mind. Nobody else will read this.',
@@ -34,7 +35,7 @@ const PLACEHOLDERS = {
 export function LockPane({ d }) {
     return (
         <div className="mx-dy-lock">
-            <LockScreen onUnlock={d.unlock} onRecover={d.recover} />
+            <LockScreen onUnlock={d.unlock} onRecover={d.recover} notice={d.lockNotice} />
         </div>
     );
 }
@@ -53,8 +54,8 @@ export function useDiaryDialogs(d, { onSticker } = {}) {
             <VaultSettings isOpen={settings} onClose={() => setSettings(false)} autoLock={d.vault?.auto_lock_min || 5} onAutoLock={d.setAutoLock}
                 onChangePin={d.changePin} onTurnOff={async () => { await d.turnOff(); setSettings(false); }}
                 syncedVault={d.syncedVault && d.unlocked} onAdoptSynced={d.adoptSynced} />
-            <ExportModal isOpen={exp} onClose={() => setExp(false)} counts={d.exportCounts}
-                onExport={async (scope, fmt) => { if (await d.exportDiary(scope, fmt)) setExp(false); }} />
+            <ExportModal isOpen={exp} onClose={() => setExp(false)} counts={d.exportCounts} hasCurrent={Boolean(d.draft)} today={dayKey()}
+                onExport={async (scope, fmt, opts) => { if (await d.exportDiary(scope, fmt, opts)) setExp(false); }} />
             <StickerMaker isOpen={maker} onClose={() => setMaker(false)}
                 onSave={async (src) => { const id = await d.saveSticker(src); setMaker(false); onSticker?.(id); }} />
         </>
@@ -285,7 +286,8 @@ export function DiaryListBody({ d, activeId, onOpenEntry, actions, search, setSe
                     {list.map(e => {
                         const m = moodOf(e.mood_score);
                         const f = FORMATS.find(x => x.id === e.entry_type);
-                        const title = e.title || (e.entry_type === 'prompt' && e.prompt) || userText(e).slice(0, 80) || f?.label;
+                        const isLocked = e.locked || e.broken;
+                        const title = isLocked ? 'Locked entry' : e.title || (e.entry_type === 'prompt' && e.prompt) || userText(e).slice(0, 80) || f?.label;
                         const meta = [...(e.emotions || []).slice(0, 2), ...(e.tags || []).slice(0, 2).map(t => `#${t}`)].join(' · ') || `${e.word_count || 0} words`;
                         return (
                             <SwipeRow key={e.id} fullSwipeCommits="none" onTap={() => onOpenEntry(e.id)} onLongPress={() => rowMenu(e)}
@@ -294,7 +296,7 @@ export function DiaryListBody({ d, activeId, onOpenEntry, actions, search, setSe
                                     <span className="mx-dy-date"><strong>{format(parseISO(e.entry_date), 'd')}</strong><em>{format(parseISO(e.entry_date), 'EEE')}</em></span>
                                     <span className="mx-dy-body">
                                         <span className="mx-dy-title">{title}</span>
-                                        <span className="mx-dy-meta">{f?.emoji} {meta}{(e.stickers || []).length ? ` · ${(e.stickers || []).length} sticker${(e.stickers || []).length === 1 ? '' : 's'}` : ''}</span>
+                                        <span className="mx-dy-meta">{isLocked ? <><Lock size={11} aria-hidden="true" /> {e.broken ? 'Locked with another PIN' : 'Locked on another device'}</> : <>{f?.emoji} {meta}{(e.stickers || []).length ? ` · ${(e.stickers || []).length} sticker${(e.stickers || []).length === 1 ? '' : 's'}` : ''}</>}</span>
                                     </span>
                                     <span className="mx-dy-mood" aria-label={m ? `Mood: ${m.label}` : undefined}>{m?.emoji || ''}</span>
                                 </div>
@@ -309,7 +311,7 @@ export function DiaryListBody({ d, activeId, onOpenEntry, actions, search, setSe
 
 /** Banner offering the PIN lock (same wording and the same `diary_protect_hidden` flag as desktop). */
 export function ProtectBanner({ d, onProtect }) {
-    if (d.vault || d.protectHidden) return null;
+    if (d.vault || d.protectHidden || d.orphanLocked) return null;
     return (
         <div className="mx-dy-protect">
             <div className="mx-dy-protect-top">
@@ -322,12 +324,73 @@ export function ProtectBanner({ d, onProtect }) {
     );
 }
 
+/** DIARY-8/9: encrypted rows without their vault, and "another device uses a different PIN". Shown above the list or the entry. */
+export function SyncBanners({ d }) {
+    return (
+        <>
+            {d.orphanLocked && (
+                <div className="mx-dy-notice" role="status" data-testid="diary-orphan-banner">
+                    <Lock size={18} aria-hidden="true" />
+                    <span>Some entries were locked on another device. Their key hasn't arrived yet.</span>
+                    <button type="button" className="mx-btn mx-btn-ghost" onClick={d.syncNowAndReload} disabled={d.syncing}>
+                        <RefreshCw size={14} /> {d.syncing ? 'Syncing…' : 'Sync now'}
+                    </button>
+                </div>
+            )}
+            {d.syncedVault && d.unlocked && (
+                <div className="mx-dy-notice is-col" role="status" data-testid="diary-synced-banner">
+                    <strong>{d.syncedOffer ? 'Your other device uses a different diary PIN' : 'Some entries use another diary PIN'}</strong>
+                    {d.syncedOffer && <span>Enter it to open its entries here. Your entries on this device are re-locked with it.</span>}
+                    <SyncedPinForm onAdopt={d.adoptSynced} />
+                </div>
+            )}
+        </>
+    );
+}
+
+/** Read-only panel for an entry this device cannot open (locked elsewhere, or with another PIN). */
+export function CantOpen({ d }) {
+    const { draft } = d;
+    return (
+        <div className="mx-dy-cant" data-testid="diary-cant-open">
+            <span className="mx-dy-cant-icon"><Lock size={24} aria-hidden="true" /></span>
+            <h2>Can't open this entry on this device</h2>
+            <p>
+                {draft.entry_date ? `Your entry from ${format(parseISO(draft.entry_date), 'EEEE, MMM d')} ` : 'This entry '}
+                {draft.broken ? 'was locked with a different diary PIN.' : 'was locked on another device, and its key is not here yet.'}
+                {' '}It is kept safe and untouched.
+            </p>
+            {d.syncedVault ? (
+                <SyncedPinForm onAdopt={d.adoptSynced} hint={d.syncedOffer ? 'Your other device uses a different diary PIN. Enter it to open this entry. Your entries on this device are re-locked with it.' : ''} />
+            ) : (
+                <>
+                    <button type="button" className="mx-btn mx-btn-ghost" onClick={d.syncNowAndReload} disabled={d.syncing}>
+                        <RefreshCw size={14} /> {d.syncing ? 'Syncing…' : 'Sync now'}
+                    </button>
+                    <p className="mx-dy-hint">Open Shuuchuu once on the device where you wrote this. After it syncs, you can enter that device's PIN here.</p>
+                </>
+            )}
+        </div>
+    );
+}
+
+/** WELL-5: the way back to the evening routine when the entry was opened from it. */
+export function BackToRoutine({ onClick }) {
+    return (
+        <button type="button" className="mx-dy-back-routine" data-testid="diary-back-routine" onClick={onClick}>
+            <ChevronLeft size={14} aria-hidden="true" /> <Moon size={13} aria-hidden="true" /> Back to evening routine
+        </button>
+    );
+}
+
 /* ---------- The entry ---------- */
 
 export function EntryEditor({ d, openTray }) {
     const { draft } = d;
+    const spell = useSpellcheck(); // NOTE-13
     const [moodOpen, setMoodOpen] = useState(() => !draft?.mood_score);
     if (!draft) return null;
+    if (draft.locked || draft.broken) return <CantOpen d={d} />;
     const fmtInfo = FORMATS.find(f => f.id === draft.entry_type);
     const m = moodOf(draft.mood_score);
     const summary = [m ? m.label : 'Tap to set your mood', ...(draft.emotions || []).slice(0, 3)].join(' · ');
@@ -339,7 +402,7 @@ export function EntryEditor({ d, openTray }) {
                 <span className="mx-dy-format">{fmtInfo?.emoji} {fmtInfo?.label}</span>
                 <span className={`mx-dy-saved ${d.saveState}`} role="status">{d.saveState === 'saving' ? 'Saving…' : <><Check size={13} /> {d.vault ? 'Saved, encrypted' : 'Saved'}</>}</span>
             </div>
-            <input className="mx-dy-title-input" value={draft.title} onChange={(e) => d.update({ title: e.target.value })} maxLength={120} aria-label="Title"
+            <input className="mx-dy-title-input" spellCheck={spell} value={draft.title} onChange={(e) => d.update({ title: e.target.value })} maxLength={120} aria-label="Title"
                 placeholder={draft.entry_type === 'checkin' ? 'Quick check-in' : `${format(parseISO(draft.entry_date), 'EEEE')}${isToday(parseISO(draft.entry_date)) ? '' : `, ${format(parseISO(draft.entry_date), 'MMM d')}`} · give it a title (optional)`} />
 
             <div className="mx-dy-moodwrap">
@@ -355,7 +418,7 @@ export function EntryEditor({ d, openTray }) {
 
             {draft.entry_type === 'checkin' ? (
                 <div className="mx-dy-checkin">
-                    <textarea className="gl-input" rows={4} placeholder="A few words, if you want. That's it, you're done." aria-label="A few words"
+                    <textarea className="gl-input" spellCheck={spell} rows={4} placeholder="A few words, if you want. That's it, you're done." aria-label="A few words"
                         value={htmlToText(draft.content)} onChange={(e) => d.update({ content: e.target.value ? `<p>${e.target.value.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` : '' })} />
                 </div>
             ) : (

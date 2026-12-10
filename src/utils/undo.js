@@ -12,6 +12,8 @@
  * ToastProvider registers the toast function with setToastHandler().
  */
 
+import { play as playSound } from '../services/sound';
+
 export const UNDO_MS = 6000;
 
 let toastHandler = null;
@@ -43,6 +45,7 @@ export const deleteWithUndo = async ({ remove, restore, message, undoLabel = 'Un
             onClick: async () => {
                 if (used) return;
                 used = true;
+                playSound('undo'); // UI-5: Interface clicks (off by default)
                 try {
                     await restore();
                     if (onRestored) onRestored();

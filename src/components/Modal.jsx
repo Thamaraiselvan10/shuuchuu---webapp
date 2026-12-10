@@ -36,6 +36,12 @@ const focusables = (root) => Array.from(root.querySelectorAll(FOCUSABLE))
 
 // Open modals, oldest first. Only the last one answers Esc and Tab.
 const stack = [];
+
+// FOCUS-8: other layers (the session-end card) take the top of the stack so Esc and Tab go to them,
+// not to a modal that is open underneath.
+export const pushLayer = () => { const token = Symbol('layer'); stack.push(token); return token; };
+export const popLayer = (token) => { const i = stack.indexOf(token); if (i >= 0) stack.splice(i, 1); };
+
 let scrollLocks = 0;
 let savedOverflow = '';
 

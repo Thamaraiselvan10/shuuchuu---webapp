@@ -4,6 +4,7 @@ import { format, subDays, isSameDay, parseISO } from 'date-fns';
 import { sessionService } from '../services/sessionService';
 import { elapsedMinutes } from '../utils/focusMath';
 import { syncedStore } from '../services/syncedStore';
+import { play as playSound } from '../services/sound';
 
 const TimerContext = createContext();
 
@@ -253,9 +254,11 @@ export const TimerProvider = ({ children }) => {
         setTimeLeft(minutes * 60);
         setIsActive(true);
         setMode('running');
+        playSound('timerStart'); // UI-5 (this context lives in the main window; the mini timer only sends commands)
     };
 
     const pauseTimer = () => {
+        playSound('timerPause');
         setIsActive(false);
         setMode('paused');
         endTimeRef.current = null; // Clear end time as we are pausing
@@ -267,6 +270,7 @@ export const TimerProvider = ({ children }) => {
         endTimeRef.current = end;
         setIsActive(true);
         setMode('running');
+        playSound('timerResume');
     };
 
     // Stopping early still records the minutes focused (marked as interrupted).

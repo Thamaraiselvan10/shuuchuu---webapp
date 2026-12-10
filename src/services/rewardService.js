@@ -1,12 +1,12 @@
 import { v4 as uuidv4 } from 'uuid';
 import { addDays, differenceInCalendarDays, parseISO } from 'date-fns';
 import { dbQuery, deviceId } from '../platform';
-import { habitStats } from '../utils/habitInsights';
+import { activeDaysFrom, computeAll } from '../utils/rewardStats';
 import { roomService } from './roomService';
 import { gardenService } from './gardenService';
 import {
-    BADGES, ECONOMY, findItem, applyCap, badgeProgress, bestStreak, dayKey, rewardForFocus, rewardForHabit,
-    rewardForTask, showUpStreak, weekKey,
+    BADGES, ECONOMY, findItem, applyCap, badgeProgress, dayKey, rewardForFocus, rewardForHabit,
+    rewardForTask, showUpStreak, dailyQuests, weeklyQuests,
 } from '../utils/rewardRules';
 import { cappedByRow, dupedIds, planDuplicates, planCapReversals, verifyChains } from '../utils/rewardChain';
 
@@ -126,7 +126,7 @@ const earnedOn = (ledger, day) => {
 const loadActivity = async () => {
     const [completions, tasks, sessions, logs] = await Promise.all([
         dbQuery('SELECT * FROM task_completions ORDER BY completed_at ASC'),
-        dbQuery('SELECT id, title, priority, status, created_at FROM tasks'),
+        dbQuery('SELECT id, title, priority, status, created_at, planned_start FROM tasks'),
         dbQuery("SELECT * FROM pomodoro_sessions WHERE type = 'focus' OR type IS NULL ORDER BY start_at ASC"),
         dbQuery('SELECT * FROM habit_logs ORDER BY completed_at ASC'),
     ]);
@@ -135,51 +135,36 @@ const loadActivity = async () => {
     return { completions: completions || [], tasks: tasks || [], sessions: sessions || [], habitLogs };
 };
 
-/** Days you showed up: a focus session (5+ min), a finished task, or a habit check-in. */
-const activeDaysFrom = ({ completions, sessions, habitLogs }) => {
-    const s = new Set();
-    for (const c of completions) s.add(dayKey(new Date(c.completed_at)));
-    for (const x of sessions) if ((Number(x.duration_minutes) || 0) >= 5 && x.start_at) s.add(dayKey(new Date(x.start_at)));
-    for (const l of habitLogs) if (l.kind !== 'skip') s.add(l.day);
-    return [...s].sort();
-};
-
 /* ---------- Stats for badges ---------- */
 
-export const collectStats = async (activity, freezes, closedDays) => {
+/**
+ * MOM-6/7: everything the badges and quests need, in one read and one pass (utils/rewardStats.js).
+ * Diary: entry dates only, never the text. Returns { stats, today, week, caps }.
+ */
+const computeStats = async (activity, freezes, closedDays) => {
     const a = activity || await loadActivity();
-    const [habits, goals, steps, diary, wellness, restarts] = await Promise.all([
+    const [habits, goals, steps, diary, wellness, restarts, notes, events, plants, room, openSteps] = await Promise.all([
         dbQuery('SELECT * FROM habits'),
         dbQuery('SELECT status FROM goals'),
-        dbQuery('SELECT COUNT(*) AS n FROM goal_steps WHERE done = 1'),
+        dbQuery('SELECT done_at FROM goal_steps WHERE done = 1'),
         dbQuery('SELECT DISTINCT entry_date FROM diary_entries WHERE entry_date IS NOT NULL'),
-        dbQuery('SELECT COUNT(*) AS n FROM wellness_log'),
+        dbQuery('SELECT kind, seconds, created_at FROM wellness_log'),
         dbQuery("SELECT COUNT(*) AS n FROM reward_ledger WHERE source = 'restart'"),
+        dbQuery("SELECT created_at, CASE WHEN sketch IS NULL OR sketch = '' THEN 0 ELSE 1 END AS has_sketch FROM notes WHERE trashed_at IS NULL"),
+        dbQuery('SELECT created_at FROM events'),
+        dbQuery('SELECT COUNT(*) AS n FROM garden_plants'),
+        dbQuery('SELECT COUNT(*) AS n FROM room_items WHERE placed = 1'),
+        dbQuery('SELECT COUNT(*) AS n FROM goal_steps WHERE done = 0'),
     ]);
-    const byHabit = {};
-    for (const l of a.habitLogs) (byHabit[l.habit_id] ||= []).push(l);
-    const bestHabitStreak = (habits || []).reduce((m, h) => Math.max(m, habitStats({ ...h, logs: byHabit[h.id] || [] }).best || 0), 0);
-    const focus = a.sessions.filter(s => (Number(s.duration_minutes) || 0) >= ECONOMY.focus.minMinutes);
-    const active = activeDaysFrom(a);
-    const frozen = freezes?.frozenDays || [];
-    return {
-        tasksDone: new Set(a.completions.map(c => c.task_id || c.id)).size,
-        focusSessions: focus.length,
-        focusMinutes: a.sessions.reduce((s, x) => s + (Number(x.duration_minutes) || 0), 0),
-        longestSession: a.sessions.reduce((m, x) => Math.max(m, Number(x.duration_minutes) || 0), 0),
-        bestHabitStreak,
-        showUpStreak: showUpStreak(active, frozen),
-        bestShowUpStreak: bestStreak(active, frozen),
-        planDays: new Set(a.completions.filter(c => Number(c.was_focus) === 1).map(c => dayKey(new Date(c.completed_at)))).size,
-        closedDays: (closedDays || []).length,
-        goalsAchieved: (goals || []).filter(g => g.status === 'achieved' || g.status === 'completed').length,
-        stepsDone: Number(steps?.[0]?.n) || 0,
-        diaryDays: (diary || []).length,
-        wellnessCount: Number(wellness?.[0]?.n) || 0,
-        comebacks: Number(restarts?.[0]?.n) || 0,
-        earlyTasks: a.completions.filter(c => { const h = new Date(c.completed_at).getHours(); return h >= 4 && h < 9; }).length,
-        activeDays: active,
-    };
+    const todayKey = dayKey();
+    const planned = await dbQuery('SELECT COUNT(*) AS n FROM tasks WHERE focus_date = ?', [todayKey]);
+    const res = computeAll({
+        ...a, habits: habits || [], goals: goals || [], steps: steps || [], diaryDays: (diary || []).map(d => d.entry_date),
+        wellness: wellness || [], notes: notes || [], events: events || [], plants: Number(plants?.[0]?.n) || 0,
+        roomPlaced: Number(room?.[0]?.n) || 0, restarts: Number(restarts?.[0]?.n) || 0, openSteps: Number(openSteps?.[0]?.n) || 0,
+    }, { freezes, closedDays: closedDays || [] });
+    res.today.planned = Number(planned?.[0]?.n) || 0;
+    return res;
 };
 
 /* ---------- Freezes (STREAK-1) ---------- */
@@ -359,7 +344,7 @@ const sync = () => locked(async () => {
 
     // 4. Badges (XP only).
     const closed = await getMeta('closed_days', []);
-    const stats = await collectStats(activity, freezes, closed);
+    const { stats } = await computeStats(activity, freezes, closed);
     const unlocked = new Set(((await dbQuery('SELECT badge_id FROM reward_badges')) || []).map(r => r.badge_id));
     for (const b of BADGES) {
         if (unlocked.has(b.id) || !badgeProgress(b, stats).done) continue;
@@ -370,45 +355,6 @@ const sync = () => locked(async () => {
 
     return { added, ...events2 };
 });
-
-/* ---------- Today / week stats (quests) ---------- */
-
-const todayAndWeek = async () => {
-    const now = new Date();
-    const today = dayKey(now);
-    const wk = weekKey(now);
-    const a = await loadActivity();
-    const [planned, wellness, diary, habitsCount] = await Promise.all([
-        dbQuery('SELECT COUNT(*) AS n FROM tasks WHERE focus_date = ?', [today]),
-        dbQuery('SELECT COUNT(*) AS n FROM wellness_log WHERE created_at >= ?', [new Date(new Date().setHours(0, 0, 0, 0)).toISOString()]),
-        dbQuery('SELECT COUNT(*) AS n FROM diary_entries WHERE entry_date = ?', [today]),
-        dbQuery("SELECT COUNT(*) AS n FROM habits WHERE status IS NULL OR status = 'active'"),
-    ]);
-    const inWeek = (d) => weekKey(d) === wk;
-    const sessionsToday = a.sessions.filter(s => s.start_at && dayKey(new Date(s.start_at)) === today);
-    const completionsToday = a.completions.filter(c => dayKey(new Date(c.completed_at)) === today);
-    const habitsToday = a.habitLogs.filter(l => l.day === today && l.kind !== 'skip');
-    const active = activeDaysFrom(a);
-    return {
-        caps: { habits2: Number(habitsCount?.[0]?.n) >= 2 },
-        today: {
-            tasksDone: new Set(completionsToday.map(c => c.task_id || c.id)).size,
-            focusMinutes: sessionsToday.reduce((s, x) => s + (Number(x.duration_minutes) || 0), 0),
-            longestSession: sessionsToday.reduce((m, x) => Math.max(m, Number(x.duration_minutes) || 0), 0),
-            habitsChecked: habitsToday.length,
-            focusTaskDone: completionsToday.filter(c => Number(c.was_focus) === 1).length,
-            wellness: Number(wellness?.[0]?.n) || 0,
-            diary: Number(diary?.[0]?.n) || 0,
-            planned: Number(planned?.[0]?.n) || 0,
-        },
-        week: {
-            focusMinutes: a.sessions.filter(s => s.start_at && inWeek(new Date(s.start_at))).reduce((s, x) => s + (Number(x.duration_minutes) || 0), 0),
-            showUpDays: active.filter(d => inWeek(parseISO(d))).length,
-            tasksDone: new Set(a.completions.filter(c => inWeek(new Date(c.completed_at))).map(c => c.task_id || c.id)).size,
-            habitsChecked: a.habitLogs.filter(l => l.kind !== 'skip' && inWeek(parseISO(l.day))).length,
-        },
-    };
-};
 
 /* ---------- Public API ---------- */
 
@@ -433,8 +379,7 @@ export const rewardService = {
             getMeta('closed_days', []),
         ]);
         const activity = await loadActivity();
-        const stats = await collectStats(activity, freezes, closed);
-        const qs = await todayAndWeek();
+        const { stats, ...qs } = await computeStats(activity, freezes, closed);
         const today = dayKey();
         const balance = ledger.reduce((s, r) => s + (Number(r.coins) || 0), 0);
         const xp = ledger.reduce((s, r) => s + (Number(r.xp) || 0), 0);
@@ -460,6 +405,13 @@ export const rewardService = {
     /** Claim a finished quest (coins through the cap). */
     claimQuest: (quest, value) => locked(async () => {
         if (value < quest.target) return null;
+        // MOM-6: never trust the number the screen sends. The quest must be one of today's, and the real activity must meet it.
+        const [freezes, closed] = await Promise.all([getMeta('freezes', DEFAULT_FREEZES), getMeta('closed_days', [])]);
+        const real = await computeStats(null, freezes, closed);
+        const now = new Date();
+        const offered = (quest.kind === 'weekly' ? weeklyQuests(now, real.caps) : dailyQuests(now, real.caps)).find(q => q.key === quest.key);
+        if (!offered || (Number((quest.kind === 'weekly' ? real.week : real.today)[offered.stat]) || 0) < offered.target) return null;
+        quest = offered; // coins and XP come from the rules, not from the caller
         const ledger = await readLedger();
         const today = dayKey();
         const { append } = await makeAppender();
@@ -504,7 +456,10 @@ export const rewardService = {
         return rows.map(r => ({ ...BADGES.find(b => b.id === r.badge_id), unlocked_at: r.unlocked_at })).filter(b => b.id);
     },
 
-    markBadgesSeen: () => dbQuery('UPDATE reward_badges SET seen = 1 WHERE seen = 0'),
+    /** No ids: every unseen badge. With ids (the reveal, MOM-8): just those. */
+    markBadgesSeen: (ids) => (Array.isArray(ids) && ids.length
+        ? dbQuery(`UPDATE reward_badges SET seen = 1 WHERE seen = 0 AND badge_id IN (${ids.map(() => '?').join(',')})`, ids)
+        : dbQuery('UPDATE reward_badges SET seen = 1 WHERE seen = 0')),
 
     /** ANTI-5: recompute every device's chain. Returns { ok, rows, brokenAt }. */
     verify: async () => {

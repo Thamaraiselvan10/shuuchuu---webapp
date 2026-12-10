@@ -1,5 +1,5 @@
 // WEB-ONLY. Everything the Tasks page does besides drawing windows: categories, task actions, new-task flow, menus.
-// MIRRORS src/pages/Tasks.jsx @ 114133f
+// MIRRORS src/pages/Tasks.jsx @ 0102ed4
 // Same services, same storage keys (task_categories_v2, task_categories_hidden_v1, task_default_categories_pruned,
 // tasks_nudges_dismissed, tasks_carryover_dismissed_day, tasks_done_today_open): a phone and a desktop share their data.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -137,7 +137,7 @@ const afterSheet = (fn) => setTimeout(fn, 320);
 
 export function useTaskHub() {
     const {
-        tasks, completions, loading, addTask, deleteTaskWithUndo, updateTask, updateTaskStatus, updateTaskPriority, setTodayFocus, refreshTasks,
+        tasks, completions, loading, addTask, deleteTaskWithUndo, updateTask, updateTaskStatus, updateTaskPriority, setTodayFocus, refreshTasks, deleteTask,
     } = useTasks();
     const { showToast } = useToast();
     const confirm = useConfirm();
@@ -156,6 +156,10 @@ export function useTaskHub() {
     const [pickerOpen, setPickerOpen] = useState(false);
     const [reschedule, setReschedule] = useState({ open: false, one: null });
     const pendingAfterCategory = useRef(null);
+    // TASK-9: the category quick capture adds to (last used, kept on this device).
+    const [captureCategory, setCaptureCategory] = useState(() => readStore('tasks_capture_category', ''));
+    const captureWaiting = useRef(false);
+    const chooseCaptureCategory = useCallback((name) => { setCaptureCategory(name); writeStore('tasks_capture_category', name); }, []);
     const newTaskOpenRef = useRef(false);
     newTaskOpenRef.current = newTask.open;
     const categoriesRef = useRef(categories);
@@ -174,14 +178,18 @@ export function useTaskHub() {
         updateHidden((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : prev));
         updateCategories((prev) => [...prev, category]);
         showToast('Category created!', 'success');
-        if (newTaskOpenRef.current) {
+        if (captureWaiting.current) {
+            // TASK-9: the capture field was waiting for a category; select it, the text is still there.
+            chooseCaptureCategory(name);
+            captureWaiting.current = false;
+        } else if (newTaskOpenRef.current) {
             setNewTask((p) => ({ ...p, category: name }));
         } else if (pendingAfterCategory.current) {
             setNewTask({ open: true, category: name, toToday: pendingAfterCategory.current.toToday });
         }
         pendingAfterCategory.current = null;
         return true;
-    }, [showToast, updateCategories, updateHidden]);
+    }, [showToast, updateCategories, updateHidden, chooseCaptureCategory]);
 
     const openNewCategory = useCallback(() => {
         if (categoriesRef.current.length >= CATEGORY_LIMIT) return;
@@ -189,12 +197,41 @@ export function useTaskHub() {
             title: categoriesRef.current.length === 0 ? 'Create your first category' : 'New category',
             detents: ['large'],
             dirty: false,
-            onClose: () => { pendingAfterCategory.current = null; },
+            onClose: () => { pendingAfterCategory.current = null; captureWaiting.current = false; },
             content: ({ close }) => (
                 <NewCategoryForm first={categoriesRef.current.length === 0} onCreate={(draft) => { if (createCategory(draft)) close(); }} onCancel={close} />
             ),
         });
     }, [sheet, createCategory]);
+
+    // TASK-9: one-line capture. Estimate stays "Not sure" unless the text says "for 1h". Undo removes the new task.
+    const handleQuickCapture = useCallback(async ({ title, due, estimate, toFocus }) => {
+        const list = categoriesRef.current;
+        const name = list.some((c) => c.name === captureCategory) ? captureCategory : list[0]?.name;
+        if (!name) {
+            // D-19: a task needs a category. Ask for one; the text stays in the field.
+            captureWaiting.current = true;
+            openNewCategory();
+            return false;
+        }
+        try {
+            const created = await addTask({
+                title,
+                category: name,
+                due_at: due ? due.toISOString() : null,
+                estimated_minutes: estimate || 0,
+                focus_date: toFocus ? dayKey() : null,
+                is_today_focus: toFocus ? 1 : 0,
+            });
+            showToast(toFocus ? `Added to today: ${truncate(title, 32)}` : `Added to ${name}: ${truncate(title, 32)}`, 'success', {
+                action: { label: 'Undo', onClick: () => deleteTask(created.id) },
+            });
+            return true;
+        } catch {
+            showToast('Could not save the task. Restart the app if this keeps happening.', 'error');
+            return false;
+        }
+    }, [captureCategory, addTask, deleteTask, showToast, openNewCategory]);
 
     const openNewTask = useCallback((categoryName, { toToday = false } = {}) => {
         const list = categoriesRef.current;
@@ -383,6 +420,7 @@ export function useTaskHub() {
         // task api
         addTask, updateTask, updateTaskStatus, updateTaskPriority, setTodayFocus, deleteTaskWithUndo, refreshTasks,
         handleCreateTask, startFocus, removeFromFocus, addToFocus, setDue, moveToTomorrow, completeTask, openReschedule,
+        capture: { category: captureCategory, setCategory: chooseCaptureCategory, submit: handleQuickCapture },
         openNewTask, openNewCategory, createCategory, deleteCategory, taskActions, openTaskMenu, categoryActions,
         showToast, openTask, openFilters,
     };

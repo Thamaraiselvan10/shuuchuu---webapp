@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Timer.jsx @ 9fc5474
+// MIRRORS src/pages/Timer.jsx @ 0102ed4
 // WEB-ONLY. The Focus page's state and handlers without its markup: link a task, session type, rules before start, deep-link autoStart
 // (location.state { autoStart, taskId, taskTitle, timestamp }), parking lot, music, today stats. The timer itself stays in TimerContext
 // (so it survives navigation). Same services, no new storage keys.
@@ -12,6 +12,8 @@ import { useToast } from '../../../../context/ToastContext';
 import { sessionService } from '../../../../services/sessionService';
 import { noteService, textToHtml } from '../../../../services/noteService';
 import { notifyNotesChanged } from '../../../../platform';
+import useMusicState from '../../../../hooks/useMusicState';
+import { DEFAULT_TRACK_ID, userTracks, allTracks, resolveTrack, trackRef } from '../../../../utils/focusMusic';
 import { remainingFraction, durationForTask, clamp, formatClock, DIAL_MIN, DIAL_MAX } from '../../../../utils/focusMath';
 
 export const PRESETS = [15, 25, 45, 60, 90];
@@ -65,6 +67,12 @@ export function useFocusSession() {
     const { settings, updateSettings } = useSettings();
     const { showToast } = useToast();
     const { isMusicEnabled, playlist, currentTrack } = settings;
+    const music = useMusicState();
+    const track = resolveTrack(currentTrack, playlist);
+    const mine = userTracks(playlist);
+    const tracks = allTracks(playlist);
+    const musicVolume = settings.musicVolume ?? 0.5;
+    const musicNow = music.state === 'playing' ? 'Playing' : music.state === 'paused' ? 'Paused' : music.state === 'error' ? "Can't play this file" : 'Starts with your session';
 
     const [showRules, setShowRules] = useState(false);
     const [taskMinutes, setTaskMinutes] = useState(0);
@@ -175,9 +183,10 @@ export function useFocusSession() {
 
     const toggleMusic = () => updateSettings({ isMusicEnabled: !isMusicEnabled });
     const changeTrack = (id) => {
-        const track = playlist?.find((t) => t.id === id);
-        if (track) updateSettings({ currentTrack: track });
+        const t = tracks.find((x) => x.id === id);
+        if (t) updateSettings({ currentTrack: trackRef(t) });
     };
+    const setMusicVolume = (v) => updateSettings({ musicVolume: Number(v) });
 
     /* ---------- Derived ---------- */
 
@@ -201,6 +210,7 @@ export function useFocusSession() {
 
     return {
         ...timer, tasks, settings, isMusicEnabled, playlist, currentTrack,
+        music, track, mine, tracks, musicVolume, musicNow, setMusicVolume, DEFAULT_TRACK_ID,
         showRules, setShowRules, taskMinutes, sessionsToday, flash,
         isFocus, active, task, linkTask, chooseType, confirmSwitch, confirmStart,
         parkToTask, parkAllToNotes, addParked, toggleMusic, changeTrack,

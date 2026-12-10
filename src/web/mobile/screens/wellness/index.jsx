@@ -50,7 +50,7 @@ function PlayerHost({ data }) {
     // isOpen must report the live state: the layer manager re-pushes a layer that claims to still be open after Back.
     const playing = useRef(false);
     playing.current = Boolean(data.player);
-    useLayer(Boolean(data.player), { kind: 'sheet', onClose: () => data.setPlayer(null), isOpen: () => playing.current });
+    useLayer(Boolean(data.player), { kind: 'sheet', onClose: data.closePlayer, isOpen: () => playing.current });
     useKeyboardInset();
     if (!data.player) return null;
     return createPortal(
@@ -59,7 +59,7 @@ function PlayerHost({ data }) {
                 practice={data.player}
                 sound={data.settings.soundEnabled !== false}
                 canSaveGratitude={data.canSaveGratitude}
-                onClose={() => data.setPlayer(null)}
+                onClose={data.closePlayer}
                 onDone={(seconds, extra) => data.finishPractice(data.player, seconds, extra)}
             />
         </div>,
@@ -270,9 +270,12 @@ function WellnessList() {
             <EveningRoutine
                 isOpen={data.routineOpen}
                 onClose={() => data.setRoutineOpen(false)}
-                onPlan={data.planTomorrow}
-                onReview={() => { data.setRoutineOpen(false); setTimeout(() => nav.push('/diary?new=evening'), 80); }}
-                onBreathe={() => { data.setRoutineOpen(false); data.setPlayer(PRACTICES['478']); }}
+                tasks={data.tasks}
+                addTask={data.addTask}
+                updateTask={data.updateTask}
+                breathedToday={Boolean(data.today.by['478'])}
+                onReview={() => { data.setRoutineOpen(false); setTimeout(() => nav.push('/diary?new=evening&from=winddown'), 80); }}
+                onBreathe={data.breatheFromRoutine}
             />
         </Screen>
     );

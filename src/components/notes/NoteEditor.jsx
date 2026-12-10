@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { SketchNode } from './SketchNode';
 import SketchModal from './SketchModal';
+import { useSpellcheck } from '../../utils/spellcheck';
 
 /*
  * Docs-style editor (NOTE-1) on TipTap.
@@ -42,6 +43,7 @@ const NoteEditor = ({ content, onChange, notes = [], currentId, onOpenNote, onSe
     const [menu, setMenu] = useState(null);           // { type: 'slash' | 'link', query, from, left, top, index }
     const [linkEdit, setLinkEdit] = useState(null);   // { href }
     const [sketch, setSketch] = useState(null);       // { pos?, attrs? } when open
+    const spell = useSpellcheck();
     const menuRef = useRef(null);
     menuRef.current = menu;
     const dismissedAt = useRef(null);
@@ -82,7 +84,7 @@ const NoteEditor = ({ content, onChange, notes = [], currentId, onOpenNote, onSe
         },
         onSelectionUpdate: ({ editor: ed }) => detect(ed),
         editorProps: {
-            attributes: { class: 'nt-prose', spellcheck: 'true' },
+            attributes: { class: 'nt-prose', spellcheck: String(spell) },
             handleKeyDown: (view, event) => {
                 const m = menuRef.current;
                 if (!m) return false;
@@ -106,6 +108,11 @@ const NoteEditor = ({ content, onChange, notes = [], currentId, onOpenNote, onSe
 
     const editorRef = useRef(null);
     editorRef.current = editor;
+
+    // NOTE-13: follows Settings > Underline spelling mistakes, live
+    useEffect(() => {
+        if (editor && !editor.isDestroyed) editor.view.dom.setAttribute('spellcheck', String(spell));
+    }, [editor, spell]);
 
     // Sketch blocks open the sketch pad here.
     useEffect(() => {

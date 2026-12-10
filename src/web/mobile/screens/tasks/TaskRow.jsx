@@ -5,6 +5,7 @@ import { Check, CalendarPlus, Clock, Hourglass, RotateCcw, Trash2 } from 'lucide
 import SwipeRow from '../../components/SwipeRow';
 import CategoryIcon from '../../../../components/CategoryIcon';
 import { describeDue, formatMinutes, PRIORITY_LABEL } from '../../../../utils/taskInsights';
+import TaskNoteBadge from '../../../../components/tasks/TaskNoteBadge';
 import { STATUS_META } from './store';
 import { haptic } from '../../lib/haptics';
 
@@ -36,6 +37,7 @@ export function TaskMeta({ task, now, category, showCategory, showStatus, dense 
                 </span>
             )}
             {est > 0 && <span className="mx-tk-chip"><Hourglass size={12} /> {formatMinutes(est)}</span>}
+            <TaskNoteBadge taskId={task.id} className="mx-tk-chip tk-note-badge" />
             {due && !done && <span className={`mx-tk-chip is-due-${due.tone}`}><Clock size={12} /> {due.text}</span>}
         </span>
     );

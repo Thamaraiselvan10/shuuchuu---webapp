@@ -1,5 +1,6 @@
 // WEB-ONLY. /more (phone only): profile card, section tiles from visibleGroups (same list as the desktop sidebar, with live badges),
 // notifications, appearance, settings, tour.
+import Avatar from '../../../components/Avatar';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, ChevronRight, Cloud, CloudOff, HelpCircle, Settings as SettingsIcon, Palette, User } from 'lucide-react';
@@ -39,7 +40,7 @@ export default function MoreScreen() {
             <div className="mx-me">
                 <button type="button" className="mx-me-main" onClick={() => navigate('/profile')} aria-label="Open your profile">
                     <span className={`mx-avatar gl-c-${profile.color || 'blue'}`} aria-hidden="true">
-                        {profile.photo ? <img src={profile.photo} alt="" /> : initial || <User size={22} />}
+                        <Avatar value={profile.photo}>{initial || <User size={22} />}</Avatar>
                     </span>
                     <span className="mx-me-text">
                         <strong>{profile.name || 'Welcome'}</strong>

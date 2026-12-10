@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Upload, Trash2, Music, KeyRound } from 'lucide-react';
+import { Check, Upload, Trash2, Music, Waves, KeyRound } from 'lucide-react';
 import { ACCENTS, readable, isHex } from '../../data/themes';
+import { play as playSound } from '../../services/sound';
+import { allTracks, isBuiltinId } from '../../utils/focusMusic';
 
 /* Small, reusable setting controls (Settings page). Prefix: st-. */
 
@@ -11,7 +13,7 @@ export const SavedTick = () => (
 
 export const Switch = ({ checked, onChange, label, disabled }) => (
     <label className={`st-switch ${disabled ? 'is-disabled' : ''}`}>
-        <input type="checkbox" checked={Boolean(checked)} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
+        <input type="checkbox" checked={Boolean(checked)} disabled={disabled} onChange={(e) => { playSound('click'); onChange(e.target.checked); }} aria-label={label} />
         <span />
     </label>
 );
@@ -53,28 +55,6 @@ export const ChipToggles = ({ items, values, onToggle }) => (
         ))}
     </div>
 );
-
-/** Soft chime for "test sound". */
-export const playChime = (volume = 0.5) => {
-    try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new Ctx();
-        const v = Math.max(0.02, Math.min(0.4, volume * 0.4));
-        [[659, 0], [880, 0.14], [1175, 0.28]].forEach(([f, at]) => {
-            const o = ctx.createOscillator();
-            const g = ctx.createGain();
-            o.type = 'sine';
-            o.frequency.value = f;
-            o.connect(g); g.connect(ctx.destination);
-            const t = ctx.currentTime + at;
-            g.gain.setValueAtTime(0, t);
-            g.gain.linearRampToValueAtTime(v, t + 0.03);
-            g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
-            o.start(t); o.stop(t + 0.55);
-        });
-        setTimeout(() => ctx.close(), 1200);
-    } catch { /* no audio available */ }
-};
 
 /* ---------- Accent picker ---------- */
 
@@ -164,7 +144,7 @@ export const KeyRecorder = ({ combo, onRecord, label }) => {
 
 /* ---------- Focus music ---------- */
 
-export const MusicBlock = ({ playlist = [], onAdd, onRemove, notify }) => {
+export const MusicBlock = ({ playlist = [], current, onPick, onAdd, onRemove, notify }) => {
     const upload = (e) => {
         const file = e.target.files[0];
         e.target.value = '';
@@ -180,18 +160,22 @@ export const MusicBlock = ({ playlist = [], onAdd, onRemove, notify }) => {
                 <input type="file" accept="audio/mp3,audio/mpeg" onChange={upload} hidden />
                 <Upload size={14} /> Add an MP3 <span className="st-hint">(up to 5 MB)</span>
             </label>
-            {playlist.length > 0 && (
-                <ul className="st-tracks">
-                    {playlist.map(t => (
+            <ul className="st-tracks" role="radiogroup" aria-label="Focus sound">
+                {allTracks(playlist).map(t => {
+                    const builtin = isBuiltinId(t.id);
+                    return (
                         <li key={t.id}>
-                            <Music size={14} />
-                            <span className="st-track-name">{t.name}</span>
-                            <em>{t.type === 'file' ? 'Yours' : 'Built-in'}</em>
-                            {t.type !== 'url' && <button type="button" className="tk-icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.name}`}><Trash2 size={14} /></button>}
+                            <button type="button" role="radio" aria-checked={current?.id === t.id} className="st-track-pick" onClick={() => onPick(t)}>
+                                {builtin ? <Waves size={14} aria-hidden="true" /> : <Music size={14} aria-hidden="true" />}
+                                <span className="st-track-name">{t.name}</span>
+                                {builtin && <span className="st-track-blurb">{t.blurb}</span>}
+                            </button>
+                            <em>{builtin ? 'Built-in' : 'Yours'}</em>
+                            {!builtin && <button type="button" className="tk-icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.name}`}><Trash2 size={14} /></button>}
                         </li>
-                    ))}
-                </ul>
-            )}
+                    );
+                })}
+            </ul>
         </div>
     );
 };

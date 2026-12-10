@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
+import { RigApiContext } from './CameraRig';
+import { CameraPill } from './CameraPill';
 
 /*
  * Shared canvas for the games: render on demand (nothing is drawn while nothing changes, so an
@@ -23,17 +25,23 @@ const Capture = ({ captureRef }) => {
     return null;
 };
 
-export const GameCanvas = ({ camera, background, onPointerMissed, captureRef, children }) => (
-    <Canvas
-        shadows
-        frameloop="demand"
-        dpr={[1, 1.5]}
-        camera={{ fov: 34, near: 0.1, far: 120, ...camera }}
-        gl={{ antialias: true, preserveDrawingBuffer: true }}
-        onPointerMissed={onPointerMissed}
-    >
-        <color attach="background" args={[background]} />
-        <Capture captureRef={captureRef} />
-        {children}
-    </Canvas>
-);
+export const GameCanvas = ({ camera, background, onPointerMissed, captureRef, children }) => {
+    const rigApi = useRef(null);
+    return (
+        <>
+            <Canvas
+                shadows
+                frameloop="demand"
+                dpr={[1, 1.5]}
+                camera={{ fov: 34, near: 0.1, far: 120, ...camera }}
+                gl={{ antialias: true, preserveDrawingBuffer: true }}
+                onPointerMissed={onPointerMissed}
+            >
+                <color attach="background" args={[background]} />
+                <Capture captureRef={captureRef} />
+                <RigApiContext.Provider value={rigApi}>{children}</RigApiContext.Provider>
+            </Canvas>
+            <CameraPill apiRef={rigApi} />
+        </>
+    );
+};

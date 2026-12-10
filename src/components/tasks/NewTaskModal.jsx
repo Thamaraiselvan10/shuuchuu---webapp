@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, CalendarDays, Flag, AlignLeft, Target } from 'lucide-react';
-import { format } from 'date-fns';
+import { CalendarDays, Flag, AlignLeft, Target } from 'lucide-react';
+import DateTimePicker from '../DateTimePicker';
 import Modal from '../Modal';
 import EstimatePicker, { resolveEstimate } from './EstimatePicker';
 import { dayKey, defaultDueFor, toLocalInputValue, PRIORITY_LABEL } from '../../utils/taskInsights';
-import CategoryIcon from '../CategoryIcon';
+import CategoryChooser from './CategoryChooser';
 
 const DUE_OPTIONS = [
     { key: 'none', label: 'No date' },
@@ -132,25 +132,8 @@ const NewTaskModal = ({ isOpen, onClose, categories, initialCategory, initialToT
 
                 <div className="tk-field">
                     <div className="tk-field-label">Category</div>
-                    <div className="tk-chips tk-chips-scroll" role="radiogroup" aria-label="Category">
-                        {categories.map((c) => (
-                            <button
-                                key={c.name}
-                                type="button"
-                                role="radio"
-                                aria-checked={category === c.name}
-                                className={`tk-chip tk-chip-cat ${category === c.name ? 'is-selected' : ''}`}
-                                onClick={() => setCategory(c.name)}
-                            >
-                                <CategoryIcon value={c.icon} category={c} size={20} /> {c.name}
-                            </button>
-                        ))}
-                        {onNewCategory && (
-                            <button type="button" className="tk-chip is-quiet" onClick={onNewCategory}>
-                                <Plus size={13} /> New
-                            </button>
-                        )}
-                    </div>
+                    <CategoryChooser categories={categories} value={category} onChange={setCategory} onNew={onNewCategory} />
+
                 </div>
 
                 <div className="tk-field-row">
@@ -191,17 +174,13 @@ const NewTaskModal = ({ isOpen, onClose, categories, initialCategory, initialToT
                     </div>
                     {dueKind !== 'none' && (
                         <div className="tk-due-edit">
-                            <input
-                                type="datetime-local"
-                                className="tk-input"
+                            <DateTimePicker
+                                key={dueKind}
                                 value={dueValue}
-                                onChange={(e) => setDueValue(e.target.value)}
-                                aria-label="Due date and time"
-                                autoFocus={dueKind === 'pick'}
+                                onChange={setDueValue}
+                                ariaLabel="Due date and time"
+                                autoOpen={dueKind === 'pick'}
                             />
-                            {dueValue && (
-                                <span className="tk-due-preview">{format(new Date(dueValue), "EEEE, d MMM 'at' h:mm a")}</span>
-                            )}
                         </div>
                     )}
                 </div>

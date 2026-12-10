@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Droplets, Gift, Lock, Sprout, Sun, ShoppingBag, BookOpen, X, Check } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Droplets, Flower2, Gift, Lock, Sprout, Sun, ShoppingBag, ShoppingBasket, BookOpen, Sparkles, X, Check } from 'lucide-react';
 import { useRewards } from '../context/RewardsContext';
 import { useToast } from '../context/ToastContext';
 import { useTimerContext } from '../context/TimerContext';
@@ -13,6 +14,9 @@ import { daysToAfford } from '../utils/rewardRules';
 import { dayPhase } from '../utils/dashboardInsights';
 import { GardenScene } from '../components/garden/GardenScene';
 import { Almanac } from '../components/garden/Almanac';
+import { canPick, parseVaseId } from '../utils/gardenPick';
+import { roomItem } from '../data/roomItems';
+import { play } from '../services/sound';
 import { GameShell, prefersReducedMotion, useTabVisible } from '../components/game/GameShell';
 import { saveSnapshot } from '../components/game/snapshot';
 import '../components/garden/garden.css';
@@ -25,7 +29,7 @@ import '../components/garden/garden.css';
  */
 
 const COACH = [
-    { title: 'Water your plants', body: 'Pick the watering can, then click or drag across plants. A little water each day keeps everything growing.' },
+    { title: 'Water your plants', body: 'Pick the watering can, then click a plant. A little water each day keeps everything growing.' },
     { title: 'Seeds and sunshine', body: 'Seeds in your pouch go on empty soil. A focus session of 10+ minutes gives sunshine that helps one plant grow.' },
     { title: 'Come back tomorrow', body: 'Nothing dies and nothing is lost while you are away. Plants just wait, and show you what bloomed.' },
 ];
@@ -35,6 +39,7 @@ const CozyGarden = () => {
     const { showToast } = useToast() || {};
     const { isActive } = useTimerContext();
     const { settings } = useSettings();
+    const navigate = useNavigate();
     const tabVisible = useTabVisible();
     const reduced = useMemo(prefersReducedMotion, []);
 
@@ -44,6 +49,8 @@ const CozyGarden = () => {
     const [sun, setSun] = useState(0);
     const [gift, setGift] = useState({ available: false, claimed: false, species: 'tulip' });
     const [pace, setPace] = useState(0);
+    const [basket, setBasket] = useState([]);
+    const [picking, setPicking] = useState(null);
     const [tab, setTab] = useState('seeds');
     const [tool, setTool] = useState('water');
     const [seedSel, setSeedSel] = useState(null);
@@ -56,7 +63,6 @@ const CozyGarden = () => {
     const [restNote, setRestNote] = useState(false);
     const [accent, setAccent] = useState('#4988c4');
     const captureRef = useRef(null);
-    const dragging = useRef(false);
     const lastWater = useRef({});
     const arrived = useRef(false);
 
@@ -65,10 +71,11 @@ const CozyGarden = () => {
 
     const load = useCallback(async () => {
         await gardenService.syncSunshine();
-        const [p, s, l, held, showed] = await Promise.all([
-            gardenService.listPlants(), gardenService.listSeeds(), gardenService.listLand(), gardenService.sunshineHeld(), rewardService.hasShownUpToday(),
+        await gardenService.migrateAlbum(); // GAME-6: pressed flowers from the old album become vases in the basket
+        const [p, s, l, held, showed, bk] = await Promise.all([
+            gardenService.listPlants(), gardenService.listSeeds(), gardenService.listLand(), gardenService.sunshineHeld(), rewardService.hasShownUpToday(), gardenService.basket(),
         ]);
-        setPlants(p); setSeeds(s); setLand(l); setSun(held);
+        setPlants(p); setSeeds(s); setLand(l); setSun(held); setBasket(bk);
         setGift(await gardenService.giftState({ showedUp: showed }));
         setNow(new Date());
         return p;
@@ -108,12 +115,6 @@ const CozyGarden = () => {
     // After a long stay, a soft nudge back to the day (never blocks).
     useEffect(() => { const t = setTimeout(() => setRestNote(true), 15 * 60000); return () => clearTimeout(t); }, []);
 
-    useEffect(() => {
-        const up = () => { dragging.current = false; };
-        window.addEventListener('pointerup', up);
-        return () => window.removeEventListener('pointerup', up);
-    }, []);
-
     const views = useMemo(() => plants.map(row => ({ row, v: view(row, now) })), [plants, now]);
     const sum = useMemo(() => summarize(plants, now), [plants, now]);
     const blocks = useMemo(() => ownedBlocks(land), [land]);
@@ -123,6 +124,12 @@ const CozyGarden = () => {
     const sites = useMemo(() => (nextPatch?.available ? saleSites(blocks) : []), [blocks, nextPatch]);
     const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd, windDown: settings.wellness?.windDown });
     const plantAtTile = (x, z) => views.find(({ row }) => row.x === x && row.z === z);
+    const readyToPick = views.filter(({ row, v }) => canPick(row, v.bloomed));
+    const basketGroups = useMemo(() => {
+        const g = {};
+        basket.forEach(r => { (g[r.item_id] ||= []).push(r); });
+        return Object.entries(g);
+    }, [basket]);
     const seedList = SPECIES.filter(s => seeds[s.id] > 0);
 
     /* ---------- Actions ---------- */
@@ -166,6 +173,23 @@ const CozyGarden = () => {
         } catch (err) { showToast?.(err.message || 'Could not plant that.', 'info'); } finally { setBusy(false); }
     };
 
+    // GAME-6: pick a bloom into the basket. The plant steps back to Leafy and blooms again; no coins, no seeds.
+    const doPick = async (plantId) => {
+        const entry = views.find(({ row }) => row.id === plantId);
+        if (!entry || !canPick(entry.row, entry.v.bloomed)) {
+            showToast?.('Only a flower in bloom can be picked.', 'info');
+            return;
+        }
+        setPicking(plantId);
+        try {
+            const r = await gardenService.pick(plantId);
+            await load();
+            setPulses(p => ({ ...p, [plantId]: Date.now() }));
+            play('goalStep');
+            showToast?.(`Picked a ${SPECIES_BY_ID[r.species].name.toLowerCase()}. It's in your basket; the plant will bloom again.`, 'success');
+        } catch (err) { showToast?.(err.message || 'Could not pick that.', 'info'); } finally { setPicking(null); }
+    };
+
     const doSun = async (entry) => {
         if (sun < 1) { showToast?.('No sunshine right now. A focus session of 10+ minutes brings one.', 'info'); return; }
         if (entry.v.bloomed) { showToast?.('That one is already in bloom.', 'info'); return; }
@@ -178,22 +202,15 @@ const CozyGarden = () => {
         } catch (err) { showToast?.(err.message || 'Could not do that.', 'info'); }
     };
 
-    const onTileDown = (x, z) => {
-        if (tool !== 'water') return;
-        dragging.current = true;
-        const e = plantAtTile(x, z);
-        if (e) waterRow(e.row);
-    };
+    // GAME-3: a drag moves the camera now, so watering is a click (or "Water everything").
     const onHover = useCallback((h) => {
         setHover(prev => (prev?.x === h?.x && prev?.z === h?.z ? prev : h));
-        if (h && dragging.current && tool === 'water') {
-            const e = views.find(({ row }) => row.x === h.x && row.z === h.z);
-            if (e) waterRow(e.row);
-        }
-    }, [tool, views, waterRow]);
+    }, []);
     const onTileClick = (x, z) => {
-        if (tool === 'plant') doPlant(x, z);
+        if (tool === 'water') { const e = plantAtTile(x, z); if (e) waterRow(e.row); }
+        else if (tool === 'plant') doPlant(x, z);
         else if (tool === 'sun') { const e = plantAtTile(x, z); if (e) doSun(e); }
+        else if (tool === 'pick') { const e = plantAtTile(x, z); if (e) doPick(e.row.id); }
     };
 
     const claimGift = async () => {
@@ -239,6 +256,7 @@ const CozyGarden = () => {
             if (e.key === '1') pickTool('water');
             else if (e.key === '2') pickTool('sun');
             else if (e.key === '3') pickTool('plant');
+            else if (e.key === '4') pickTool('pick');
             else if (e.key === 'Escape') { setSiteSel(null); setTool('water'); }
         };
         window.addEventListener('keydown', onKey);
@@ -253,7 +271,8 @@ const CozyGarden = () => {
             const sp = SPECIES_BY_ID[hoverEntry.row.species];
             return `${sp.name} · ${STAGE_LABEL[hoverEntry.v.stage]} · ${hoverEntry.v.thirsty && !hoverEntry.v.dry ? 'would love water' : hoverEntry.v.etaText}`;
         }
-        if (tool === 'water') return 'Click or drag across plants to water them.';
+        if (tool === 'water') return 'Click a plant to water it. Drag to turn the view.';
+        if (tool === 'pick') return 'Click a flower in bloom to pick it. It grows back in a day or two.';
         if (tool === 'sun') return sun ? 'Pick a plant to give sunshine.' : 'No sunshine yet. Focus 10+ minutes to earn some.';
         return seedSel ? `Click empty soil to plant ${SPECIES_BY_ID[seedSel].name.toLowerCase()}.` : 'Pick a seed in Seeds first.';
     })();
@@ -271,6 +290,7 @@ const CozyGarden = () => {
         { id: 'seeds', label: 'Seeds', icon: Sprout, badge: gift.available ? 1 : 0 },
         { id: 'shop', label: 'Shop', icon: ShoppingBag },
         { id: 'almanac', label: 'Almanac', icon: BookOpen },
+        { id: 'basket', label: 'Basket', icon: ShoppingBasket, badge: readyToPick.length },
     ];
 
     const sitePos = siteSel ? `on the ${siteSel.side} side` : '';
@@ -292,6 +312,7 @@ const CozyGarden = () => {
             <button type="button" className={tool === 'plant' ? 'is-on' : ''} onClick={() => { pickTool('plant'); if (!seedSel && seedList[0]) setSeedSel(seedList[0].id); }} aria-pressed={tool === 'plant'}>
                 <Sprout size={15} /> {seedSel && tool === 'plant' ? SPECIES_BY_ID[seedSel].name : 'Plant'} <kbd>3</kbd>
             </button>
+            <button type="button" className={tool === 'pick' ? 'is-on' : ''} onClick={() => pickTool('pick')} aria-pressed={tool === 'pick'}><Flower2 size={15} /> Pick <kbd>4</kbd></button>
             <span className="gd-sep" aria-hidden="true" />
             <span className="gm-hint">{hint}</span>
         </div>
@@ -388,6 +409,58 @@ const CozyGarden = () => {
         </div>
     );
 
+    const basketTab = (
+        <div className="gm-list gd-basket">
+            <div className="gd-almanac-head">
+                <ShoppingBasket size={16} />
+                <strong>{basket.length === 0 ? 'Your basket' : `${basket.length} ${basket.length === 1 ? 'bouquet' : 'bouquets'} in your basket`}</strong>
+            </div>
+
+            {readyToPick.length > 0 && (
+                <>
+                    <div className="gd-section">Ready to pick</div>
+                    {readyToPick.map(({ row }) => {
+                        const sp = SPECIES_BY_ID[row.species];
+                        return (
+                            <div key={row.id} className="gm-row gd-ready">
+                                <span className="gm-emoji" aria-hidden="true">{sp.emoji}</span>
+                                <span className="gm-row-text"><strong>{sp.name}</strong><em>In bloom. Pick it for a vase; the plant grows back.</em></span>
+                                <button type="button" className="tk-btn tk-btn-soft" disabled={picking === row.id} onClick={() => doPick(row.id)}>Pick</button>
+                            </div>
+                        );
+                    })}
+                </>
+            )}
+
+            {basketGroups.length === 0 ? (
+                <div className="gm-empty">
+                    <Flower2 size={20} />
+                    <p>{readyToPick.length ? 'Pick your first flower above. It waits here until you put it in a vase.' : 'When a flower blooms, pick it and it waits here, ready for a vase in your room. The plant blooms again later.'}</p>
+                </div>
+            ) : (
+                <>
+                    <div className="gd-section">In your basket</div>
+                    {basketGroups.map(([itemId, list]) => {
+                        const it = roomItem(itemId);
+                        const rare = parseVaseId(itemId)?.variant === 'rare';
+                        if (!it) return null;
+                        return (
+                            <div key={itemId} className={`gm-row ${rare ? 'gd-rare' : ''}`}>
+                                <span className="gm-emoji" aria-hidden="true">{it.emoji}</span>
+                                <span className="gm-row-text">
+                                    <strong>{it.name}{rare && <Sparkles size={12} className="gd-rare-mark" aria-label="Rare colour" />}</strong>
+                                    <em>{list.length > 1 ? `${list.length} in the basket` : 'In the basket'}</em>
+                                </span>
+                                <button type="button" className="tk-btn tk-btn-primary" onClick={() => navigate(`/momentum/room?place=${encodeURIComponent(list[0].id)}`)}>Put in a vase in your room</button>
+                            </div>
+                        );
+                    })}
+                </>
+            )}
+            <p className="gm-tip">Picking never costs or earns coins. The plant stays and blooms again.</p>
+        </div>
+    );
+
     const note = restNote ? (
         <div className="gm-note" role="status">
             <span>Your garden's happy. Ready to get back to your day?</span>
@@ -408,14 +481,15 @@ const CozyGarden = () => {
                 <GardenScene
                     captureRef={captureRef} phase={phase} accent={accent}
                     tiles={tiles} blocks={blocks} sites={sites} siteSel={siteSel} sitePrice={nextPatch?.price}
-                    plants={views} tool={tool} hover={hover} ghost={ghost} sparkleIds={sparkleIds} pulses={pulses}
+                    plants={views} hover={hover} ghost={ghost} sparkleIds={sparkleIds} pulses={pulses}
                     sway={!reduced && tabVisible && !isActive}
-                    onHover={onHover} onTileDown={onTileDown} onTileClick={onTileClick} onPickSite={pickSite}
+                    onHover={onHover} onTileClick={onTileClick} onPickSite={pickSite}
                 />
             )}
             toolbar={toolbar}
             tabs={tabs} tab={tab} onTab={setTab}
-            side={tab === 'seeds' ? seedsTab : tab === 'shop' ? shopTab : <Almanac plants={plants} now={now} />}
+            side={tab === 'seeds' ? seedsTab : tab === 'shop' ? shopTab : tab === 'basket' ? basketTab
+                : <Almanac plants={plants} now={now} />}
         />
     );
 };

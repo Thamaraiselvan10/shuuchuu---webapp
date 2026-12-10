@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import { Bookmark, BookmarkCheck, Check, Search, X, Moon, Coffee, Play } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { useTasks } from '../context/TasksContext';
@@ -46,7 +46,7 @@ const Wellness = () => {
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const { settings, updateSettings } = useSettings();
-    const { addTask } = useTasks();
+    const { tasks, addTask, updateTask } = useTasks();
     const { createHabit } = useHabits();
     const { showToast } = useToast();
     const cfg = settings.wellness;
@@ -60,6 +60,7 @@ const Wellness = () => {
     const [diaryLocked, setDiaryLocked] = useState(true);
     const [player, setPlayer] = useState(null);
     const [routineOpen, setRoutineOpen] = useState(false);
+    const routineReturn = useRef(false); // WELL-5: breathing started from the routine returns to it
     const [states, setStates] = useState({});
     const [articleId, setArticleId] = useState(null);
     const [shelf, setShelf] = useState('all');
@@ -114,6 +115,7 @@ const Wellness = () => {
         }
         setPlayer(null);
         await load();
+        if (routineReturn.current) { routineReturn.current = false; setRoutineOpen(true); }
     };
 
     /* ---------- Library ---------- */
@@ -163,12 +165,6 @@ const Wellness = () => {
         const next = [...new Set([...tried, a.id])];
         setTried(next);
         write('wellness_tried', next);
-    };
-
-    const planTomorrow = async (titles) => {
-        const tomorrow = dayKey(addDays(new Date(), 1));
-        for (const t of titles) await addTask({ title: t, category: 'Inbox', priority: 1, focus_date: tomorrow });
-        showToast(`${titles.length} thing${titles.length === 1 ? '' : 's'} saved for tomorrow`, 'success');
     };
 
     /* ---------- Render ---------- */
@@ -370,16 +366,19 @@ const Wellness = () => {
                     practice={player}
                     sound={settings.soundEnabled !== false}
                     canSaveGratitude={canSaveGratitude}
-                    onClose={() => setPlayer(null)}
+                    onClose={() => { setPlayer(null); if (routineReturn.current) { routineReturn.current = false; setRoutineOpen(true); } }}
                     onDone={(seconds, extra) => finishPractice(player, seconds, extra)}
                 />
             )}
             <EveningRoutine
                 isOpen={routineOpen}
                 onClose={() => setRoutineOpen(false)}
-                onPlan={planTomorrow}
-                onReview={() => { setRoutineOpen(false); navigate('/diary?new=evening'); }}
-                onBreathe={() => { setRoutineOpen(false); setPlayer(PRACTICES['478']); }}
+                tasks={tasks}
+                addTask={addTask}
+                updateTask={updateTask}
+                breathedToday={Boolean(today.by['478'])}
+                onReview={() => { setRoutineOpen(false); navigate('/diary?new=evening&from=winddown'); }}
+                onBreathe={() => { routineReturn.current = true; setRoutineOpen(false); setPlayer(PRACTICES['478']); }}
             />
         </div>
     );

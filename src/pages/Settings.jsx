@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FaceAvatar from '../components/Avatar';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, X, RotateCcw, User } from 'lucide-react';
 import ActionMenu from '../components/ActionMenu';
@@ -159,7 +160,7 @@ const Settings = () => {
             <aside className="st-nav" aria-label="Settings sections">
                 <button type="button" className="st-me" onClick={() => navigate('/profile')} title="Open your profile">
                     <span className="st-me-avatar">
-                        {profile.photo ? <img src={profile.photo} alt="" /> : (profile.name ? profile.name[0].toUpperCase() : <User size={15} />)}
+                        <FaceAvatar value={profile.photo}>{profile.name ? profile.name[0].toUpperCase() : <User size={15} />}</FaceAvatar>
                     </span>
                     <span className="st-me-text"><strong>{profile.name || 'Your profile'}</strong><em>View profile</em></span>
                 </button>

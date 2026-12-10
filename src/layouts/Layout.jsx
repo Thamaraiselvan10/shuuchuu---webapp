@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import Arrival from '../components/arrival/Arrival';
 import Onboarding from '../components/onboarding/Onboarding';
@@ -9,7 +9,8 @@ import SessionEnd from '../components/focus/SessionEnd';
 import { useArrivalOpen } from '../hooks/useArrivalOpen';
 import { useOnboardingOpen } from '../hooks/useOnboardingOpen';
 import { useSyncBridge } from '../hooks/useSyncBridge';
-import { playChime } from '../utils/chime';
+import { play as playSound, musicPlay, musicPause, musicStop, musicSetVolume } from '../services/sound';
+import { resolveTrack, userTracks, nextUserTrack, trackRef } from '../utils/focusMusic';
 
 import { differenceInMinutes } from 'date-fns';
 
@@ -154,8 +155,8 @@ const Layout = () => {
     const { duration } = useTimerContext(); // Ensure duration is available
 
     // Session end (FOCUS-4). The card is the overlay below (or the inline card on /focus).
-    // 'open' shows it, 'folded' leaves a small "Session done" chip in the header, 'hidden' is an old
-    // session found on load (the Focus page still shows its inline card).
+    // 'open' shows it, 'folded' leaves a small "Session done" chip in the header, 'inline' is the card
+    // showing on the Focus page, 'hidden' is an old session found on load (the Focus page still shows its inline card).
     const location = useLocation();
     const onFocusPage = location.pathname === '/focus';
     const arrivalOpen = useArrivalOpen();
@@ -165,6 +166,10 @@ const Layout = () => {
         const at = lastSession?.endedAt ? new Date(lastSession.endedAt).getTime() : 0;
         return mode === 'completed' && !(at && Date.now() - at < 30 * 60 * 1000) ? 'hidden' : 'open';
     });
+    // FOCUS-8: ended on /focus ('inline'), then left the page without acting: fold to the header chip, never lose it.
+    useEffect(() => {
+        if (!onFocusPage && endView === 'inline') setEndView('folded');
+    }, [onFocusPage, endView]);
     const prevMode = useRef(mode);
     // On the way into 'completed': one soft chime (never a loop), and a quiet system notification when the
     // window is out of sight. Early stops (End button) are silent. Brief: docs/phase-one/briefs/session-end.md
@@ -174,12 +179,13 @@ const Layout = () => {
         if (mode !== 'completed') { setEndView('open'); return; }
         if (was === 'completed') return;
         // Seen inline on the Focus page already: don't pop the overlay up later on another page.
-        setEndView(onFocusPage ? 'hidden' : 'open');
+        setEndView(onFocusPage ? 'inline' : 'open');
         if (lastSession?.interrupted) return;
 
-        if (settings.soundEnabled !== false) playChime(settings.soundVolume ?? 0.5);
-
         const isFocus = (lastSession?.type || sessionType) === 'focus';
+        // FOCUS-7: the timer-end sound plays here only (the mini timer window sends commands, never plays).
+        playSound(isFocus ? 'timerEnd' : 'breakEnd');
+
         const mins = Number(lastSession?.minutes) || duration;
         const title = isFocus ? `${mins} ${mins === 1 ? 'minute' : 'minutes'} of focus done` : "Break's over";
         const message = isFocus ? 'Time for a short break?' : 'Ready when you are';
@@ -229,16 +235,12 @@ const Layout = () => {
 
     }, [timeLeft, mode, duration]);
 
-    // Focus Music Logic (Persistent)
-    const bgMusicRef = useRef(null);
-    const { isMusicEnabled, currentTrack, playlist } = settings;
-
-    // Ensure we have a track selected if none is set
-    useEffect(() => {
-        if (!currentTrack && playlist && playlist.length > 0) {
-            updateSettings({ currentTrack: playlist[0] });
-        }
-    }, [playlist, currentTrack, updateSettings]);
+    // Focus music (FOCUS-9): the player lives in services/sound.js (built-in soundscapes and the user's MP3s).
+    // Only this Layout (main window) drives it; the mini and capture windows never mount it.
+    const { isMusicEnabled, currentTrack, playlist, musicVolume } = settings;
+    const track = useMemo(() => resolveTrack(currentTrack, playlist), [currentTrack?.id, playlist]);
+    const playlistRef = useRef(playlist);
+    playlistRef.current = playlist;
 
     // Motivational Notification Service
     useEffect(() => {
@@ -262,82 +264,53 @@ const Layout = () => {
         }
     }, [tasks, goals, habits]);
 
-    // Unified Audio Sync Effect
+    // Music follows the timer: fade in while running, fade out when paused, fade out and stop otherwise.
+    // Setup/completed stop it with a 1.2 s fade. Music plays in breaks too (unchanged).
     useEffect(() => {
-        const audio = bgMusicRef.current;
-        if (!audio || !currentTrack) return;
-
-        // 1. Update Source if needed
-        // Note: audio.src returns full absolute URL, currentTrack.src might be relative or different. 
-        // We compare loosely or just rely on the fact that execution is fast. 
-        // Better to check if src actually needs update to avoid resetting playback position needlessly, 
-        // though for bg music loops it's less critical.
-        // For simplicity and robustness on track change:
-
-        const updateSource = async () => {
-            // Check if source is actually different to avoid reload
-            // (Simple string check might fail if browser resolves relative paths, but our inputs are absolute HTTP URLs or blobs)
-            if (audio.src !== currentTrack.src) {
-                audio.src = currentTrack.src;
-                audio.load();
-            }
-
-            try {
-                if (mode === 'running' && isMusicEnabled) {
-                    await audio.play();
-                } else {
-                    audio.pause();
-                }
-            } catch (err) {
-                console.error("Audio playback error:", err);
-            }
-        };
-
-        updateSource();
-
-    }, [mode, isMusicEnabled, currentTrack]); // Re-run if any dependency changes
-
-    // Auto-play next track
-    const handleTrackEnded = () => {
-        if (!playlist || playlist.length === 0) return;
-
-        const currentIndex = playlist.findIndex(t => t.id === currentTrack?.id);
-        const nextIndex = (currentIndex + 1) % playlist.length;
-        updateSettings({ currentTrack: playlist[nextIndex] });
-    };
+        if (isMusicEnabled && mode === 'running') {
+            musicPlay(track, {
+                volume: musicVolume ?? 0.5,
+                loop: userTracks(playlistRef.current).length <= 1,
+                onEnded: () => {
+                    const n = nextUserTrack(playlistRef.current, track.id);
+                    if (n) updateSettings({ currentTrack: trackRef(n) });
+                },
+            });
+        } else if (isMusicEnabled && mode === 'paused') musicPause();
+        else musicStop();
+    }, [mode, isMusicEnabled, track.id]);
+    useEffect(() => { musicSetVolume(musicVolume ?? 0.5); }, [musicVolume]);
+    useEffect(() => () => musicStop({ immediate: true }), []);
 
     // ... (notification logic remains same)
 
-    // WEB-MOBILE: phones render the mobile shell; every hook above still ran. The music <audio> stays here.
+    // WEB-MOBILE: phones render the mobile shell; every hook above still ran. Music lives in services/sound.js, not in Layout.
     if (deviceClass === 'phone') {
         return (
-            <>
-                <React.Suspense fallback={null}>
-                    <MobileRoot device="phone" layout={{
-                        arrival: <Arrival />,
-                        onboarding: <Onboarding />,
-                        notifications: {
-                            tasks: taskNotifications,
-                            messages: systemNotifications,
-                            enabled: !!settings.notificationsEnabled,
-                            onDismissMessage: (id) => setSystemNotifications(prev => prev.filter(n => n.id !== id)),
-                            onClearMessages: () => setSystemNotifications([]),
-                            onOpenTasks: () => navigate('/tasks'),
-                            onOpenSettings: () => navigate('/settings'),
-                        },
-                        sessionChip: mode === 'completed' && lastSession && endView === 'folded' && !onFocusPage
-                            ? { label: (lastSession.type || 'focus') === 'focus' ? 'Session done' : 'Break over', onOpen: () => setEndView('open') }
-                            : null,
-                        appreciation: { show: showAppreciation, message: appreciationMessage },
-                        sessionEnd: {
-                            open: mode === 'completed' && !!lastSession && !onFocusPage && endView === 'open' && !arrivalOpen && !onboardingOpen,
-                            onFold: () => setEndView('folded'),
-                        },
-                        syncVersion,
-                    }} />
-                </React.Suspense>
-                <audio ref={bgMusicRef} loop={false} onEnded={handleTrackEnded} />
-            </>
+            <React.Suspense fallback={null}>
+                <MobileRoot device="phone" layout={{
+                    arrival: <Arrival />,
+                    onboarding: <Onboarding />,
+                    notifications: {
+                        tasks: taskNotifications,
+                        messages: systemNotifications,
+                        enabled: !!settings.notificationsEnabled,
+                        onDismissMessage: (id) => setSystemNotifications(prev => prev.filter(n => n.id !== id)),
+                        onClearMessages: () => setSystemNotifications([]),
+                        onOpenTasks: () => navigate('/tasks'),
+                        onOpenSettings: () => navigate('/settings'),
+                    },
+                    sessionChip: mode === 'completed' && lastSession && endView === 'folded' && !onFocusPage
+                        ? { label: (lastSession.type || 'focus') === 'focus' ? 'Session done' : 'Break over', onOpen: () => setEndView('open') }
+                        : null,
+                    appreciation: { show: showAppreciation, message: appreciationMessage },
+                    sessionEnd: {
+                        open: mode === 'completed' && !!lastSession && !onFocusPage && endView === 'open' && !arrivalOpen && !onboardingOpen,
+                        onFold: () => setEndView('folded'),
+                    },
+                    syncVersion,
+                }} />
+            </React.Suspense>
         );
     }
 
@@ -373,9 +346,6 @@ const Layout = () => {
                     <React.Fragment key={syncVersion}>{deviceClass === 'tablet' ? <React.Suspense fallback={<Outlet />}><TabletOutlet fallback={<Outlet />} /></React.Suspense> : <Outlet />}</React.Fragment> {/* WEB-MOBILE: */}
                 </div>
             </main>
-
-            {/* Global Focus Background Music */}
-            <audio ref={bgMusicRef} loop={false} onEnded={handleTrackEnded} />
 
             {/* Session End (FOCUS-4): waits while Arrival or the tour is open; the Focus page shows its own inline card */}
             {mode === 'completed' && lastSession && !onFocusPage && endView === 'open' && !arrivalOpen && !onboardingOpen && (

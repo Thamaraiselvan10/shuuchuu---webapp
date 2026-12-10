@@ -1,9 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format, parseISO, isToday, isYesterday } from 'date-fns';
+import { useTabVisible } from '../game/GameShell';
 import {
-    Check, CheckCircle, ChevronDown, Flame, Gift, Lock, Repeat, RotateCcw, ShieldCheck, ShieldAlert, Snowflake, Sparkles, Star, Timer, Trophy, Undo2, X,
+    BookOpen, CalendarPlus, Check, CheckCircle, ChevronDown, Coffee, Flag, Flame, Flower2, Gift, Hourglass, Leaf, ListChecks, ListTodo,
+    Moon, Mountain, Repeat, RotateCcw, ShieldCheck, ShieldAlert, Snowflake, Sparkles, Sprout, Star, StickyNote, Sunrise, Target, Timer, Trophy, Undo2, X,
 } from 'lucide-react';
-import { BADGES, CATALOG, ECONOMY, RARITY, badgeProgress, daysToAfford } from '../../utils/rewardRules';
+import { BADGES, BADGE_GROUPS, CATALOG, ECONOMY, RARITY, badgeProgress, dayKey, daysToAfford, nextUp } from '../../utils/rewardRules';
+import { BadgeEmblem } from './BadgeEmblem';
 
 /* ==========================================================================
    Small pieces
@@ -15,29 +18,41 @@ export const Coin = ({ size = 18 }) => <span className="mo-coin" style={{ width:
    Hero: level, coins, streak
    ========================================================================== */
 
-export const LevelCard = ({ level }) => {
+export const LevelCard = ({ level, xpToday = 0, nextBadge = null }) => {
     const R = 52;
     const C = 2 * Math.PI * R;
     return (
         <section className="mo-card mo-level" aria-label="Your level">
-            <svg className="mo-emblem" viewBox="0 0 128 128" role="img" aria-label={`Level ${level.level}`}>
-                <circle cx="64" cy="64" r={R} className="mo-emblem-track" />
-                <circle cx="64" cy="64" r={R} className="mo-emblem-fill" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - level.progress) }} />
-                <polygon points="64,26 97,45 97,83 64,102 31,83 31,45" className="mo-emblem-hex" />
-                <text x="64" y="62" className="mo-emblem-lv">LEVEL</text>
-                <text x="64" y="86" className="mo-emblem-num">{level.level}</text>
-            </svg>
-            <div className="mo-level-text">
-                <span className="mo-kicker">You are a</span>
-                <h1>{level.title}</h1>
-                <div className="mo-xpbar" aria-hidden="true"><i style={{ width: `${Math.round(level.progress * 100)}%` }} /></div>
-                <p>{level.need - level.into} XP to <strong>{level.nextTitle}</strong>. You have {level.xp} XP in total.</p>
+            <div className="mo-level-main">
+                <svg className="mo-emblem" viewBox="0 0 128 128" role="img" aria-label={`Level ${level.level}`}>
+                    <circle cx="64" cy="64" r={R} className="mo-emblem-track" />
+                    <circle cx="64" cy="64" r={R} className="mo-emblem-fill" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - level.progress) }} />
+                    <polygon points="64,26 97,45 97,83 64,102 31,83 31,45" className="mo-emblem-hex" />
+                    <text x="64" y="62" className="mo-emblem-lv">LEVEL</text>
+                    <text x="64" y="86" className="mo-emblem-num">{level.level}</text>
+                </svg>
+                <div className="mo-level-text">
+                    <span className="mo-kicker">You are a</span>
+                    <h1>{level.title}</h1>
+                    <div className="mo-xpbar" aria-hidden="true"><i style={{ width: `${Math.round(level.progress * 100)}%` }} /></div>
+                    <p>{level.need - level.into} XP to <strong>{level.nextTitle}</strong>. You have {level.xp} XP in total.</p>
+                </div>
+            </div>
+            <div className="mo-chips">
+                <span className="mo-chip"><Sparkles size={13} aria-hidden="true" />Today +{xpToday} XP</span>
+                {nextBadge && (
+                    <span className="mo-chip" title={nextBadge.badge.name}>
+                        <Trophy size={13} aria-hidden="true" />
+                        <span className="mo-chip-text">Next badge: {nextBadge.badge.name}</span>
+                        <b>{nextBadge.p.value}/{nextBadge.p.target}</b>
+                    </span>
+                )}
             </div>
         </section>
     );
 };
 
-export const CoinsCard = ({ balance, earnedToday, pace }) => {
+export const CoinsCard = ({ balance, earnedToday, pace, goal = null }) => {
     const cap = ECONOMY.dailyCoinCap;
     const full = earnedToday >= cap;
     return (
@@ -52,26 +67,89 @@ export const CoinsCard = ({ balance, earnedToday, pace }) => {
             <div className="mo-cap">
                 <div className="mo-cap-row"><span>Today</span><span><strong>{Math.min(earnedToday, cap)}</strong> of {cap}</span></div>
                 <div className="mo-capbar" aria-hidden="true"><i style={{ width: `${Math.min(100, (earnedToday / cap) * 100)}%` }} /></div>
-                <p className="mo-muted">{full ? 'Daily limit reached. Work still earns XP and badges. Tomorrow brings 60 more.' : `About ${pace || 0} a day lately.`}</p>
+                <p className="mo-muted" title={full ? `Daily limit reached. Work still earns XP and badges. Tomorrow brings ${cap} more.` : undefined}>
+                    {full ? 'Daily limit reached · XP still counts' : `About ${pace || 0} a day lately.`}
+                </p>
+            </div>
+            <div className="mo-chips">
+                <span className="mo-chip" title={goal ? `${goal.item.name} costs ${goal.item.price} coins` : undefined}>
+                    <Coin size={12} />
+                    <span className="mo-chip-text">{goal
+                        ? `Saving for: ${goal.item.name}${goal.days ? ` · ~${goal.days} ${goal.days === 1 ? 'day' : 'days'}` : ''}`
+                        : 'Everything is within reach'}</span>
+                </span>
             </div>
         </section>
     );
 };
 
-export const StreakCard = ({ streak, best, freezes, pendingFreeze, onBuyFreeze, balance, busy }) => {
+/**
+ * Streak card (MOM-8). Calm motion only: a slow flame flicker and glow that grows with the streak,
+ * a 7-day ember row (shown up = warm dot, frozen = ice, today ringed and breathing until you show up).
+ * `ignite` (boolean): set it true once to play the one-time 600 ms ignite (the "since last time" reveal
+ * uses this; it also plays by itself when today flips to shown up while the card is on screen).
+ * `displayStreak` (optional number): show this number instead of `streak` (the reveal counts it up).
+ */
+export const StreakCard = ({ streak, best, freezes, pendingFreeze, onBuyFreeze, balance, busy, activeDays = [], frozenDays, ignite = false, displayStreak }) => {
     const held = freezes?.held || 0;
     const canBuy = held < ECONOMY.freeze.maxHeld && balance >= ECONOMY.freeze.price;
+    const tabVisible = useTabVisible();
+    const frozen = frozenDays || freezes?.frozenDays || [];
+    const todayKey = dayKey();
+    const showedToday = activeDays.includes(todayKey);
+    const days = useMemo(() => {
+        const act = new Set(activeDays);
+        const ice = new Set(frozen);
+        return Array.from({ length: 7 }, (_, i) => {
+            const d = new Date();
+            d.setDate(d.getDate() - (6 - i));
+            const k = dayKey(d);
+            return { k, label: format(d, 'EEE'), today: i === 6, up: act.has(k), ice: ice.has(k) && !act.has(k) };
+        });
+    }, [activeDays, frozen, todayKey]);
+
+    const [popped, setPopped] = useState(false);
+    const prevShowed = useRef(showedToday);
+    useEffect(() => {
+        const flipped = showedToday && !prevShowed.current;
+        prevShowed.current = showedToday;
+        if (!flipped) return undefined;
+        setPopped(true);
+        const t = setTimeout(() => setPopped(false), 700);
+        return () => clearTimeout(t);
+    }, [showedToday]);
+    const [igniteOn, setIgniteOn] = useState(false);
+    useEffect(() => {
+        if (!ignite) return undefined;
+        setIgniteOn(true);
+        const t = setTimeout(() => setIgniteOn(false), 700);
+        return () => clearTimeout(t);
+    }, [ignite]);
+
+    const heat = Math.min(1, Math.max(0, streak) / 30);
+    const shown = displayStreak ?? streak;
     return (
-        <section className="mo-card mo-streak" aria-label="Show-up streak">
+        <section className={`mo-card mo-streak ${tabVisible ? '' : 'is-paused'} ${popped || igniteOn ? 'is-igniting' : ''}`}
+            style={{ '--mo-heat': heat }} aria-label="Show-up streak">
             <div className="mo-coins-top">
                 <span className={`mo-flame ${streak > 0 ? 'is-on' : ''}`}><Flame size={22} /></span>
                 <div>
-                    <strong className="mo-big">{streak}</strong>
+                    <strong className="mo-big">{shown}</strong>
                     <span className="mo-muted">{streak === 1 ? 'day' : 'days'} in a row · best {best}</span>
                 </div>
             </div>
+            <ol className="mo-ember-row" aria-label="Last 7 days">
+                {days.map(d => (
+                    <li key={d.k} className={`mo-ember ${d.up ? 'is-up' : ''} ${d.ice ? 'is-ice' : ''} ${d.today ? 'is-today' : ''}`}
+                        title={`${d.label}: ${d.up ? 'showed up' : d.ice ? 'covered by a freeze' : d.today ? 'not yet today' : 'no activity'}`}>
+                        <i aria-hidden="true">{d.ice && <Snowflake size={9} />}</i>
+                        <span>{d.label.slice(0, 2)}</span>
+                        <span className="mo-sr">{d.up ? 'showed up' : d.ice ? 'freeze' : d.today ? 'not yet' : 'missed'}</span>
+                    </li>
+                ))}
+            </ol>
             <div className="mo-freezes">
-                <span className="mo-freeze-label">Streak freezes</span>
+                <span className="mo-freeze-label" title="Show up = finish a task, focus 5+ minutes, or check in a habit. A freeze covers a missed day; you earn one every 7 days in a row.">Streak freezes</span>
                 <div className="mo-ice">
                     {Array.from({ length: ECONOMY.freeze.maxHeld }).map((_, i) => (
                         <span key={i} className={`mo-cube ${i < held ? 'is-held' : ''}`} title={i < held ? 'Ready to cover a missed day' : 'Empty slot'}><Snowflake size={14} /></span>
@@ -82,11 +160,9 @@ export const StreakCard = ({ streak, best, freezes, pendingFreeze, onBuyFreeze, 
                     Buy one for {ECONOMY.freeze.price}
                 </button>
             </div>
-            <p className="mo-muted">
-                {pendingFreeze && held > 0
-                    ? 'You missed yesterday. Do one thing today and a freeze covers it.'
-                    : 'Show up = finish a task, focus 5+ minutes, or check in a habit. A freeze covers a missed day; you earn one every 7 days in a row.'}
-            </p>
+            {pendingFreeze && held > 0 && (
+                <p className="mo-muted">You missed yesterday. Do one thing today and a freeze covers it.</p>
+            )}
         </section>
     );
 };
@@ -162,35 +238,45 @@ export const WelcomeBack = ({ entry, onClose }) => (
    Quests
    ========================================================================== */
 
+const QUEST_ICON = {
+    CheckCircle, ListChecks, Flag, Target, Timer, Hourglass, Repeat, Sunrise, Sprout, Leaf, Flower2, Coffee, BookOpen, StickyNote, ListTodo, Moon,
+    CalendarPlus, Mountain, Flame,
+};
+
+const QuestRow = ({ q, values, claimed, onClaim, busyKey }) => {
+    const v = Math.min(values[q.key] || 0, q.target);
+    const done = v >= q.target;
+    const got = claimed.has(q.key);
+    const Icon = QUEST_ICON[q.icon] || (q.kind === 'weekly' ? Star : Sparkles);
+    const minutes = q.stat === 'focusMinutes' || q.stat === 'longestSession';
+    return (
+        <li className={`mo-quest ${got ? 'is-claimed' : done ? 'is-done' : ''}`}>
+            <span className="mo-quest-icon">{got ? <Check size={15} /> : <Icon size={15} />}</span>
+            <div className="mo-quest-main">
+                <span className="mo-quest-title">{q.title}</span>
+                <div className="mo-qbar" role="progressbar" aria-label={q.title} aria-valuemin={0} aria-valuemax={q.target} aria-valuenow={v}><i style={{ width: `${(v / q.target) * 100}%` }} /></div>
+                <span className="mo-muted">{minutes ? `${v} of ${q.target} min` : `${v} of ${q.target}`}</span>
+            </div>
+            <div className="mo-quest-reward">
+                {got ? <span className="mo-claimed">Claimed</span> : done ? (
+                    <button type="button" className="tk-btn tk-btn-primary" onClick={() => onClaim(q, v)} disabled={busyKey === q.key}><Gift size={14} /> Claim</button>
+                ) : (
+                    <span className="mo-prize"><Coin size={13} /> {q.coins} <em>+{q.xp} XP</em></span>
+                )}
+            </div>
+        </li>
+    );
+};
+
 export const Quests = ({ daily, weekly, values, claimed, onClaim, busyKey }) => {
-    const Row = ({ q }) => {
-        const v = Math.min(values[q.key] || 0, q.target);
-        const done = v >= q.target;
-        const got = claimed.has(q.key);
-        return (
-            <li className={`mo-quest ${got ? 'is-claimed' : done ? 'is-done' : ''}`}>
-                <span className="mo-quest-icon">{got ? <Check size={15} /> : q.kind === 'weekly' ? <Star size={15} /> : <Sparkles size={15} />}</span>
-                <div className="mo-quest-main">
-                    <span className="mo-quest-title">{q.title}</span>
-                    <div className="mo-qbar" aria-hidden="true"><i style={{ width: `${(v / q.target) * 100}%` }} /></div>
-                    <span className="mo-muted">{q.stat === 'focusMinutes' || q.stat === 'longestSession' ? `${v} of ${q.target} min` : `${v} of ${q.target}`}</span>
-                </div>
-                <div className="mo-quest-reward">
-                    {got ? <span className="mo-claimed">Claimed</span> : done ? (
-                        <button type="button" className="tk-btn tk-btn-primary" onClick={() => onClaim(q, v)} disabled={busyKey === q.key}><Gift size={14} /> Claim</button>
-                    ) : (
-                        <span className="mo-prize"><Coin size={13} /> {q.coins} <em>+{q.xp} XP</em></span>
-                    )}
-                </div>
-            </li>
-        );
-    };
+    const row = (q) => <QuestRow key={q.key} q={q} values={values} claimed={claimed} onClaim={onClaim} busyKey={busyKey} />;
+    const list = Array.isArray(weekly) ? weekly : [weekly];
     return (
         <section className="mo-card" aria-label="Quests">
             <header className="mo-head"><h2><Sparkles size={16} /> Today's quests</h2><span className="mo-muted">New ones every morning</span></header>
-            <ul className="mo-quests">{daily.map(q => <Row key={q.key} q={q} />)}</ul>
-            <header className="mo-head mo-head-sub"><h2><Star size={16} /> This week</h2><span className="mo-muted">Resets on Monday</span></header>
-            <ul className="mo-quests"><Row q={weekly} /></ul>
+            <ul className="mo-quests">{daily.map(row)}</ul>
+            <header className="mo-head mo-head-sub"><h2><Star size={16} /> {list.length > 1 ? 'Missions this week' : 'Mission this week'}</h2><span className="mo-muted">Resets on Monday</span></header>
+            <ul className="mo-quests">{list.map(row)}</ul>
         </section>
     );
 };
@@ -255,39 +341,85 @@ export const BadgeCard = ({ badge, stats, unlocked, isNew, onOpen }) => {
     const p = badgeProgress(badge, stats);
     return (
         <button type="button" className={`mo-badge is-${badge.rarity} ${unlocked ? 'is-unlocked' : 'is-locked'} ${isNew ? 'is-new' : ''}`} onClick={() => onOpen(badge)}
-            aria-label={`${badge.name}, ${RARITY[badge.rarity].label}${unlocked ? ', collected' : `, ${p.value} of ${p.target}`}`}>
+            aria-label={`${badge.name}, ${RARITY[badge.rarity].label}${unlocked ? ', collected' : `, ${p.value} of ${p.target}`}. ${badge.desc}`}>
             <span className="mo-badge-frame">
                 <span className="mo-badge-rarity">{RARITY[badge.rarity].label}</span>
                 {isNew && <span className="mo-badge-new">New</span>}
-                <span className="mo-badge-art" aria-hidden="true">{unlocked ? badge.art : <Lock size={22} />}</span>
+                <span className="mo-badge-art" aria-hidden="true"><BadgeEmblem id={badge.id} size={36} /></span>
                 <span className="mo-badge-name">{badge.name}</span>
+                <span className="mo-badge-how" title={badge.desc}>{badge.desc}</span>
                 {unlocked
                     ? <span className="mo-badge-date">{format(parseISO(unlocked.unlocked_at), 'MMM d, yyyy')}</span>
-                    : <span className="mo-badge-prog"><i style={{ width: `${p.ratio * 100}%` }} /></span>}
+                    : (
+                        <span className="mo-badge-meter">
+                            <span className="mo-badge-prog" role="progressbar" aria-label={`${badge.name} progress`} aria-valuemin={0} aria-valuemax={p.target} aria-valuenow={p.value}><i style={{ width: `${p.ratio * 100}%` }} /></span>
+                            <span className="mo-badge-count">{p.value} of {p.target}</span>
+                        </span>
+                    )}
             </span>
         </button>
     );
 };
 
+const SORTS = [['near', 'Nearly done'], ['rarity', 'Rarity']];
+
 export const BadgeShelf = ({ stats, badges, onOpen }) => {
-    const [filter, setFilter] = useState('all');
+    const [status, setStatus] = useState('all');
+    const [group, setGroup] = useState('all');
+    const [sort, setSort] = useState('near');
     const count = BADGES.filter(b => badges[b.id]).length;
-    const list = BADGES
-        .filter(b => filter === 'all' || (filter === 'got' ? badges[b.id] : !badges[b.id]))
-        .sort((a, b) => (Number(Boolean(badges[b.id])) - Number(Boolean(badges[a.id]))) || (badgeProgress(b, stats).ratio - badgeProgress(a, stats).ratio));
+    // One pass: progress for every badge, then filter and sort that list.
+    const rows = useMemo(() => BADGES.map((b, i) => ({ b, i, p: badgeProgress(b, stats), got: Boolean(badges[b.id]) })), [stats, badges]);
+    const next = useMemo(() => nextUp(badges, stats, 3), [badges, stats]);
+    const groupCount = (g) => rows.filter(r => r.b.group === g && r.got).length + ' of ' + rows.filter(r => r.b.group === g).length;
+    const list = rows
+        .filter(r => (group === 'all' || r.b.group === group) && (status === 'all' || (status === 'got' ? r.got : !r.got)))
+        .sort((x, y) => (sort === 'rarity'
+            ? (RARITY[x.b.rarity].order - RARITY[y.b.rarity].order) || (x.i - y.i)
+            : (Number(x.got) - Number(y.got)) || (y.p.ratio - x.p.ratio) || (x.i - y.i)));
     return (
         <section className="mo-card" aria-label="Badge collection">
             <header className="mo-head">
                 <h2><Trophy size={16} /> Your collection <span className="mo-count">{count} of {BADGES.length}</span></h2>
                 <div className="mo-seg" role="radiogroup" aria-label="Show badges">
                     {[['all', 'All'], ['got', 'Collected'], ['next', 'To unlock']].map(([id, label]) => (
-                        <button key={id} type="button" role="radio" aria-checked={filter === id} className={filter === id ? 'is-on' : ''} onClick={() => setFilter(id)}>{label}</button>
+                        <button key={id} type="button" role="radio" aria-checked={status === id} className={status === id ? 'is-on' : ''} onClick={() => setStatus(id)}>{label}</button>
                     ))}
                 </div>
             </header>
-            <div className="mo-badges">
-                {list.map(b => <BadgeCard key={b.id} badge={b} stats={stats} unlocked={badges[b.id]} isNew={badges[b.id] && !Number(badges[b.id].seen)} onOpen={onOpen} />)}
+            {next.length > 0 && (
+                <div className="mo-next" aria-label="Next up">
+                    <span className="mo-next-label">Next up</span>
+                    <div className="mo-next-row">
+                        {next.map(({ badge, p }) => (
+                            <button key={badge.id} type="button" className={`mo-next-item is-${badge.rarity}`} onClick={() => onOpen(badge)}>
+                                <span className="mo-next-art" aria-hidden="true"><BadgeEmblem id={badge.id} size={26} /></span>
+                                <span className="mo-next-text">
+                                    <strong>{badge.name}</strong>
+                                    <span className="mo-badge-prog"><i style={{ width: `${p.ratio * 100}%` }} /></span>
+                                    <em>{p.value} of {p.target}</em>
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+            <div className="mo-filters">
+                <div className="mo-chips" role="group" aria-label="Badge group">
+                    {['all', ...BADGE_GROUPS].map(g => (
+                        <button key={g} type="button" className={`mo-chip ${group === g ? 'is-on' : ''}`} aria-pressed={group === g} onClick={() => setGroup(g)}
+                            title={g === 'all' ? 'Every group' : groupCount(g)}>{g === 'all' ? 'All groups' : g}</button>
+                    ))}
+                </div>
+                <div className="mo-seg mo-sort" role="radiogroup" aria-label="Sort badges">
+                    {SORTS.map(([id, label]) => (
+                        <button key={id} type="button" role="radio" aria-checked={sort === id} className={sort === id ? 'is-on' : ''} onClick={() => setSort(id)}>{label}</button>
+                    ))}
+                </div>
             </div>
+            {list.length === 0
+                ? <p className="mo-muted mo-empty">Nothing here yet. Pick another group, or keep going: the next badge is closer than it looks.</p>
+                : <div className="mo-badges">{list.map(({ b }) => <BadgeCard key={b.id} badge={b} stats={stats} unlocked={badges[b.id]} isNew={badges[b.id] && !Number(badges[b.id].seen)} onOpen={onOpen} />)}</div>}
         </section>
     );
 };
@@ -306,7 +438,7 @@ export const BadgeDetail = ({ badge, stats, unlocked, onClose }) => {
                 <div className={`mo-badge is-${badge.rarity} ${unlocked ? 'is-unlocked' : 'is-locked'} is-large`}>
                     <span className="mo-badge-frame">
                         <span className="mo-badge-rarity">{RARITY[badge.rarity].label}</span>
-                        <span className="mo-badge-art" aria-hidden="true">{unlocked ? badge.art : <Lock size={34} />}</span>
+                        <span className="mo-badge-art" aria-hidden="true"><BadgeEmblem id={badge.id} size={58} /></span>
                         <span className="mo-badge-name">{badge.name}</span>
                     </span>
                 </div>

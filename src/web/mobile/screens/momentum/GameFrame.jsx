@@ -166,11 +166,14 @@ export function HelpSheet({ open, onClose, title, steps }) {
  * exists we zoom the orbit camera out with a few synthetic wheel steps (OrbitControls dollies 5% per 100 delta), capped by the
  * rig's own max distance. Applied once per mount; the player can still pinch in.
  */
-export function useFitZoom(ref, { maxScale = 1.6, baseAspect = 1.3, ready = true } = {}) {
+export function useFitZoom(ref, { maxScale = 1.6, baseAspect = 1.3, ready = true, camKey = null } = {}) {
     const done = useRef(false);
     useEffect(() => {
         if (!ready) { done.current = false; return undefined; }
         if (done.current) return undefined;
+        // GAME-4: a saved view (game_camera_garden / game_camera_room) is restored by CameraRig; zooming on top of it would shift it.
+        const saved = (k) => { try { return localStorage.getItem(`game_camera_${k}`) != null; } catch { return false; } };
+        if (camKey ? saved(camKey) : (saved('garden') || saved('room'))) { done.current = true; return undefined; }
         let tries = 0;
         let t;
         const attempt = () => {
@@ -185,5 +188,5 @@ export function useFitZoom(ref, { maxScale = 1.6, baseAspect = 1.3, ready = true
         };
         t = setTimeout(attempt, 350);
         return () => clearTimeout(t);
-    }, [ref, ready, maxScale, baseAspect]);
+    }, [ref, ready, maxScale, baseAspect, camKey]);
 }

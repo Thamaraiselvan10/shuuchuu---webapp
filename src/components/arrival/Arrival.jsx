@@ -18,6 +18,8 @@ import { setArrivalOpen } from '../../hooks/useArrivalOpen';
 import { isOnboardingOpen } from '../../hooks/useOnboardingOpen';
 import { onboardingService, CHANGED_EVENT as ONBOARDING_CHANGED } from '../../services/onboardingService';
 import { holdArrival } from '../../utils/onboardingRules';
+import { syncedStore } from '../../services/syncedStore';
+import { ROUTINE_KEY, pickedLastNight } from '../../utils/eveningRoutine';
 import { PREVIEW_EVENT } from './arrivalEvents';
 import { BeginCard, BreathBeat, CloseCard, FreshCard, IdentityBeat, PlanCard, TipBeat } from './ArrivalBeats';
 import '../tasks/tasks.css';
@@ -115,7 +117,7 @@ const Arrival = () => {
         setStartId(null);
         setWentWell('');
         setKeep(new Set(prog.open.map(x => x.id)));
-        setView({ mode, preview: force, phase, sub: null, stage: st.breath !== false ? 'breath' : 'card' });
+        setView({ mode, preview: force, phase, sub: null, lastNight: mode === 'begin' ? pickedLastNight(syncedStore.get(ROUTINE_KEY, null), dayKey(t)) : [], stage: st.breath !== false ? 'breath' : 'card' });
     }, [special]);
 
     const checkWelcome = useCallback(() => {
@@ -301,7 +303,7 @@ const Arrival = () => {
         const max = view.mode === 'fresh' ? 1 : PICK_MAX;
         body = <PlanCard suggestions={suggestions} picked={picked} max={max} busy={busy} onToggle={(id) => togglePick(id, max)} onConfirm={confirmPlan} onAdd={() => { finish(); navigate('/tasks'); }} />;
     } else if (view.mode === 'begin') {
-        body = <BeginCard open={focus.open} startId={startId} onSelect={setStartId} onToday={() => { finish(); navigate('/'); }}
+        body = <BeginCard open={focus.open} lastNight={view.lastNight} startId={startId} onSelect={setStartId} onToday={() => { finish(); navigate('/'); }}
             onStart={() => startFocus(focus.open.find(t => t.id === startId) || focus.open[0])} />;
     } else {
         body = <CloseCard done={doneToday} open={focus.open} keep={keep} wentWell={wentWell} onWentWell={setWentWell} diary={diary.status === 'unknown' ? 'wait' : diary.status} busy={busy}

@@ -223,3 +223,10 @@ body[data-device] .modal-content .tk-pick { min-height: 52px; }
 body[data-device] .modal-content .tk-picker-buttons { gap: 10px; }
 body[data-device] .modal-content .tk-picker-buttons .tk-btn-primary { flex: 1 1 auto; }
 body[data-device] .modal-content .tk-switch-row { min-height: 52px; }
+
+/* ---------- Quick capture (TASK-9) and note badge (NOTE-11) ---------- */
+.mx-tk-today .tk-capture { margin: 0; min-height: 52px; box-sizing: border-box; }
+.mx-tk-today .tk-capture input { min-width: 0; }
+.mx-tk-today .tk-capture-cat { min-height: 44px; }
+.mx-tk-meta .tk-note-badge { position: relative; }
+.mx-tk-meta .tk-note-badge::after { content: ''; position: absolute; inset: -14px -10px; }

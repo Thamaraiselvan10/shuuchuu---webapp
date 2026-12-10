@@ -6,6 +6,7 @@ import { useSettings } from './SettingsContext';
 import { dayKey, isInTodayFocus } from '../utils/taskInsights';
 import { deleteWithUndo } from '../utils/undo';
 import { syncedStore } from '../services/syncedStore';
+import { play as playSound } from '../services/sound';
 
 const TasksContext = createContext();
 
@@ -121,6 +122,12 @@ export const TasksProvider = ({ children }) => {
         if (!newStatus || oldStatus === newStatus) return;
         const task = tasksRef.current.find(t => t.id === taskId);
         if (!task) return;
+        // UI-5: a pop for a finished task; a small fanfare when that was the last of today's focus.
+        if (newStatus === 'completed') {
+            const focus = tasksRef.current.filter(t => isInTodayFocus(t));
+            const lastOne = isInTodayFocus(task) && focus.length >= 2 && focus.every(t => t.id === taskId || t.status === 'completed');
+            playSound(lastOne ? 'focusAllDone' : 'taskDone');
+        }
         try {
             if (newStatus === 'completed') {
                 await taskService.logCompletion(task, { wasFocus: isInTodayFocus(task) });

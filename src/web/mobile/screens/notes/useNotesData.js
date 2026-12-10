@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Notes.jsx @ 114133f
+// MIRRORS src/pages/Notes.jsx @ 0102ed4
 // WEB-ONLY. Notes data + handlers for the phone/tablet screens. Same services (noteService, calendarService, addTask, deleteWithUndo)
 // and the same storage keys as the desktop page (notes_view, notes_layout, notes_sort, notes_resurface_hidden). No new keys.
 // A phone has two mounted instances while an editor is pushed (the list frame below it), so writes broadcast
@@ -12,7 +12,7 @@ import { useTasks } from '../../../../context/TasksContext';
 import { useGoals } from '../../../../context/GoalsContext';
 import { noteService, captureToNote, htmlToText } from '../../../../services/noteService';
 import { calendarService } from '../../../../services/calendarService';
-import { onNotesChanged } from '../../../../platform';
+import { onNotesChanged, exportPdf } from '../../../../platform';
 import { goalStatus } from '../../../../utils/goalInsights';
 import { useFrame } from '../../hooks/useStack';
 
@@ -61,6 +61,7 @@ export function useNotesData() {
     const [sort, setSort] = useState(() => read('notes_sort', 'edited'));
     const [search, setSearch] = useState('');
     const [saveState, setSaveState] = useState('saved');
+    const [pdfBusy, setPdfBusy] = useState(false);
     const [resurfaceHidden, setResurfaceHidden] = useState(() => read('notes_resurface_hidden', null) === todayKey());
     const pending = useRef(null);
     const timer = useRef(null);
@@ -287,6 +288,28 @@ export function useNotesData() {
         broadcast();
     };
 
+    /** NOTE-12: export the open note as a PDF (includes edits not yet auto-saved). */
+    const exportNotePdf = async (note) => {
+        setPdfBusy(true);
+        try {
+            const live = pending.current?.id === note.id ? { ...note, ...pending.current } : note;
+            const names = (note.labelIds || []).map((lid) => labels.find((l) => l.id === lid)?.name).filter(Boolean);
+            const { buildNotePdfHtml, notePdfName } = await import('../../../../utils/notePdf'); // lazy: carries the PDF fonts
+            const res = await exportPdf({ html: await buildNotePdfHtml(live, names), suggestedName: notePdfName(live) });
+            if (res?.ok) showToast(res.path ? `Saved PDF to ${res.path}` : 'PDF ready', 'success');
+            else if (!res?.cancelled) showToast(res?.error || 'Could not create the PDF.', 'error');
+        } finally { setPdfBusy(false); }
+    };
+
+    // NOTE-11: make a task from this note and link it (note_links).
+    const createTaskFromNote = async (note, taskData) => {
+        const created = await addTask(taskData);
+        await noteService.addLink(note.id, 'task', created.id);
+        await load();
+        broadcast();
+        showToast(`Task created and linked: ${taskData.title.length > 32 ? `${taskData.title.slice(0, 31)}…` : taskData.title}`, 'success');
+    };
+
     /* ---------- Labels ---------- */
 
     const createLabel = async (name, attachTo = null) => {
@@ -361,7 +384,7 @@ export function useNotesData() {
         notes, live, labels, events, tasks, goals, loaded, view, setView, layout, setLayout, sort, setSort, search, setSearch,
         saveState, counts, labelCount, shown, viewTitle, resurface, hideResurface, inboxNotes, activeGoals,
         load, flush, queueSave, createNote, submitCapture, patchNote, trashNote, restoreNote, deleteNoteForever, emptyTrash, removeLink,
-        archiveNote, toggleLabel, sendTaskItem, linkTo, createLabel, renameLabel, deleteLabel,
+        archiveNote, toggleLabel, sendTaskItem, linkTo, exportNotePdf, pdfBusy, createTaskFromNote, createLabel, renameLabel, deleteLabel,
         sortKeep, sortTask, sortArchive, sortDelete, dropIfEmpty,
     };
 }

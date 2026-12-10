@@ -103,3 +103,13 @@
 @media (prefers-reduced-motion: reduce) {
   .mx-fx-stage.is-flash .fx-dial { animation: none; }
 }
+
+.mx-fx-now { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--text-muted); }
+.mx-fx-blurb { text-align: left; }
+.mx-fx-default { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--border-color); }
+.mx-fx-vol { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--text-muted); }
+.mx-fx-vol input[type='range'] { flex: 1; min-width: 0; height: 44px; accent-color: var(--primary-color); }
+.mx-fx-vol span { min-width: 40px; text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.mx-fx-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); opacity: 0.5; }
+.mx-fx-now[data-music-state='playing'] .mx-fx-dot { background: var(--primary-color); opacity: 1; }
+.mx-fx-now[data-music-state='error'] .mx-fx-dot { background: var(--danger); opacity: 1; }

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import { GameCanvas } from '../game/scene/GameCanvas';
-import { CameraRig, camPosition } from '../game/scene/CameraRig';
+import { CameraRig, camPosition, isCameraDrag } from '../game/scene/CameraRig';
 import { PhaseLights } from '../game/scene/Lights';
 import { GridGhost } from '../game/scene/GridGhost';
 import { Plant, SeedlingGhost } from './Plants';
@@ -22,6 +22,7 @@ const LIGHT = {
 
 const ISLE = (2 * ISLAND_RADIUS + 1) * BLOCK + 4; // tiles across, with a soft margin
 const ISLE_C = BLOCK / 2; // island centre x/z (middle of the start block)
+const ISLE_BOUNDS = { minX: ISLE_C - ISLE / 2, maxX: ISLE_C + ISLE / 2, minZ: ISLE_C - ISLE / 2, maxZ: ISLE_C + ISLE / 2 };
 
 /** Low-rate frame requests so the wind can move while the scene is otherwise idle. */
 const WindLoop = ({ on }) => {
@@ -76,7 +77,7 @@ const Signpost = ({ site, price, selected, accent, onPick }) => {
     return (
         <group
             position={[px, 0, pz]} rotation={[0, rot, 0]}
-            onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onPick(site); }}
+            onClick={(e) => { if (isCameraDrag(e)) return; e.stopPropagation(); onPick(site); }}
             onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; }}
             onPointerOut={() => { document.body.style.cursor = ''; }}
         >
@@ -102,13 +103,12 @@ const ForSale = ({ site, selected, accent }) => (
     </group>
 );
 
-const Tile = ({ x, z, wet, hot, onHover, onDown, onClick }) => (
+const Tile = ({ x, z, wet, hot, onHover, onClick }) => (
     <mesh
         position={[x + 0.5, 0.06, z + 0.5]} receiveShadow
         onPointerMove={(e) => { e.stopPropagation(); onHover({ x, z }); }}
         onPointerOver={(e) => { e.stopPropagation(); onHover({ x, z }); }}
-        onPointerDown={(e) => { e.stopPropagation(); onDown(x, z, e); }}
-        onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onClick(x, z, e); }}
+        onClick={(e) => { if (isCameraDrag(e)) return; e.stopPropagation(); onClick(x, z, e); }}
     >
         <boxGeometry args={[0.94, 0.12, 0.94]} />
         <meshStandardMaterial color={hot ? '#8a6244' : wet ? '#4d3525' : '#6f4e36'} roughness={1} />
@@ -116,8 +116,8 @@ const Tile = ({ x, z, wet, hot, onHover, onDown, onClick }) => (
 );
 
 export const GardenScene = ({
-    captureRef, phase, accent, tiles, blocks, sites, siteSel, sitePrice, plants, tool, hover, ghost, sparkleIds, pulses, sway,
-    onHover, onTileDown, onTileClick, onPickSite,
+    captureRef, phase, accent, tiles, blocks, sites, siteSel, sitePrice, plants, hover, ghost, sparkleIds, pulses, sway,
+    onHover, onTileClick, onPickSite,
 }) => {
     const L = LIGHT[phase] || LIGHT.day;
     const b = useMemo(() => boundsOf(blocks), [blocks]);
@@ -129,7 +129,7 @@ export const GardenScene = ({
 
     return (
         <GameCanvas captureRef={captureRef} camera={{ position: camPos }} background={L.bg} onPointerMissed={() => onHover(null)}>
-            <CameraRig target={target} enabled={tool !== 'water'} limits={{ minDistance: 8, maxDistance: 36 }} />
+            <CameraRig persistKey="garden" target={target} homePos={camPos} bounds={ISLE_BOUNDS} limits={{ minDistance: 8, maxDistance: 36 }} />
             <WindLoop on={sway} />
             <PhaseLights L={L} sunPos={[target[0] - 8, 13, target[2] + 7]} shadowSize={1024} shadowRange={18} />
             <Island grass={L.grass} />
@@ -138,7 +138,7 @@ export const GardenScene = ({
                 const p = plantAt.get(`${x},${z}`);
                 return (
                     <Tile key={`${x},${z}`} x={x} z={z} wet={p && p.v.sinceWater < 5 * 3600000} hot={hover && hover.x === x && hover.z === z}
-                        onHover={onHover} onDown={onTileDown} onClick={onTileClick} />
+                        onHover={onHover} onClick={onTileClick} />
                 );
             })}
 
@@ -146,8 +146,7 @@ export const GardenScene = ({
                 <group key={row.id} position={[row.x + 0.5, 0, row.z + 0.5]}
                     onPointerMove={(e) => { e.stopPropagation(); onHover({ x: row.x, z: row.z }); }}
                     onPointerOver={(e) => { e.stopPropagation(); onHover({ x: row.x, z: row.z }); }}
-                    onPointerDown={(e) => { e.stopPropagation(); onTileDown(row.x, row.z, e); }}
-                    onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onTileClick(row.x, row.z, e); }}>
+                    onClick={(e) => { if (isCameraDrag(e)) return; e.stopPropagation(); onTileClick(row.x, row.z, e); }}>
                     <Plant species={row.species} stage={v.stage} fraction={v.fraction} thirsty={v.thirsty} sway={sway}
                         x={row.x} z={row.z} pulseAt={pulses[row.id] || 0} sparkle={sparkleIds.has(row.id)} animate />
                 </group>
