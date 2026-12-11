@@ -41,6 +41,7 @@ const useNarrow = () => {
 const PAGE_TITLES = Object.fromEntries([
     ...GROUPS.flatMap(g => g.items).map(i => [i.to, i.label]),
     [FOOTER_ITEMS.profile.to, FOOTER_ITEMS.profile.label],
+    [FOOTER_ITEMS.grove.to, FOOTER_ITEMS.grove.label],
     [FOOTER_ITEMS.settings.to, FOOTER_ITEMS.settings.label],
 ]);
 
@@ -93,7 +94,7 @@ const Header = ({
         if (root === '/goals') name = goals?.find(g => String(g.id) === rest)?.title;
         else if (root === '/habits') name = habits?.find(h => String(h.id) === rest)?.title;
         else if (root === '/momentum') name = rest.charAt(0).toUpperCase() + rest.slice(1);
-        return [{ label: base, to: root }, { label: name || (root === '/goals' ? 'Goal' : root === '/habits' ? 'Habit' : rest) }];
+        return [{ label: base, to: root }, { label: name || (root === '/goals' ? 'Goal' : root === '/habits' ? 'Habit' : root === '/grove' ? 'Friend' : rest) }];
     }, [pathname, goals, habits]);
 
     const hint = clash ? '' : 'Ctrl K';

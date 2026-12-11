@@ -3,6 +3,7 @@ import { Flame, Moon, Undo2, Pause, ChevronUp, Check } from 'lucide-react';
 import Menu from '../goals/Menu';
 import { strengthLabel, scheduleOf, cueSentence } from '../../utils/habitInsights';
 import { HabitGlyph } from '../SproutIcon';
+import { GroveFace } from '../grove/GroveParts';
 
 /** Small strength meter: grows toward "Automatic" (~66 days). Used on the habit details page. */
 export const StrengthMeter = ({ strength, compact = false }) => (
@@ -49,7 +50,7 @@ const shortCue = (habit) => {
  * One habit on the Today list (HABIT-8, HABIT-9). One primary action: the "Check in" button (the ring does the same on click)
  * = the two-minute version. "Did more" is a small quiet chip, works with or without checking in first. Rest day is a planned skip (menu).
  */
-const HabitRow = ({ habit, onCheck, onMore, onLess, onSkip, onClear, onOpen, onPause, justChecked }) => {
+const HabitRow = ({ habit, onCheck, onMore, onLess, onSkip, onClear, onOpen, onPause, justChecked, buddies = [] }) => {
     const { stats } = habit;
     const kind = stats.todayKind;
     const more = kind === 'more';
@@ -104,6 +105,15 @@ const HabitRow = ({ habit, onCheck, onMore, onLess, onSkip, onClear, onOpen, onP
             </button>
 
             <div className="hb-row-side">
+                {buddies.length > 0 && (
+                    <span className="hb-buddies" data-testid="row-buddies" aria-label={`Growing with ${buddies.map(b => b.name).join(', ')}`}>
+                        {buddies.slice(0, 3).map(b => (
+                            <span key={b.userId} className={`hb-buddy ${b.today ? 'is-today' : ''}`} title={`${b.name}${b.today ? ' checked in today' : ''}`}>
+                                <GroveFace value={b.avatar} name={b.name} size={22} />
+                            </span>
+                        ))}
+                    </span>
+                )}
                 {weekly ? (
                     <span className="hb-week" title={`This week: ${stats.week.done} of ${stats.week.target}`}>
                         {Array.from({ length: stats.week.target }).map((_, i) => (

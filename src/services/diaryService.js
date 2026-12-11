@@ -191,7 +191,7 @@ export const diaryService = {
             dbQuery("SELECT COALESCE(SUM(duration_minutes), 0) AS m, COUNT(*) AS n FROM pomodoro_sessions WHERE type = 'focus' AND start_at >= ? AND start_at < ?", [from, to]),
             dbQuery(`SELECT h.title FROM habit_logs l JOIN habits h ON h.id = l.habit_id
                      WHERE (l.day = ? OR (l.day IS NULL AND l.completed_at >= ? AND l.completed_at < ?)) AND (l.kind IS NULL OR l.kind != 'skip')`, [day, from, to]),
-            dbQuery('SELECT title FROM goal_steps WHERE done = 1 AND done_at >= ? AND done_at < ?', [from, to]),
+            dbQuery('SELECT title FROM goal_steps WHERE done = 1 AND done_by IS NULL AND done_at >= ? AND done_at < ?', [from, to]),
         ]);
         return {
             tasks: (tasks || []).map(t => t.title),

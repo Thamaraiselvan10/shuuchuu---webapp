@@ -6,11 +6,17 @@ import { captureRows, restoreRows } from './restoreService';
  * Goals & Projects data (brief: docs/phase-one/briefs/goals.md).
  *
  * Goal -> milestones (table goal_phases) -> steps (goal_steps).
- * goal_activity is the logbook. assignee_id / actor_id are NULL for "me"
- * until phase two adds members and sync.
+ * goal_activity is the logbook. assignee_id / actor_id / done_by are NULL for "me"; on a shared goal (SOC-10) a partner is their Grove
+ * user id and '' means nobody. Rows of a shared goal carry shared_id so they reach the partners.
  */
 
 const now = () => new Date().toISOString();
+
+// SOC-10: rows of a shared goal carry shared_id = the goal id (that is what queues them for the partners). NULL for a personal goal.
+const sharedIdOf = async (goalId) => {
+    const rows = await dbQuery('SELECT shared_id FROM goals WHERE id = ?', [goalId]);
+    return rows?.[0]?.shared_id || null;
+};
 
 const buildUpdate = (table, id, updates) => {
     const keys = Object.keys(updates);
@@ -107,14 +113,15 @@ export const goalService = {
             created_at: ts,
             updated_at: ts
         };
+        const sharedId = await sharedIdOf(newPhase.goal_id);
 
         await dbQuery(`
-            INSERT INTO goal_phases (id, goal_id, title, description, start_date, deadline, status, order_index, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO goal_phases (id, goal_id, title, description, start_date, deadline, status, order_index, created_at, updated_at, shared_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
             newPhase.id, newPhase.goal_id, newPhase.title, newPhase.description,
             newPhase.start_date, newPhase.deadline, newPhase.status,
-            newPhase.order_index, newPhase.created_at, newPhase.updated_at
+            newPhase.order_index, newPhase.created_at, newPhase.updated_at, sharedId
         ]);
 
         return newPhase;
@@ -146,13 +153,14 @@ export const goalService = {
             JOIN goals g ON g.id = s.goal_id
             LEFT JOIN goal_phases p ON p.id = s.phase_id
             WHERE s.done = 0 AND (g.status IS NULL OR g.status = 'active')
+              AND (s.shared_id IS NULL OR s.assignee_id IS NULL OR s.assignee_id = '') -- SOC-10: a partner's step is not my next step
             ORDER BY COALESCE(p.order_index, 0) ASC, s.order_index ASC, s.created_at ASC
         `);
     },
 
     /** Steps finished since a date (ISO), for the momentum line. */
     getStepsDoneSince: async (sinceIso) => {
-        return await dbQuery('SELECT id, goal_id, done_at FROM goal_steps WHERE done = 1 AND done_at >= ?', [sinceIso]);
+        return await dbQuery('SELECT id, goal_id, done_at FROM goal_steps WHERE done = 1 AND done_by IS NULL AND done_at >= ?', [sinceIso]);
     },
 
     createStep: async (step) => {
@@ -166,20 +174,23 @@ export const goalService = {
             done_at: null,
             estimate_minutes: step.estimate_minutes || 0,
             due_at: step.due_at || null,
-            assignee_id: step.assignee_id || null,
+            assignee_id: null,
             task_id: null,
             order_index: step.order_index || 0,
             created_at: ts,
             updated_at: ts
         };
+        // SOC-10: on a shared goal a new step is assigned to nobody ('') until someone takes it (NULL would read as "me").
+        const sharedId = await sharedIdOf(newStep.goal_id);
+        newStep.assignee_id = step.assignee_id !== undefined && step.assignee_id !== null ? step.assignee_id : (sharedId ? '' : null);
 
         await dbQuery(`
-            INSERT INTO goal_steps (id, goal_id, phase_id, title, done, done_at, estimate_minutes, due_at, assignee_id, task_id, order_index, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO goal_steps (id, goal_id, phase_id, title, done, done_at, estimate_minutes, due_at, assignee_id, task_id, order_index, created_at, updated_at, shared_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
             newStep.id, newStep.goal_id, newStep.phase_id, newStep.title, newStep.done, newStep.done_at,
             newStep.estimate_minutes, newStep.due_at, newStep.assignee_id, newStep.task_id,
-            newStep.order_index, newStep.created_at, newStep.updated_at
+            newStep.order_index, newStep.created_at, newStep.updated_at, sharedId
         ]);
 
         return newStep;
@@ -206,9 +217,10 @@ export const goalService = {
     // ---------- Logbook (goal_activity) ----------
 
     logActivity: async (goalId, type, payload = {}) => {
+        const sharedId = await sharedIdOf(goalId);
         await dbQuery(
-            'INSERT INTO goal_activity (id, goal_id, actor_id, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-            [uuidv4(), goalId, null, type, JSON.stringify(payload), now()]
+            'INSERT INTO goal_activity (id, goal_id, actor_id, type, payload, created_at, shared_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [uuidv4(), goalId, null, type, JSON.stringify(payload), now(), sharedId]
         );
     },
 

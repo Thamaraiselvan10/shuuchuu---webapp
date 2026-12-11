@@ -150,6 +150,7 @@ export const describeActivity = (entry) => {
         case 'milestone_done': return `Reached milestone ${t}`;
         case 'step_done': return `Finished ${t}`;
         case 'step_sent': return `Sent ${t} to Tasks`;
+        case 'note': return 'Left a note';
         case 'goal_achieved': return 'Achieved the goal 🏆';
         case 'goal_reopened': return 'Reopened the goal';
         case 'goal_someday': return 'Moved to Someday';

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import FaceAvatar from '../components/Avatar';
-import { Bell, BellOff, Check, ChevronRight, Clock, LogIn, Monitor, Moon, Settings as SettingsIcon, Sparkles, Sun, User, X } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronRight, Clock, LogIn, Monitor, Moon, Settings as SettingsIcon, Sparkles, Sun, Trees, User, X } from 'lucide-react';
 import { useAccount } from '../context/AccountContext';
 import { differenceInMinutes, formatDistanceToNow } from 'date-fns';
+import { LEAF_WORDS } from '../utils/groveRules';
 import './headerMenus.css';
 
 /*
@@ -40,15 +41,34 @@ export const CoinPill = ({ balance, level, onOpen }) => (
 
 /* ---------- Notifications ---------- */
 
-export const NotificationMenu = ({ tasks, messages, enabled, onDismissMessage, onClearMessages, onOpenTasks, onOpenSettings }) => {
+
+/** One line for a "From your grove" row (plain words, never urgent). */
+export const groveLine = (i) => {
+    const who = i.name || i.from?.name || 'Someone';
+    switch (i.kind) {
+        case 'request': return `${who} wants to grow with you.`;
+        case 'accepted': return `You're growing with ${who} now.`;
+        case 'invite': return `${who} invited you to grow ${i.itemKind === 'habit' ? 'a habit' : 'a goal'} together: ${i.title}.`;
+        case 'joined': return `${who} joined what you shared.`;
+        case 'leaf': return `${who} sent you a leaf: ${LEAF_WORDS[i.word] || 'Nice one'}.`;
+        default: return who;
+    }
+};
+
+/*
+ * grove (SOC-5): { items, offline, busy, onRespond(item, accept), onOpen(item), onDecline(item) (habit and goal invites, SOC-8, SOC-10), onAccept(item) (goal invites), onDismiss(item) } or null.
+ * calm: a focus session or quiet hours, so the bell does not shake (the number still counts).
+ */
+export const NotificationMenu = ({ tasks, messages, enabled, onDismissMessage, onClearMessages, onOpenTasks, onOpenSettings, grove = null, calm = false }) => {
     const { open, setOpen, ref, triggerRef } = usePopover();
-    const count = tasks.length + messages.length;
+    const groveItems = grove?.items || [];
+    const count = tasks.length + messages.length + groveItems.length;
     const [ringing, setRinging] = useState(false);
     const prev = useRef(count);
 
     // One gentle bell shake when something new arrives (not a constant glow).
     useEffect(() => {
-        if (count > prev.current) {
+        if (count > prev.current && !calm) {
             setRinging(true);
             const t = setTimeout(() => setRinging(false), 900);
             prev.current = count;
@@ -112,6 +132,44 @@ export const NotificationMenu = ({ tasks, messages, enabled, onDismissMessage, o
                                                     </li>
                                                 );
                                             })}
+                                        </ul>
+                                    </section>
+                                )}
+                                {groveItems.length > 0 && (
+                                    <section data-testid="bell-grove">
+                                        <h3 className="hd-section">From your grove</h3>
+                                        <ul className="hd-list">
+                                            {groveItems.map(i => (
+                                                <li key={i.id} className="hd-msg">
+                                                    <span className="hd-row">
+                                                        <span className="hd-tile"><Trees size={16} /></span>
+                                                        <span className="hd-row-text">
+                                                            <span className="hd-row-title">{groveLine(i)}</span>
+                                                            {i.at && <span className="hd-row-time">{formatDistanceToNow(new Date(i.at), { addSuffix: true })}</span>}
+                                                            {i.kind === 'request' && (
+                                                                <span className="hd-grove-actions">
+                                                                    <button type="button" className="is-primary" disabled={grove.offline || grove.busy} onClick={() => grove.onRespond(i, true)}>Let them</button>
+                                                                    <button type="button" disabled={grove.offline || grove.busy} onClick={() => grove.onRespond(i, false)}>Not now</button>
+                                                                </span>
+                                                            )}
+                                                            {i.kind === 'invite' && (
+                                                                <span className="hd-grove-actions">
+                                                                    {i.itemKind === 'goal' && grove.onAccept ? (
+                                                                        // SOC-10: a shared goal joins right here (the goal opens when it has arrived)
+                                                                        <button type="button" className="is-primary" disabled={grove.offline || grove.busy} onClick={() => { setOpen(false); grove.onAccept(i); }}>Accept</button>
+                                                                    ) : (
+                                                                        <button type="button" className={i.itemKind === 'habit' ? 'is-primary' : ''} onClick={() => { setOpen(false); grove.onOpen(i); }}>{i.itemKind === 'habit' ? 'Accept' : 'View'}</button>
+                                                                    )}
+                                                                    {(i.itemKind === 'habit' || (i.itemKind === 'goal' && grove.onAccept)) && grove.onDecline && <button type="button" disabled={grove.offline || grove.busy} onClick={() => grove.onDecline(i)}>Not now</button>}
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                        {i.kind !== 'request' && i.kind !== 'invite' && (
+                                                            <button type="button" className="hd-x" onClick={() => grove.onDismiss(i)} aria-label={`Dismiss: ${groveLine(i)}`}><X size={14} /></button>
+                                                        )}
+                                                    </span>
+                                                </li>
+                                            ))}
                                         </ul>
                                     </section>
                                 )}

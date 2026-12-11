@@ -3,7 +3,7 @@
  * settings.currentTrack holds only { id, name, type } (never the file data); the user's own
  * MP3s live in settings.playlist with their src. Built-in ids start with "builtin:".
  */
-import { BUILTIN_TRACKS } from '../data/soundscapes';
+import { BUILTIN_TRACKS } from '../data/soundscapes.js';
 
 export const DEFAULT_TRACK_ID = 'builtin:rain';
 
@@ -35,6 +35,19 @@ export const resolveTrack = (currentTrack, playlist) => {
     const mine = userTracks(playlist).find((t) => t.id === id);
     if (mine) return mine;
     return BUILTIN_TRACKS.find((b) => b.id === DEFAULT_TRACK_ID) || BUILTIN_TRACKS[0];
+};
+
+/**
+ * Picker groups (FOCUS-10): Lo-fi beats, Ambient, Yours. Empty groups are left out.
+ * `builtins` is a parameter only so the check script can try it with the lo-fi tracks.
+ */
+export const trackGroups = (playlist, builtins = BUILTIN_TRACKS) => {
+    const groups = [
+        { key: 'lofi', label: 'Lo-fi beats', tracks: builtins.filter((t) => t.group === 'lofi') },
+        { key: 'ambient', label: 'Ambient', tracks: builtins.filter((t) => t.group === 'ambient') },
+        { key: 'yours', label: 'Yours', tracks: userTracks(playlist) },
+    ];
+    return groups.filter((g) => g.tracks.length > 0);
 };
 
 /** The next of the user's files after `id` (wraps round). null when there are none. */

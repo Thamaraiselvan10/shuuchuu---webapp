@@ -29,13 +29,13 @@
 }
 
 .input-field:hover {
-    border-color: rgba(73, 136, 196, 0.3);
+    border-color: rgba(var(--primary-rgb), 0.3);
 }
 
 .input-field:focus {
     outline: none;
-    border-color: var(--primary-color, #4988C4);
-    box-shadow: 0 0 0 3px rgba(73, 136, 196, 0.15);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.15);
 }
 
 .input-error {
@@ -83,14 +83,14 @@ textarea.input-field {
 
 .anime-input:hover,
 .anime-select:hover {
-    border-color: rgba(73, 136, 196, 0.3);
+    border-color: rgba(var(--primary-rgb), 0.3);
 }
 
 .anime-input:focus,
 .anime-select:focus {
     outline: none;
-    border-color: var(--primary-color, #4988C4);
-    box-shadow: 0 0 0 3px rgba(73, 136, 196, 0.15);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.15);
 }
 
 .anime-input option,
@@ -112,7 +112,7 @@ textarea.input-field {
 [data-theme='light'] .input-field:hover,
 [data-theme='light'] .anime-input:hover,
 [data-theme='light'] .anime-select:hover {
-    border-color: rgba(73, 136, 196, 0.4);
+    border-color: rgba(var(--primary-rgb), 0.4);
 }
 
 [data-theme='light'] .input-label {

@@ -990,8 +990,8 @@ const Tasks = () => {
                     right: 0;
                     bottom: 0;
                     background-image:
-                        radial-gradient(circle at 20% 30%, rgba(73, 136, 196, 0.04) 0%, transparent 50%),
-                        radial-gradient(circle at 80% 70%, rgba(73, 136, 196, 0.04) 0%, transparent 50%);
+                        radial-gradient(circle at 20% 30%, rgba(var(--primary-rgb), 0.04) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 70%, rgba(var(--primary-rgb), 0.04) 0%, transparent 50%);
                     pointer-events: none;
                 }
 

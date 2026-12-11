@@ -1,9 +1,9 @@
 import React from 'react';
-import { Check, ArrowRight, Moon, Sun, Trash2, Trophy, RotateCcw } from 'lucide-react';
+import { Check, ArrowRight, Moon, Sun, Trash2, Trophy, RotateCcw, Users } from 'lucide-react';
 import MilestoneTrack from './MilestoneTrack';
 import GoalCover from './GoalCover';
 import Menu from './Menu';
-import { AvatarStack, useGoalMembers } from './people';
+import { AvatarStack, useGoalMembers, useSharingReady } from './people';
 import { colorOf, goalStatus, gradientCopy, horizonOf, isQuiet, daysSinceActivity, timeAgo } from '../../utils/goalInsights';
 
 /**
@@ -12,6 +12,8 @@ import { colorOf, goalStatus, gradientCopy, horizonOf, isQuiet, daysSinceActivit
  */
 const GoalCard = ({ goal, nextStep, onOpen, onCompleteStep, onSetStatus, onDelete }) => {
     const members = useGoalMembers(goal);
+    const sharingReady = useSharingReady();
+    const sharedBadge = Boolean(goal.shared_id) && sharingReady;
     const status = goalStatus(goal);
     const horizon = horizonOf(goal);
     const quiet = isQuiet(goal);
@@ -24,7 +26,8 @@ const GoalCard = ({ goal, nextStep, onOpen, onCompleteStep, onSetStatus, onDelet
         { label: 'Make active', icon: <Sun size={15} />, onClick: () => onSetStatus(goal, 'active'), hidden: status !== 'someday' },
         { label: 'Mark achieved', icon: <Trophy size={15} />, onClick: () => onSetStatus(goal, 'achieved'), hidden: status === 'achieved' },
         { label: 'Reopen', icon: <RotateCcw size={15} />, onClick: () => onSetStatus(goal, 'active'), hidden: status !== 'achieved' },
-        { label: 'Delete', icon: <Trash2 size={15} />, onClick: () => onDelete(goal), danger: true },
+        // A shared goal is left or stopped from its own page (it is not just mine to delete).
+        { label: 'Delete', icon: <Trash2 size={15} />, onClick: () => onDelete(goal), danger: true, hidden: Boolean(goal.shared_id) },
     ];
 
     return (
@@ -38,6 +41,7 @@ const GoalCard = ({ goal, nextStep, onOpen, onCompleteStep, onSetStatus, onDelet
             <div className="gl-card-band">
                 <GoalCover goal={goal} />
                 <span className="gl-card-emoji" aria-hidden="true">{status === 'achieved' ? '🏆' : (goal.emoji || '🎯')}</span>
+                {sharedBadge && <span className="gl-shared-badge" data-testid="shared-badge"><Users size={11} /> Shared</span>}
                 <span className="gl-card-menu"><Menu items={menuItems} label={`Actions for ${goal.title}`} /></span>
             </div>
 

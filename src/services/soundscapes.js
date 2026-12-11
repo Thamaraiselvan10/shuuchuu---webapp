@@ -1,14 +1,26 @@
 /*
- * Built-in focus soundscapes (FOCUS-9): pure WebAudio graph builders.
+ * Built-in focus soundscapes (FOCUS-9, FOCUS-10): pure WebAudio graph builders.
  * Nothing here creates an AudioContext and nothing is fetched (offline first). services/sound.js
- * owns the context and the music bus and is the only importer: buildSoundscape(ctx, id, out, helpers).
+ * owns the context and the music bus and is the only importer:
+ * buildSoundscape(ctx, id, out, { makeImpulse, renderSecs, startBar }).
  *
- * Every recipe aims for about -18 dBFS before the music volume, with slow movement and no
- * bright, narrow or buzzy parts (everything is low-passed). The noise loops are 8 s of seeded
- * noise with a 40 ms cross-faded seam, so the loop point is silent. Timed layers (rain drops,
- * chords, vinyl crackle) are scheduled 2 s ahead by one 250 ms timer, which stop() clears.
+ * The helpers every recipe shares are one "kit" (ctx, bus, gain, filter, lfo, loopSource, burst,
+ * reverbSend, between, addLong, addTick, vinyl, rain, dest). The four ambient recipes below use it,
+ * and the eight lo-fi beats (data/lofiTracks.js) are played by services/lofiEngine.js, which only
+ * ever receives this kit (UI-5: it never creates an AudioContext). stop() and the scheduler live here.
+ *
+ * Gain staging: every recipe aims for about -18 dBFS before the music volume (Soft rain is the
+ * reference); each lo-fi track has its own trimDb so its RMS is Soft rain minus 1.5 dB, peak <= 0.35.
+ * Slow movement, no bright, narrow or buzzy parts (everything is low-passed). The noise loops are 8 s
+ * of seeded noise with a 40 ms cross-faded seam, so the loop point is silent. Timed layers (rain
+ * drops, chords, vinyl crackle, lo-fi bars) are scheduled 2 s ahead by one 250 ms timer, which stop()
+ * clears. One-shot notes are never tracked (they free themselves); only long-running nodes go in `longs`.
+ * renderSecs (tests, OfflineAudioContext): the ticks run once up to that time and no timer is made.
+ * startBar (render only, default 2): the lo-fi bar to start from; 2 skips the sparse intro.
  */
 import { noteFreq } from '../data/soundKit';
+import { LOFI_BY_ID } from '../data/lofiTracks';
+import { buildLofi } from './lofiEngine';
 
 const NOISE_SECS = 8;
 const SEAM_SECS = 0.04;
@@ -66,7 +78,7 @@ export const noiseBuffer = (ctx, color) => {
 
 /* ---------- Recipes ---------- */
 
-export const buildSoundscape = (ctx, id, out, { makeImpulse } = {}) => {
+export const buildSoundscape = (ctx, id, out, { makeImpulse, renderSecs = 0, startBar = 2 } = {}) => {
     const bus = ctx.createGain();
     bus.connect(out);
     const longs = [];   // sources to stop
@@ -74,6 +86,8 @@ export const buildSoundscape = (ctx, id, out, { makeImpulse } = {}) => {
     const ticks = [];   // scheduling callbacks, called with the time to fill up to
     let stopped = false;
 
+    const addLong = (n) => { longs.push(n); return n; };
+    const addTick = (fn) => { ticks.push(fn); };
     const loopSource = (color) => {
         const buf = noiseBuffer(ctx, color);
         const s = ctx.createBufferSource();
@@ -98,52 +112,76 @@ export const buildSoundscape = (ctx, id, out, { makeImpulse } = {}) => {
         longs.push(o);
         return o;
     };
-    const reverbSend = (secs, amount) => {
+    /** A send into a reverb that returns to `dest` (default: the bus). Connect sources to the returned gain. */
+    const reverbSend = (secs, amount, dest = bus) => {
         const send = gain(amount);
         if (typeof makeImpulse === 'function') {
             const conv = ctx.createConvolver();
             conv.buffer = makeImpulse(ctx, secs);
-            send.connect(conv); conv.connect(bus);
+            send.connect(conv); conv.connect(dest);
         }
         return send;
     };
-    /** One short burst of the white-noise buffer through a band-pass (a drop, a vinyl tick). */
-    const burst = (t, { dur, freq, q, peak, pan, type = 'bandpass' }) => {
+    /** One short burst of the white-noise buffer through a filter (a drop, a vinyl tick, a hat). `dest` defaults to the bus. */
+    const burst = (t, { dur, freq, q, peak, pan, type = 'bandpass', dest = bus }) => {
         const buf = noiseBuffer(ctx, 'white');
         const s = ctx.createBufferSource();
         s.buffer = buf;
         const f = filter(type, freq, q);
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(peak, t + 0.002);
+        g.gain.linearRampToValueAtTime(peak, t + Math.min(0.002, dur / 2));
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         s.connect(f); f.connect(g);
         if (pan && ctx.createStereoPanner) {
             const p = ctx.createStereoPanner(); p.pan.value = pan;
-            g.connect(p); p.connect(bus);
+            g.connect(p); p.connect(dest);
         } else {
-            g.connect(bus);
+            g.connect(dest);
         }
         s.start(t, Math.random() * (buf.duration - 0.2), dur + 0.02);
     };
     const between = (a, b) => a + Math.random() * (b - a);
 
-    if (id === 'builtin:rain') {
-        const rain = loopSource('pink');
+    /** Vinyl: a faint band of hiss and a few soft ticks a second. amount 1 is the Lo-fi pad's level. */
+    const vinyl = (amount = 1, dest = bus) => {
+        const hiss = loopSource('pink');
+        const hb = filter('bandpass', 3000, 0.7); const hg = gain(0.012 * amount);
+        hiss.connect(hb); hb.connect(hg); hg.connect(dest);
+        let tickAt = ctx.currentTime + 0.5;
+        addTick((upTo) => {
+            while (tickAt < upTo) {
+                burst(tickAt, { dur: 0.006, freq: 2500, q: 0.8, peak: between(0.02, 0.05) * amount, pan: between(-0.4, 0.4), type: 'highpass', dest });
+                tickAt += between(0.15, 0.6);
+            }
+        });
+    };
+    /** Rain body: pink wash, brown rumble and drops. level 1 is Soft rain. */
+    const rain = (level = 1, dest = bus) => {
+        const wash = loopSource('pink');
         const hp = filter('highpass', 400); const lp = filter('lowpass', 6500);
-        const rg = gain(0.3);
-        rain.connect(hp); hp.connect(lp); lp.connect(rg); rg.connect(bus);
-        lfo(0.05, 0.06, rg.gain);
+        const rg = gain(0.3 * level);
+        wash.connect(hp); hp.connect(lp); lp.connect(rg); rg.connect(dest);
+        lfo(0.05, 0.06 * level, rg.gain);
         const rumble = loopSource('brown');
-        const rl = filter('lowpass', 300); const rb = gain(0.22);
-        rumble.connect(rl); rl.connect(rb); rb.connect(bus);
+        const rl = filter('lowpass', 300); const rb = gain(0.22 * level);
+        rumble.connect(rl); rl.connect(rb); rb.connect(dest);
         let next = ctx.currentTime + 0.05;
-        ticks.push((upTo) => {
+        addTick((upTo) => {
             while (next < upTo) {
-                burst(next, { dur: between(0.01, 0.025), freq: between(2000, 5000), q: 6, peak: between(0.015, 0.05), pan: between(-0.7, 0.7) });
+                burst(next, { dur: between(0.01, 0.025), freq: between(2000, 5000), q: 6, peak: between(0.015, 0.05) * level, pan: between(-0.7, 0.7), dest });
                 next += between(0.07, 0.2);
             }
         });
+    };
+
+    const kit = { ctx, bus, gain, filter, lfo, loopSource, burst, reverbSend, between, addLong, addTick, vinyl, rain, renderSecs };
+
+    if (LOFI_BY_ID[id]) {
+        // never startsWith('builtin:lofi'): that would also catch the ambient "Lo-fi pad" (builtin:lofi)
+        buildLofi(kit, LOFI_BY_ID[id], { startBar: renderSecs > 0 ? startBar : 0, startCycle: renderSecs > 0 ? 0 : Math.floor(Math.random() * 64) });
+    } else if (id === 'builtin:rain') {
+        rain(1);
     } else if (id === 'builtin:brown') {
         const src = loopSource('brown');
         const lp = filter('lowpass', 500); const g = gain(0.45);
@@ -211,26 +249,20 @@ export const buildSoundscape = (ctx, id, out, { makeImpulse } = {}) => {
                 ci += 1; chordAt += CHORD_SECS;
             }
         });
-        // vinyl: a faint band of hiss and a few soft ticks a second
-        const hiss = loopSource('pink');
-        const hb = filter('bandpass', 3000, 0.7); const hg = gain(0.012);
-        hiss.connect(hb); hb.connect(hg); hg.connect(bus);
-        let tickAt = ctx.currentTime + 0.5;
-        ticks.push((upTo) => {
-            while (tickAt < upTo) {
-                burst(tickAt, { dur: 0.006, freq: 2500, q: 0.8, peak: between(0.02, 0.05), pan: between(-0.4, 0.4), type: 'highpass' });
-                tickAt += between(0.15, 0.6);
-            }
-        });
+        vinyl(1);
     }
 
-    if (ticks.length) {
+    if (renderSecs > 0) {
+        ticks.forEach((t) => t(renderSecs));
+    } else if (ticks.length) {
         const run = () => { if (!stopped) ticks.forEach((t) => t(ctx.currentTime + AHEAD)); };
         run();
         timers.push(setInterval(run, TICK_MS));
     }
 
     return {
+        /** How many long-running nodes are held (for the long-render check: it must not grow with the song). */
+        longCount: () => longs.length,
         /** Stop at audio time `at` (default now). Everything scheduled ahead is muted by the bus. */
         stop(at) {
             if (stopped) return;
@@ -242,7 +274,7 @@ export const buildSoundscape = (ctx, id, out, { makeImpulse } = {}) => {
                 bus.gain.setTargetAtTime(0, when, 0.015);
             } catch { /* closed */ }
             longs.forEach((n) => { try { n.stop(when + 0.1); } catch { /* already stopped */ } });
-            setTimeout(() => { try { bus.disconnect(); } catch { /* gone */ } }, (when - ctx.currentTime) * 1000 + 600);
+            if (!renderSecs) setTimeout(() => { try { bus.disconnect(); } catch { /* gone */ } }, (when - ctx.currentTime) * 1000 + 600);
         },
     };
 };

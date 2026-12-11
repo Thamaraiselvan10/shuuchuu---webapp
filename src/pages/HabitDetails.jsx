@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { ArrowLeft, Pencil, Pause, Play, Archive, RotateCcw, Trash2, UserPlus, Target } from 'lucide-react';
+import { ArrowLeft, Pencil, Pause, Play, Archive, RotateCcw, Trash2, Target } from 'lucide-react';
 import { useHabits } from '../context/HabitsContext';
 import { useGoals } from '../context/GoalsContext';
 import { useToast } from '../context/ToastContext';
@@ -16,6 +16,8 @@ import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/habits/habits.css';
 import { HabitGlyph } from '../components/SproutIcon';
+import PartnerPanel from '../components/grove/PartnerPanel';
+import { social } from '../platform';
 
 const STATE_LABEL = { done: 'Done', more: 'Did more', skip: 'Rest day', miss: 'Missed', off: 'Not scheduled', before: '', future: '' };
 const NEXT_KIND = { off: 'done', miss: 'done', done: 'more', more: 'skip', skip: null };
@@ -66,6 +68,7 @@ const HabitDetails = () => {
             alternative: status !== 'archived' ? { label: 'Archive instead', onSelect: () => archiveHabit(habit.id) } : null,
         });
         if (!ok) return;
+        if (habit.shared_habit_id) await social.leave(habit.shared_habit_id); // SOC-8: partners see that I left; if offline, the link goes with the habit anyway
         await deleteHabit(habit.id);
         showToast('Habit deleted.', 'success');
         navigate('/habits');
@@ -204,13 +207,7 @@ const HabitDetails = () => {
                         </ul>
                     </section>
 
-                    <section className="gl-panel">
-                        <span className="tk-eyebrow">Accountability partner</span>
-                        <p className="gl-hint">Habits shared with a friend last longer: you see each other's check-ins and cheer each other on.</p>
-                        <button type="button" className="tk-btn tk-btn-ghost gl-invite" disabled title="Arrives with sync in phase two">
-                            <UserPlus size={14} /> Invite a friend <span className="gl-soon">Soon</span>
-                        </button>
-                    </section>
+                    <PartnerPanel habit={habit} />
                 </div>
             </div>
 

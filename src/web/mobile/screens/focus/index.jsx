@@ -105,7 +105,7 @@ export default function FocusScreen() {
     });
     const pickTrack = () => choose({
         title: 'Focus music',
-        actions: f.tracks.map((t) => ({ label: t.name, icon: f.track.id === t.id ? <Check size={20} /> : <Music size={20} />, onSelect: () => f.changeTrack(t.id) })),
+        actions: f.groups.flatMap((g) => g.tracks.map((t) => ({ label: f.groups.length > 1 ? `${g.label}: ${t.name}` : t.name, icon: f.track.id === t.id ? <Check size={20} /> : <Music size={20} />, onSelect: () => f.changeTrack(t.id) }))),
     });
     const startFocus = () => { haptic('start'); f.confirmStart(); };
 

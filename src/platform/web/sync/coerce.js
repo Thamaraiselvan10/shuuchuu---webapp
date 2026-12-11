@@ -25,6 +25,14 @@ const BIGINT = {
 };
 const DOUBLE = { article_state: ['progress'] };
 export const CLOUD_ONLY = ['user_id', 'synced_at', 'deleted_at'];
+// SOC-9: columns that exist only on this device (shared-goal bookkeeping, Grove). Never sent to the personal cloud.
+export const LOCAL_ONLY = {
+    goals: ['shared_id'],
+    goal_phases: ['shared_id'],
+    goal_steps: ['shared_id', 'done_by'],
+    goal_activity: ['shared_id'],
+};
+const localOnly = (tbl, k) => Boolean(LOCAL_ONLY[tbl] && LOCAL_ONLY[tbl].includes(k));
 
 const has = (map, tbl, col) => Boolean(map[tbl] && map[tbl].includes(col));
 
@@ -48,7 +56,7 @@ export const valueToCloud = (tbl, col, v) => {
 export const rowToCloud = (tbl, row) => {
     const out = {};
     for (const [k, v] of Object.entries(row || {})) {
-        if (CLOUD_ONLY.includes(k)) continue;
+        if (CLOUD_ONLY.includes(k) || localOnly(tbl, k)) continue;
         out[k] = valueToCloud(tbl, k, v);
     }
     return out;
@@ -58,7 +66,7 @@ export const rowToCloud = (tbl, row) => {
 export const rowFromCloud = (tbl, row) => {
     const out = {};
     for (const [k, v] of Object.entries(row || {})) {
-        if (CLOUD_ONLY.includes(k)) continue;
+        if (CLOUD_ONLY.includes(k) || localOnly(tbl, k)) continue;
         out[k] = v === undefined ? null : v;
     }
     return out;

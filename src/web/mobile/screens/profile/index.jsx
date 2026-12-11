@@ -2,7 +2,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, SlidersHorizontal } from 'lucide-react';
-import { Avatar, StoryStats, WhyCard, WorksForYou, SoonSlots } from '../../../../components/profile/ProfileParts';
+import { Avatar, StoryStats, WhyCard, WorksForYou, WithFriends } from '../../../../components/profile/ProfileParts';
 import ProfileSheet from '../../../../components/profile/ProfileSheet';
 import { BADGES } from '../../../../utils/rewardRules';
 import '../../../../components/tasks/tasks.css';
@@ -57,7 +57,7 @@ export default function ProfileScreen() {
                 <WorksForYou insights={p.insights} />
                 <WhyCard profile={shown} onEdit={p.openEdit} />
 
-                <SoonSlots shelf={p.shelf} total={BADGES.length} onOpenMomentum={p.rewards.enabled ? () => navigate('/momentum') : null} />
+                <WithFriends profile={shown} shelf={p.shelf} total={BADGES.length} onOpenMomentum={p.rewards.enabled ? () => navigate('/momentum') : null} />
             </div>
 
             <ProfileSheet isOpen={Boolean(p.draft)} profile={p.draft || shown} onDraft={p.setDraft} onSave={p.save} onCancel={p.cancelEdit} />

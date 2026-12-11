@@ -36,6 +36,7 @@ const Extensions = lazy(() => import('./pages/Extensions'));
 const Wellness = lazy(() => import('./pages/Wellness'));
 const CozyRoom = lazy(() => import('./pages/CozyRoom'));
 const CozyGarden = lazy(() => import('./pages/CozyGarden'));
+const Grove = lazy(() => import('./pages/Grove'));
 
 const PageFallback = () => {
     const [show, setShow] = React.useState(false);
@@ -128,6 +129,8 @@ const CaptureHotkeyBridge = () => {
 
 import { AuthProvider } from './context/AuthContext'
 import { AccountProvider } from './context/AccountContext'
+import { GroveProvider } from './context/GroveContext'
+import GrovePublisher from './components/grove/GrovePublisher'
 
 function App() {
     const [isMiniMode, setIsMiniMode] = React.useState(false);
@@ -150,10 +153,12 @@ function App() {
                               <ConfirmProvider>
                                 <CelebrationProvider>
                                   <AccountProvider>
+                                   <GroveProvider>
                                     <AuthProvider>
                                     <TasksProvider>
                                         <HabitsProvider>
                                           <RewardsProvider>
+                                            <GrovePublisher />
                                             <Router>
                                                 <NavigationHandler isMiniMode={isMiniMode} prevMiniModeRef={prevMiniModeRef} />
                                                 <WellnessEngine />
@@ -176,6 +181,8 @@ function App() {
                                                             <Route path="settings" element={<Page><Settings /></Page>} />
                                                             <Route path="profile" element={<Page><Profile /></Page>} />
                                                             <Route path="extensions" element={<Page><Extensions /></Page>} />
+                                                            <Route path="grove" element={<Page><Grove /></Page>} />
+                                                            <Route path="grove/:userId" element={<Page><Grove /></Page>} />
                                                             <Route path="momentum" element={<Page><Momentum /></Page>} />
                                                             <Route path="momentum/room" element={<Page><CozyRoom /></Page>} />
                                                             <Route path="momentum/garden" element={<Page><CozyGarden /></Page>} />
@@ -186,6 +193,7 @@ function App() {
                                         </HabitsProvider>
                                     </TasksProvider>
                                 </AuthProvider>
+                                   </GroveProvider>
                                   </AccountProvider>
                                 </CelebrationProvider>
                               </ConfirmProvider>

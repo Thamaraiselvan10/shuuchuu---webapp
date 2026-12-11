@@ -11,7 +11,7 @@ import { diaryService } from '../services/diaryService';
 import { isUnlocked } from '../services/diaryVault';
 import { betterDays, yearStart } from '../utils/diaryInsights';
 import { bestFocusWindow, buildYear, identityChips, steadiestHabit, topWeekday } from '../utils/profileInsights';
-import { IdentityCard, SoonSlots, StoryStats, WhyCard, WorksForYou, YearRibbon } from '../components/profile/ProfileParts';
+import { IdentityCard, StoryStats, WithFriends, WhyCard, WorksForYou, YearRibbon } from '../components/profile/ProfileParts';
 import ProfileSheet from '../components/profile/ProfileSheet';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
@@ -100,7 +100,7 @@ const Profile = () => {
                         <WhyCard profile={shown} onEdit={openEdit} />
                     </div>
 
-                    <SoonSlots shelf={shelf} total={BADGES.length} onOpenMomentum={rewards.enabled ? () => navigate('/momentum') : null} />
+                    <WithFriends profile={profile} shelf={shelf} total={BADGES.length} onOpenMomentum={rewards.enabled ? () => navigate('/momentum') : null} />
                 </div>
             </div>
 

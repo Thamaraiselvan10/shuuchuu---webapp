@@ -58,6 +58,8 @@ export const DEFAULT_SETTINGS = {
     sidebar: { showExtensions: true, mode: 'rail', showCounts: false, pinned: false },
     // Momentum (MOM-1): rewards can be turned off entirely; toasts are the small "+5 coins" notes
     momentum: { enabled: true, toasts: true, reveals: true },
+    // Grove (SOC-3): friends. enabled and nativeNotify are device-only (utils/settingsSync.js); visibility is what friends may see.
+    grove: { enabled: true, nativeNotify: false, visibility: { showUpWeek: true, shelf: true, since: true, focusWeekMinutes: false, level: false, identity: false, habitsWeek: false } },
     // Focus companion lines under the Focus title and in the mini timer (FOCUS-5)
     focusLines: true,
     // Motivational Notifications
@@ -130,6 +132,7 @@ const load = () => {
             shortcuts,
             dashboardWidgets: { ...d.dashboardWidgets, ...p.dashboardWidgets },
             momentum: { ...d.momentum, ...p.momentum },
+            grove: { ...d.grove, ...p.grove, visibility: { ...d.grove.visibility, ...p.grove?.visibility } },
             soundCategories: { ...d.soundCategories, ...p.soundCategories },
             notes: { ...d.notes, ...p.notes },
             writing: { ...d.writing, ...p.writing },

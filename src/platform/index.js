@@ -447,3 +447,34 @@ export const onSyncStatus = (callback) => on('sync:status', callback);
 export const onSyncApplied = (callback) => on('sync:applied', callback);
 /** First sync on a device that holds another account's data: callback({ email }). Returns an unsubscribe. */
 export const onSyncNeedsDecision = (callback) => on('sync:needsDecision', callback);
+
+/* ---------- Grove: friends (SOC-2) ----------
+ * WEB: the Grove engine (social/) runs in the desktop main process and has no browser port yet, so Grove is off here.
+ * Every call resolves { ok: false, error: { code: 'unavailable' } } and never throws; status is 'off'; socialAvailable() is false,
+ * which hides every sharing control. The local schema (shared_id, done_by, shared_habit_id) exists so a later engine can plug in. */
+
+const SOCIAL_UNAVAILABLE = { ok: false, error: { code: 'unavailable', message: 'Grove works in the desktop app.' } };
+const SOCIAL_OFF = { state: 'off', me: null, counts: { requests: 0, invites: 0, leaves: 0 }, pendingShared: 0, queued: 0, lastRefreshedAt: null, error: null };
+const socialCall = async () => SOCIAL_UNAVAILABLE;
+
+/** True when Grove can work here. Always false on the web for now. */
+export const socialAvailable = () => false;
+
+export const social = {
+    status: async () => SOCIAL_OFF,
+    refresh: async () => SOCIAL_OFF,
+    setEnabled: async () => SOCIAL_OFF,
+    getMe: () => socialCall(), saveMe: () => socialCall(), startGrove: () => socialCall(), rotateCode: () => socialCall(),
+    findByCode: () => socialCall(), growWith: () => socialCall(), stopGrowingWith: () => socialCall(), respond: () => socialCall(),
+    removeFollower: () => socialCall(), block: () => socialCall(), unblock: () => socialCall(), grove: () => socialCall(),
+    person: () => socialCall(), inbox: () => socialCall(), markSeen: () => socialCall(), sendLeaf: () => socialCall(),
+    publishSnapshot: () => socialCall(), shareGoal: () => socialCall(), shareHabit: () => socialCall(), invite: () => socialCall(),
+    respondInvite: () => socialCall(), leave: () => socialCall(), removeMember: () => socialCall(), endShare: () => socialCall(),
+    endedChoice: () => socialCall(), sharedGoals: () => socialCall(), members: () => socialCall(), checkins: () => socialCall(),
+    forgetMe: () => socialCall(), pause: () => socialCall(),
+};
+
+/** Grove events never fire on the web. Each returns an unsubscribe. */
+export const onSocialStatus = () => noop;
+export const onSocialChanged = () => noop;
+export const onSocialApplied = () => noop;

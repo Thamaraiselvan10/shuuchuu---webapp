@@ -8,8 +8,7 @@ import {
 import { useSettings } from '../context/SettingsContext';
 import { useTimerContext, SESSION_TYPES } from '../context/TimerContext';
 import useMusicState from '../hooks/useMusicState';
-import { BUILTIN_TRACKS } from '../data/soundscapes';
-import { DEFAULT_TRACK_ID, userTracks, allTracks, resolveTrack, trackRef } from '../utils/focusMusic';
+import { DEFAULT_TRACK_ID, trackGroups, allTracks, resolveTrack, trackRef } from '../utils/focusMusic';
 import { useTasks } from '../context/TasksContext';
 import { useToast } from '../context/ToastContext';
 import Modal from '../components/Modal';
@@ -80,7 +79,6 @@ const FocusTime = () => {
     const { isMusicEnabled, playlist, currentTrack } = settings;
     const music = useMusicState();
     const track = resolveTrack(currentTrack, playlist);
-    const mine = userTracks(playlist);
     const musicVolume = settings.musicVolume ?? 0.5;
     const musicNow = music.state === 'playing' ? 'Playing' : music.state === 'paused' ? 'Paused' : music.state === 'error' ? "Can't play this file" : 'Starts with your session';
 
@@ -463,14 +461,11 @@ const FocusTime = () => {
                         {isMusicEnabled && (
                             <>
                                 <select className="fx-select" value={track.id} onChange={changeTrack} aria-label="Track">
-                                    <optgroup label="Built-in">
-                                        {BUILTIN_TRACKS.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === DEFAULT_TRACK_ID ? ' (default)' : ''}</option>)}
-                                    </optgroup>
-                                    {mine.length > 0 && (
-                                        <optgroup label="Yours">
-                                            {mine.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                                    {trackGroups(playlist).map((g) => (
+                                        <optgroup key={g.key} label={g.label}>
+                                            {g.tracks.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === DEFAULT_TRACK_ID ? ' (default)' : ''}</option>)}
                                         </optgroup>
-                                    )}
+                                    ))}
                                 </select>
                                 <p className="fx-music-blurb">
                                     {track.blurb || 'Your own file, kept on this computer.'}

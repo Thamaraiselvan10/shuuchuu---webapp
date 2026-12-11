@@ -24,11 +24,15 @@ const toInput = (iso) => {
 
 /* ---------- One step ---------- */
 
-const StepRow = ({ step, members, linkedTask, onToggle, onUpdate, onDelete, onSend }) => {
+const StepRow = ({ step, members, shared, linkedTask, onToggle, onUpdate, onDelete, onSend }) => {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(step.title);
     const assignee = memberById(members, step.assignee_id);
+    const doneBy = shared && step.done ? memberById(members, step.done_by ?? null) : null;
+    const partners = members.filter(m => !m.isMe);
+    const assignValue = step.assignee_id == null ? '__me' : step.assignee_id === '' ? '__none' : step.assignee_id;
+    const assignTo = (v) => onUpdate(step, { assignee_id: v === '__me' ? null : v === '__none' ? '' : v });
     const done = Boolean(step.done);
 
     useEffect(() => { if (!editing) setDraft(step.title); }, [step.title, editing]);
@@ -76,6 +80,7 @@ const StepRow = ({ step, members, linkedTask, onToggle, onUpdate, onDelete, onSe
                     {step.title}
                 </button>
             )}
+            {doneBy && <span className="gl-doneby" data-testid="done-by">Done by {doneBy.isMe ? 'you' : doneBy.name}</span>}
 
             <div className="gl-step-meta">
                 {!done && (
@@ -97,10 +102,19 @@ const StepRow = ({ step, members, linkedTask, onToggle, onUpdate, onDelete, onSe
                     </>
                 )}
 
-                {/* Assignee slot: just you for now; a member picker in phase two. */}
-                <span className="gl-step-assignee" title={assignee ? `Assigned to ${assignee.isMe ? 'you' : assignee.name}. Assigning friends comes with team goals.` : 'Unassigned'}>
-                    <Avatar person={assignee} size={22} title="" />
-                </span>
+                {/* Assignee: on a shared goal a picker over the people in it (NULL = you, '' = nobody); otherwise just you. */}
+                {shared ? (
+                    <select className="gl-assign" aria-label={`Assign "${step.title}"`} value={assignValue} onChange={(e) => assignTo(e.target.value)}>
+                        <option value="__none">Nobody</option>
+                        <option value="__me">{members[0]?.name && members[0].name !== 'You' ? `${members[0].name} (you)` : 'You'}</option>
+                        {partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                        {assignee?.left && <option value={assignee.id}>{assignee.name}</option>}
+                    </select>
+                ) : (
+                    <span className="gl-step-assignee" title={assignee ? `Assigned to ${assignee.isMe ? 'you' : assignee.name}.` : 'Unassigned'}>
+                        <Avatar person={assignee} size={22} title="" />
+                    </span>
+                )}
 
                 {step.task_id ? (
                     <span className={`gl-in-tasks ${linkedTask?.status === 'completed' ? 'is-done' : ''}`} title="This step is in Tasks">
@@ -123,11 +137,12 @@ const StepRow = ({ step, members, linkedTask, onToggle, onUpdate, onDelete, onSe
 /* ---------- Milestone panel ---------- */
 
 const MilestonePanel = ({
-    phase, index, count, steps, members, tasksById,
+    phase, index, count, steps, members, shared = false, tasksById,
     onToggleStep, onAddStep, onUpdateStep, onDeleteStep, onReorderSteps, onSendStep,
     onEdit, onDelete, onMove, onFinish, onReopen,
 }) => {
     const [draft, setDraft] = useState('');
+    const [mineOnly, setMineOnly] = useState(false);
     const inputRef = useRef(null);
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -147,8 +162,11 @@ const MilestonePanel = ({
         inputRef.current?.focus();
     };
 
+    // "Assigned to you" (shared goals): NULL assignee = me. Reordering a filtered list would renumber only part of it, so it waits.
+    const shownSteps = shared && mineOnly ? steps.filter(s => s.assignee_id == null) : steps;
+
     const handleDragEnd = ({ active, over }) => {
-        if (!over || active.id === over.id) return;
+        if (!over || active.id === over.id || shownSteps !== steps) return;
         const from = steps.findIndex(s => s.id === active.id);
         const to = steps.findIndex(s => s.id === over.id);
         onReorderSteps(arrayMove(steps, from, to));
@@ -202,6 +220,11 @@ const MilestonePanel = ({
 
             <div className="gl-ms-stepshead">
                 <span className="tk-eyebrow">Steps</span>
+                {shared && (
+                    <button type="button" className={`gl-chip gl-mine ${mineOnly ? 'is-on' : ''}`} aria-pressed={mineOnly} onClick={() => setMineOnly(v => !v)}>
+                        Assigned to you
+                    </button>
+                )}
                 {steps.length > 0 && (
                     <span className="gl-ms-count">
                         {doneSteps}/{steps.length} done
@@ -210,6 +233,10 @@ const MilestonePanel = ({
                 )}
             </div>
 
+            {shared && mineOnly && shownSteps.length === 0 && steps.length > 0 && (
+                <p className="gl-ms-empty" data-testid="mine-empty">Nothing in this milestone is assigned to you.</p>
+            )}
+
             {steps.length === 0 && (
                 <p className="gl-ms-empty">
                     What's the smallest next action? Something you could do in one sitting.
@@ -217,13 +244,14 @@ const MilestonePanel = ({
             )}
 
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                <SortableContext items={steps.map(s => s.id)} strategy={verticalListSortingStrategy}>
+                <SortableContext items={shownSteps.map(s => s.id)} strategy={verticalListSortingStrategy}>
                     <ul className="gl-steps">
-                        {steps.map(s => (
+                        {shownSteps.map(s => (
                             <StepRow
                                 key={s.id}
                                 step={s}
                                 members={members}
+                                shared={shared}
                                 linkedTask={s.task_id ? tasksById[s.task_id] : null}
                                 onToggle={onToggleStep}
                                 onUpdate={onUpdateStep}

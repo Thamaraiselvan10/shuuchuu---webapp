@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { habitService } from '../services/habitService';
+import { social, socialAvailable, onSocialChanged } from '../platform';
 import { habitStats } from '../utils/habitInsights';
 
 const HabitsContext = createContext();
@@ -32,6 +33,9 @@ export const HabitsProvider = ({ children }) => {
 
     useEffect(() => { refreshHabits(); }, [refreshHabits]);
 
+    // SOC-8: the main process unlinks a habit when its buddy group ends or I leave; reload so the screen follows.
+    useEffect(() => onSocialChanged((p) => { if ((p?.parts || []).includes('habits')) refreshHabits(); }), [refreshHabits]);
+
     // Recompute "today" after midnight.
     useEffect(() => {
         const t = setInterval(() => {
@@ -55,6 +59,17 @@ export const HabitsProvider = ({ children }) => {
 
     const habits = useMemo(() => allHabits.filter(h => h.status === 'active'), [allHabits]);
 
+    // SOC-8: a check-in on a buddy habit is published soon after (the main process diffs my logs; nothing else leaves this PC).
+    const rowsRef = useRef(rows);
+    rowsRef.current = rows;
+    const nudgeTimer = useRef(null);
+    const nudgeBuddies = () => {
+        if (!socialAvailable() || !rowsRef.current.some(h => h.shared_habit_id)) return;
+        clearTimeout(nudgeTimer.current);
+        nudgeTimer.current = setTimeout(() => { social.refresh(); }, 1500);
+    };
+    useEffect(() => () => clearTimeout(nudgeTimer.current), []);
+
     const run = async (fn) => {
         try {
             await fn();
@@ -62,6 +77,7 @@ export const HabitsProvider = ({ children }) => {
             await refreshHabits();
         }
     };
+    const runLog = async (fn) => { await run(fn); nudgeBuddies(); };
 
     const createHabit = async (data) => {
         let id;
@@ -70,10 +86,10 @@ export const HabitsProvider = ({ children }) => {
     };
     const updateHabit = (id, updates) => run(() => habitService.update(id, updates));
     const deleteHabit = (id) => run(() => habitService.delete(id));
-    const setHabitLog = (id, date, kind) => run(() => habitService.setLog(id, date, kind));
-    const toggleHabitLog = (id, date = new Date()) => run(() => habitService.toggleLog(id, date));
+    const setHabitLog = (id, date, kind) => runLog(() => habitService.setLog(id, date, kind));
+    const toggleHabitLog = (id, date = new Date()) => runLog(() => habitService.toggleLog(id, date));
     const pauseHabit = (id) => run(() => habitService.pause(id));
-    const resumeHabit = (habit) => run(() => habitService.resume(habit));
+    const resumeHabit = (habit) => runLog(() => habitService.resume(habit));
     const archiveHabit = (id) => run(() => habitService.update(id, { status: 'archived' }));
     const unarchiveHabit = (id) => run(() => habitService.update(id, { status: 'active', paused_at: null }));
 

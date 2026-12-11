@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Upload, Trash2, Music, Waves, KeyRound } from 'lucide-react';
+import { Check, Upload, Trash2, Music, Waves, KeyRound, Headphones } from 'lucide-react';
 import { ACCENTS, readable, isHex } from '../../data/themes';
 import { play as playSound } from '../../services/sound';
-import { allTracks, isBuiltinId } from '../../utils/focusMusic';
+import { trackGroups, isBuiltinId } from '../../utils/focusMusic';
 
 /* Small, reusable setting controls (Settings page). Prefix: st-. */
 
@@ -161,20 +161,29 @@ export const MusicBlock = ({ playlist = [], current, onPick, onAdd, onRemove, no
                 <Upload size={14} /> Add an MP3 <span className="st-hint">(up to 5 MB)</span>
             </label>
             <ul className="st-tracks" role="radiogroup" aria-label="Focus sound">
-                {allTracks(playlist).map(t => {
-                    const builtin = isBuiltinId(t.id);
-                    return (
-                        <li key={t.id}>
-                            <button type="button" role="radio" aria-checked={current?.id === t.id} className="st-track-pick" onClick={() => onPick(t)}>
-                                {builtin ? <Waves size={14} aria-hidden="true" /> : <Music size={14} aria-hidden="true" />}
-                                <span className="st-track-name">{t.name}</span>
-                                {builtin && <span className="st-track-blurb">{t.blurb}</span>}
-                            </button>
-                            <em>{builtin ? 'Built-in' : 'Yours'}</em>
-                            {!builtin && <button type="button" className="tk-icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.name}`}><Trash2 size={14} /></button>}
+                {trackGroups(playlist).map(g => (
+                    <React.Fragment key={g.key}>
+                        <li role="presentation" className="st-track-group">
+                            {g.key === 'lofi' ? <Headphones size={13} aria-hidden="true" /> : g.key === 'ambient' ? <Waves size={13} aria-hidden="true" /> : <Music size={13} aria-hidden="true" />}
+                            {g.label}
                         </li>
-                    );
-                })}
+                        {g.tracks.map(t => {
+                            const builtin = isBuiltinId(t.id);
+                            const Icon = g.key === 'lofi' ? Headphones : builtin ? Waves : Music;
+                            return (
+                                <li key={t.id}>
+                                    <button type="button" role="radio" aria-checked={current?.id === t.id} className="st-track-pick" onClick={() => onPick(t)}>
+                                        <Icon size={14} aria-hidden="true" />
+                                        <span className="st-track-name">{t.name}</span>
+                                        {builtin && <span className="st-track-blurb">{t.blurb}</span>}
+                                    </button>
+                                    <em>{builtin ? 'Built-in' : 'Yours'}</em>
+                                    {!builtin && <button type="button" className="tk-icon-btn" onClick={() => onRemove(t.id)} aria-label={`Remove ${t.name}`}><Trash2 size={14} /></button>}
+                                </li>
+                            );
+                        })}
+                    </React.Fragment>
+                ))}
             </ul>
         </div>
     );

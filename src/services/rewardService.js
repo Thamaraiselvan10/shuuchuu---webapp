@@ -145,8 +145,8 @@ const computeStats = async (activity, freezes, closedDays) => {
     const a = activity || await loadActivity();
     const [habits, goals, steps, diary, wellness, restarts, notes, events, plants, room, openSteps] = await Promise.all([
         dbQuery('SELECT * FROM habits'),
-        dbQuery('SELECT status FROM goals'),
-        dbQuery('SELECT done_at FROM goal_steps WHERE done = 1'),
+        dbQuery('SELECT status FROM goals WHERE shared_id IS NULL'), // SOC-10: shared goals never count toward goal badges and quests
+        dbQuery('SELECT done_at FROM goal_steps WHERE done = 1 AND done_by IS NULL'),
         dbQuery('SELECT DISTINCT entry_date FROM diary_entries WHERE entry_date IS NOT NULL'),
         dbQuery('SELECT kind, seconds, created_at FROM wellness_log'),
         dbQuery("SELECT COUNT(*) AS n FROM reward_ledger WHERE source = 'restart'"),

@@ -4,6 +4,7 @@ import { Sparkles, Users, User, X, Plus } from 'lucide-react';
 import Modal from '../Modal';
 import DateTimePicker from '../DateTimePicker';
 import { GOAL_COLORS, GOAL_EMOJIS, HORIZONS } from '../../utils/goalInsights';
+import { useGrove } from '../../context/GroveContext';
 
 /*
  * New goal in three short steps (What -> Why & when -> First milestones).
@@ -23,6 +24,11 @@ const STEPS_EDIT = ['What', 'Why & when'];
 
 const GoalWizard = ({ isOpen, onClose, onSave, initialData = null, areas = [] }) => {
     const editing = Boolean(initialData);
+    const grove = useGrove();
+    // SOC-10: "With friends" only exists when Grove is on and set up; it needs the network to start (everything else works offline).
+    const groveReady = grove.available && grove.enabled && Boolean(grove.me);
+    const offline = grove.status.state === 'offline';
+    const [withFriends, setWithFriends] = useState(false);
     const steps = editing ? STEPS_EDIT : STEPS_NEW;
 
     const [step, setStep] = useState(0);
@@ -51,6 +57,7 @@ const GoalWizard = ({ isOpen, onClose, onSave, initialData = null, areas = [] })
         setHorizon(null);
         setMilestones([]);
         setMsDraft('');
+        setWithFriends(false);
     }, [isOpen, initialData]);
 
     useEffect(() => {
@@ -93,7 +100,7 @@ const GoalWizard = ({ isOpen, onClose, onSave, initialData = null, areas = [] })
                 category: area.trim(),
                 why: why.trim(),
                 deadline: date ? new Date(`${date}T12:00:00`).toISOString() : null,
-            }, editing ? [] : pending);
+            }, editing ? [] : pending, { withFriends: !editing && groveReady && !offline && withFriends });
             onClose();
         } finally {
             setSaving(false);
@@ -160,15 +167,22 @@ const GoalWizard = ({ isOpen, onClose, onSave, initialData = null, areas = [] })
                             </div>
                         </div>
 
-                        <div className="gl-field">
-                            <span className="gl-label">Who's in it</span>
-                            <div className="gl-seg" role="radiogroup" aria-label="Who's in it">
-                                <button type="button" role="radio" aria-checked="true" className="gl-seg-btn is-on"><User size={14} /> Just me</button>
-                                <button type="button" role="radio" aria-checked="false" className="gl-seg-btn" disabled title="Team goals arrive with sync in phase two">
-                                    <Users size={14} /> With friends <span className="gl-soon">Soon</span>
-                                </button>
+                        {groveReady && !editing && (
+                            <div className="gl-field">
+                                <span className="gl-label">Who's in it</span>
+                                <div className="gl-seg" role="radiogroup" aria-label="Who's in it">
+                                    <button type="button" role="radio" aria-checked={!withFriends} className={`gl-seg-btn ${!withFriends ? 'is-on' : ''}`} onClick={() => setWithFriends(false)}><User size={14} /> Just me</button>
+                                    <button
+                                        type="button" role="radio" aria-checked={withFriends} className={`gl-seg-btn ${withFriends ? 'is-on' : ''}`}
+                                        disabled={offline} title={offline ? "You're offline. Sharing needs the network." : undefined}
+                                        onClick={() => setWithFriends(true)}
+                                    >
+                                        <Users size={14} /> With friends
+                                    </button>
+                                </div>
+                                {withFriends && <p className="gl-hint">After you create it, you pick the friends to invite. Milestones, steps, "why" and the logbook are visible to them. Your notes, tasks and uploaded cover stay on this PC.</p>}
                             </div>
-                        </div>
+                        )}
 
                         <div className="gl-field">
                             <span className="gl-label">Area <em>(optional)</em></span>

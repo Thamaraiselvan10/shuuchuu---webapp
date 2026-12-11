@@ -12,6 +12,7 @@ import { useToast } from '../context/ToastContext';
 import { useAccount } from '../context/AccountContext';
 import { DEFAULT_ACCENT } from '../data/themes';
 import { getLaunchAtLogin, setLaunchAtLogin } from '../platform';
+import { useGrove } from '../context/GroveContext';
 import { GROUPS, buildRows } from '../components/settings/settingsRows';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
@@ -68,10 +69,11 @@ const Settings = () => {
     const onLaunch = useCallback(async (enabled) => setLaunch(await setLaunchAtLogin(enabled)), []);
 
     const { status: account } = useAccount();
+    const grove = useGrove();
     const rows = useMemo(() => buildRows({
         settings, updateSettings, theme, setTheme, accent, setAccent, customAccent, notify: showToast, navigate,
-        setDuration, launch, onLaunch, addTrack, removeTrack, account,
-    }), [account, settings, updateSettings, theme, setTheme, accent, setAccent, customAccent, showToast, navigate, setDuration, launch, onLaunch, addTrack, removeTrack]);
+        setDuration, launch, onLaunch, addTrack, removeTrack, account, grove,
+    }), [account, grove, settings, updateSettings, theme, setTheme, accent, setAccent, customAccent, showToast, navigate, setDuration, launch, onLaunch, addTrack, removeTrack]);
 
     // /settings?row=<id> (from the command palette, NAV-2): open that row's group, scroll to it, flash it once.
     useEffect(() => {
@@ -166,7 +168,7 @@ const Settings = () => {
                 </button>
 
                 <ul className="st-groups">
-                    {GROUPS.map(g => {
+                    {GROUPS.filter(g => g.id !== 'grove' || grove.available).map(g => {
                         const Icon = g.icon;
                         return (
                             <li key={g.id}>

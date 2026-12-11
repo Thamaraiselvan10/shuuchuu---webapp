@@ -21,6 +21,8 @@
  * element.volume (never routed through WebAudio). Music has its own switch (Settings > Focus >
  * Focus music), so it ignores Settings > Sound, quiet hours and the focus-session rule. The idle
  * timer in play() never suspends the context while music is playing or paused.
+ * The lo-fi beats (FOCUS-10, services/lofiEngine.js) are built by soundscapes.js on this same context;
+ * renderSoundscapeBuffer(id, secs) renders any built-in offline (no speakers) for loudness checks.
  */
 import { SOUNDS, VOICES, DEFAULT_SOUND_CATEGORIES, noteFreq } from '../data/soundKit';
 import { buildSoundscape } from './soundscapes';
@@ -419,6 +421,22 @@ export const renderSoundBuffer = (name, { volume = 0.8 } = {}) => {
     return off.startRendering();
 };
 
+/**
+ * Render a built-in focus sound to an AudioBuffer (FOCUS-10, for tests and calibration): the same recipe and
+ * a music bus like the live one (gain, then compressor -6 dB / 4:1; `raw` skips the compressor). Lo-fi tracks start after their intro
+ * (opts.startBar, default 2) so a short render holds the full groove.
+ */
+export const renderSoundscapeBuffer = (id, secs = 12, { startBar = 2, rate = 44100, raw = false } = {}) => {
+    const off = new OfflineAudioContext(2, Math.ceil(rate * secs), rate);
+    const gain = off.createGain();
+    const comp = off.createDynamicsCompressor();
+    comp.threshold.value = -6; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.3;
+    if (raw) gain.connect(off.destination); // before the bus compressor (the true level of the recipe)
+    else { gain.connect(comp); comp.connect(off.destination); }
+    buildSoundscape(off, id, gain, { makeImpulse, renderSecs: secs, startBar });
+    return off.startRendering();
+};
+
 /** 16-bit PCM WAV bytes for an AudioBuffer. */
 export const bufferToWav = (buf) => {
     const ch = buf.numberOfChannels;
@@ -441,4 +459,4 @@ export const bufferToWav = (buf) => {
     return new Uint8Array(out.buffer);
 };
 
-export default { play, configureSound, musicPlay, musicPause, musicStop, musicSetVolume, musicState, onMusicState };
+export default { play, configureSound, renderSoundscapeBuffer, renderSoundBuffer, musicPlay, musicPause, musicStop, musicSetVolume, musicState, onMusicState };

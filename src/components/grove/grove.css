@@ -1,0 +1,134 @@
+/* Grove (SOC-3). Prefix gv-. Uses the app's tokens; no scrollbar rules here (UI-6). */
+
+.gv-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card-bg); border: 1px solid var(--gl-line); min-width: 0; }
+.gv-label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.gv-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gv-error { margin: 0; font-size: 13px; color: var(--danger); }
+.gv-note { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 12.75px; line-height: 1.5; color: var(--text-muted); }
+.gv-note svg { flex: none; margin-top: 3px; }
+
+.gv-face {
+    flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%;
+    background: rgba(var(--primary-rgb), 0.16); color: var(--primary-color); font-weight: 800; letter-spacing: 0.02em;
+}
+.gv-face img, .gv-face .pf-mc-wrap { width: 100%; height: 100%; object-fit: cover; }
+
+.gv-mycard { flex-direction: row; align-items: center; gap: 14px; }
+.gv-mycard-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gv-mycard-main strong { font-size: 15px; color: var(--text-color); }
+.gv-mycard-main span { font-size: 12.75px; line-height: 1.5; color: var(--text-muted); }
+
+.gv-code { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.gv-code-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 240px; }
+.gv-code-text code {
+    align-self: flex-start; padding: 6px 14px; border-radius: 10px; background: var(--gl-hover); color: var(--text-color);
+    font-family: var(--font-mono); font-size: 20px; font-weight: 700; letter-spacing: 0.1em; user-select: all;
+}
+.gv-code-text p { margin: 0; font-size: 12.75px; line-height: 1.5; color: var(--text-muted); max-width: 52ch; }
+.gv-code-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.gv-start-head { display: flex; align-items: center; gap: 14px; }
+.gv-start-head div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gv-start-head strong { font-size: 15px; color: var(--text-color); }
+.gv-start-head span { font-size: 12.75px; line-height: 1.5; color: var(--text-muted); }
+.gv-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+.gv-field .tk-input { max-width: 340px; }
+
+/* Profile "With friends" */
+.gv-signedout { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.gv-signedout p { margin: 0; max-width: 58ch; font-size: 14px; line-height: 1.6; color: var(--text-muted); }
+.gv-profile { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.gv-profile-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.gv-open { align-self: flex-start; }
+@media (max-width: 900px) { .gv-profile { grid-template-columns: 1fr; } }
+
+/* Settings > Grove */
+.gv-visibility { display: flex; flex-direction: column; gap: 8px; }
+.gv-visibility label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-color); cursor: pointer; }
+.gv-visibility input { accent-color: var(--primary-color); }
+.gv-visibility small { color: var(--text-muted); }
+
+/* Grove page (SOC-4) */
+.gv-page { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-gradient); }
+.gv-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 30px 56px; }
+.gv-wrap { width: 100%; max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.gv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.gv-head h1 { margin: 0; font-size: 22px; color: var(--text-color); }
+.gv-back { align-self: flex-start; }
+.gv-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.gv-tab { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--gl-line); background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.gv-tab:hover { background: var(--gl-hover); color: var(--text-color); }
+.gv-tab.is-on { background: rgba(var(--primary-rgb), 0.16); border-color: transparent; color: var(--primary-color); }
+.gv-tab:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.gv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.gv-search { max-width: 260px; }
+.gv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gv-person { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--gl-line); }
+.gv-person-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.gv-person-open:hover { background: var(--gl-hover); }
+.gv-person-open:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.gv-person-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.gv-person-main strong { font-size: 14.5px; color: var(--text-color); display: flex; align-items: center; gap: 8px; }
+.gv-person-main span { font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gv-person-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gv-chip { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--gl-hover); color: var(--text-muted); }
+.gv-week { display: inline-flex; gap: 3px; }
+.gv-week i { width: 8px; height: 8px; border-radius: 50%; background: var(--gl-line-strong); }
+.gv-week i.is-on { background: var(--primary-color); }
+.gv-empty { padding: 28px 16px; text-align: center; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
+.gv-add { display: flex; flex-direction: column; gap: 12px; }
+.gv-code-input { font-family: var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; max-width: none !important; }
+.gv-add-actions { justify-content: flex-end; }
+.gv-result { flex-direction: row; align-items: center; gap: 12px; }
+.gv-result-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gv-result-main strong { color: var(--text-color); }
+.gv-result-main span { font-size: 12.75px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+.gv-pcard-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.gv-pcard-id { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 4px; }
+.gv-pcard-id h2 { margin: 0; font-size: 20px; color: var(--text-color); }
+.gv-pcard-id p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+.gv-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.gv-facts div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--gl-hover); }
+.gv-facts dt { font-size: 11.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+.gv-facts dd { margin: 0; font-size: 15px; color: var(--text-color); }
+.gv-shared ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-color); font-size: 13.5px; }
+.gv-blocked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.gv-blocked li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-color); }
+.gv-blocked li span { flex: 1; }
+
+/* Leaves (SOC-7) */
+.gv-leaf { display: flex; flex-direction: column; gap: 14px; }
+.gv-leaf-words { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gv-leaf-done { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; color: var(--text-color); }
+.gv-snap-shelf { display: flex; flex-wrap: wrap; gap: 6px; }
+.gv-snap-shelf span { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--card-bg); border: 1px solid var(--gl-line); color: var(--text-color); }
+
+/* Habit buddies (SOC-8) */
+.gv-quiet { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+.gv-buddies { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.gv-buddy { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.gv-buddy-name { min-width: 56px; font-size: 13.5px; font-weight: 700; color: var(--text-color); }
+.gv-buddy.is-away .gv-buddy-name { color: var(--text-muted); font-weight: 600; }
+.gv-dots { display: inline-flex; gap: 3px; align-items: center; }
+.gv-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gl-line); display: inline-block; }
+.gv-dot.is-done { background: var(--primary-color); }
+.gv-dot.is-more { background: var(--primary-color); box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.28); }
+.gv-dot.is-rest { background: transparent; border: 1.5px solid var(--primary-color); }
+.gv-today { font-size: 12px; color: var(--text-muted); }
+.gv-together { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--text-color); }
+.hb-partner { display: flex; flex-direction: column; gap: 6px; }
+
+/* Buddy faces beside a habit row */
+.hb-buddies { display: inline-flex; align-items: center; }
+.hb-buddy { position: relative; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card-bg); }
+.hb-buddy:first-child { margin-left: 0; }
+.hb-buddy.is-today::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--primary-color); box-shadow: 0 0 0 1.5px var(--card-bg); }
+
+.gv-invite { display: flex; flex-direction: column; gap: 12px; }
+.gv-invite-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.gv-invite-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; cursor: pointer; font-size: 14px; color: var(--text-color); }
+.gv-invite-row:hover { background: var(--gl-hover); }
+.gv-invite-row input { accent-color: var(--primary-color); }
+
+.hb-invite-banner { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin-bottom: 12px; border-radius: 12px; background: rgba(var(--primary-rgb), 0.08); font-size: 13.5px; line-height: 1.5; color: var(--text-color); }
+.hb-invite-banner .gl-input { max-width: 100%; }

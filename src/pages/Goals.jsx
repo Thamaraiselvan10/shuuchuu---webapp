@@ -9,6 +9,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import GoalCard from '../components/goals/GoalCard';
 import GoalTimeline from '../components/goals/GoalTimeline';
 import GoalWizard from '../components/goals/GoalWizard';
+import { social } from '../platform';
 import { ACTIVE_SOFT_LIMIT, goalStatus, nextStepByGoal } from '../utils/goalInsights';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
@@ -96,13 +97,25 @@ const Goals = () => {
 
     const open = (goal) => navigate(`/goals/${goal.id}`);
 
-    const handleCreate = async (data, firstMilestones) => {
+    const handleCreate = async (data, firstMilestones, { withFriends = false } = {}) => {
         const goal = await addGoal({ ...data, status: 'active' });
         for (let i = 0; i < firstMilestones.length; i++) {
             await addPhase({ goal_id: goal.id, title: firstMilestones[i], order_index: i });
         }
         await refreshGoals();
         setTab('active');
+        // SOC-10 "With friends": share it right away (new ids), then the goal opens with the invite sheet. If sharing fails the goal is still here, personal.
+        if (withFriends) {
+            const out = await social.shareGoal(goal.id);
+            if (out?.ok) {
+                await refreshGoals();
+                navigate(`/goals/${out.goalId}`, { replace: false, state: { invite: true } });
+                return;
+            }
+            showToast(`Goal created, but it is not shared yet. ${out?.error?.message || 'Try again from the goal.'}`, 'info');
+            navigate(`/goals/${goal.id}`);
+            return;
+        }
         showToast('Goal created. Add the first small step when you are ready.', 'success');
         navigate(`/goals/${goal.id}`);
     };

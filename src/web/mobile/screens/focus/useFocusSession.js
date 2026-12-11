@@ -13,7 +13,7 @@ import { sessionService } from '../../../../services/sessionService';
 import { noteService, textToHtml } from '../../../../services/noteService';
 import { notifyNotesChanged } from '../../../../platform';
 import useMusicState from '../../../../hooks/useMusicState';
-import { DEFAULT_TRACK_ID, userTracks, allTracks, resolveTrack, trackRef } from '../../../../utils/focusMusic';
+import { DEFAULT_TRACK_ID, trackGroups, allTracks, resolveTrack, trackRef } from '../../../../utils/focusMusic';
 import { remainingFraction, durationForTask, clamp, formatClock, DIAL_MIN, DIAL_MAX } from '../../../../utils/focusMath';
 
 export const PRESETS = [15, 25, 45, 60, 90];
@@ -69,7 +69,7 @@ export function useFocusSession() {
     const { isMusicEnabled, playlist, currentTrack } = settings;
     const music = useMusicState();
     const track = resolveTrack(currentTrack, playlist);
-    const mine = userTracks(playlist);
+    const groups = trackGroups(playlist);
     const tracks = allTracks(playlist);
     const musicVolume = settings.musicVolume ?? 0.5;
     const musicNow = music.state === 'playing' ? 'Playing' : music.state === 'paused' ? 'Paused' : music.state === 'error' ? "Can't play this file" : 'Starts with your session';
@@ -210,7 +210,7 @@ export function useFocusSession() {
 
     return {
         ...timer, tasks, settings, isMusicEnabled, playlist, currentTrack,
-        music, track, mine, tracks, musicVolume, musicNow, setMusicVolume, DEFAULT_TRACK_ID,
+        music, track, groups, tracks, musicVolume, musicNow, setMusicVolume, DEFAULT_TRACK_ID,
         showRules, setShowRules, taskMinutes, sessionsToday, flash,
         isFocus, active, task, linkTask, chooseType, confirmSwitch, confirmStart,
         parkToTask, parkAllToNotes, addParked, toggleMusic, changeTrack,

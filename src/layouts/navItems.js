@@ -1,5 +1,5 @@
 import {
-    CheckSquare, Clock, Calendar, Target, Repeat, FileText, BookOpen, Heart, Trophy, Puzzle, Sun, Sunrise, Sunset, Moon, Settings, User,
+    CheckSquare, Clock, Calendar, Target, Repeat, FileText, BookOpen, Heart, Trophy, Puzzle, Sun, Sunrise, Sunset, Moon, Settings, User, Trees,
 } from 'lucide-react';
 
 /*
@@ -47,6 +47,7 @@ export const GROUPS = [
 
 export const FOOTER_ITEMS = {
     profile: { id: 'profile', label: 'Profile', to: '/profile', icon: User },
+    grove: { id: 'grove', label: 'Grove', to: '/grove', icon: Trees },
     settings: { id: 'settings', label: 'Settings', to: '/settings', icon: Settings },
     momentum: { id: 'momentum-footer', label: 'Momentum', to: '/momentum' },
 };

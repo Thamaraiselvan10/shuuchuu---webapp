@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startOfWeek, format, getDay, addDays } from 'date-fns';
 import { Plus, BookOpen, ChevronDown, Play, RotateCcw, X } from 'lucide-react';
 import { useHabits } from '../context/HabitsContext';
 import { useToast } from '../context/ToastContext';
 import { useCelebration } from '../context/CelebrationContext';
 import { useSettings } from '../context/SettingsContext';
+import { useGrove } from '../context/GroveContext';
+import { useBuddies, partnersOf } from '../components/grove/useBuddies';
+import { social } from '../platform';
 import HabitRow from '../components/habits/HabitRow';
 import HabitBuilder from '../components/habits/HabitBuilder';
 import { HabitIdeasRow, HabitIdeaReader } from '../components/habits/HabitIdeas';
@@ -68,9 +71,16 @@ const Habits = () => {
     const { triggerCelebration } = useCelebration();
     const { settings } = useSettings() || {};
     const {
-        habits, allHabits, loading, createHabit, updateHabit, setHabitLog,
-        pauseHabit, resumeHabit, unarchiveHabit,
+        habits, allHabits, loading, createHabit, updateHabit, deleteHabit, setHabitLog,
+        pauseHabit, resumeHabit, unarchiveHabit, refreshHabits,
     } = useHabits();
+    const grove = useGrove();
+    const [params, setParams] = useSearchParams();
+    // SOC-8: partner faces on rows come from the main process cache (works offline).
+    const buddyData = useBuddies(useMemo(() => allHabits.map(h => h.shared_habit_id), [allHabits]));
+    // SOC-8: "?invite=<itemId>" (from the bell) opens the builder prefilled from that invite.
+    const inviteId = params.get('invite');
+    const invite = useMemo(() => (inviteId ? grove.inbox.find(i => i.kind === 'invite' && i.itemId === inviteId && i.itemKind === 'habit') || null : null), [inviteId, grove.inbox]);
 
     const [builder, setBuilder] = useState({ open: false, data: null });
     const [introOpen, setIntroOpen] = useState(false);
@@ -177,7 +187,33 @@ const Habits = () => {
         showToast(`${h.title} paused. Its history is kept.`, 'info', { action: { label: 'Undo', onClick: () => resumeHabit({ ...h, paused_at: null }) } });
     };
 
+    const closeInvite = () => setParams((p) => { const n = new URLSearchParams(p); n.delete('invite'); return n; }, { replace: true });
+
+    // The invite is gone (answered elsewhere or ended): say so once and tidy the address.
+    useEffect(() => {
+        if (inviteId && grove.inboxLoaded && !invite) { showToast('That invite is no longer there.', 'info'); closeInvite(); }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [inviteId, grove.inboxLoaded, invite]);
+
+    // Accepting makes my own habit (my cue, my place, my identity) and links it; if the cloud says no, nothing is left behind.
+    const acceptInvite = async (data, linkId = null) => {
+        let id = linkId;
+        if (!id) id = await createHabit(data);
+        const out = await social.respondInvite(invite.itemId, true, id);
+        if (!out?.ok) {
+            if (!linkId) await deleteHabit(id);
+            showToast(out?.error?.message || 'Could not join. Try again in a moment.', 'error');
+            return false;
+        }
+        await refreshHabits();
+        showToast(`You're growing this with ${invite.from?.name || 'your friend'} now.`, 'success');
+        closeInvite();
+        return true;
+    };
+    const declineInvite = async () => { await grove.declineInvite(invite); closeInvite(); };
+
     const saveHabit = async (data) => {
+        if (invite && !builder.data) return acceptInvite(data);
         if (builder.data) {
             await updateHabit(builder.data.id, data);
             showToast('Habit updated', 'success');
@@ -308,6 +344,7 @@ const Habits = () => {
                                             onClear={clear}
                                             onOpen={open}
                                             onPause={pause}
+                                            buddies={partnersOf(buddyData[h.shared_habit_id])}
                                         />
                                     ))}
                                 </ul>
@@ -354,11 +391,14 @@ const Habits = () => {
             </div>
 
             <HabitBuilder
-                isOpen={builder.open}
+                isOpen={builder.open || Boolean(invite)}
                 initialData={builder.data}
+                invite={builder.open ? null : invite}
                 otherHabits={allHabits}
-                onClose={() => setBuilder({ open: false, data: null })}
+                onClose={() => { if (invite && !builder.open) closeInvite(); else setBuilder({ open: false, data: null }); }}
                 onSave={saveHabit}
+                onLinkExisting={(habitId) => acceptInvite(null, habitId)}
+                onDeclineInvite={declineInvite}
                 onOpenIntro={() => openIntro(0)}
             />
             <HabitIdeaReader isOpen={introOpen} start={introStart} onClose={closeIntro} onBuild={() => { closeIntro(); if (!builder.open) setBuilder({ open: true, data: null }); }} />

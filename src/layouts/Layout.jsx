@@ -9,6 +9,7 @@ import SessionEnd from '../components/focus/SessionEnd';
 import { useArrivalOpen } from '../hooks/useArrivalOpen';
 import { useOnboardingOpen } from '../hooks/useOnboardingOpen';
 import { useSyncBridge } from '../hooks/useSyncBridge';
+import { useSocialBridge } from '../hooks/useSocialBridge';
 import { play as playSound, musicPlay, musicPause, musicStop, musicSetVolume } from '../services/sound';
 import { resolveTrack, userTracks, nextUserTrack, trackRef } from '../utils/focusMusic';
 
@@ -20,6 +21,10 @@ import { useGoals } from '../context/GoalsContext';
 import { useHabits } from '../context/HabitsContext';
 
 import { useSettings } from '../context/SettingsContext';
+import { useGrove } from '../context/GroveContext';
+import { sendNativeNotification } from '../platform';
+import { isQuietNow } from '../utils/quietHours';
+import { groveLine } from './HeaderMenus';
 import useKeyboardShortcuts from '../hooks/useKeyboardShortcuts'
 ;
 import { startNotificationService, stopNotificationService, requestNotificationPermission } from '../services/NotificationService';
@@ -35,9 +40,10 @@ const Layout = () => {
     const navigate = useNavigate();
     const { timeLeft, mode, setMode, lastSession, sessionType } = useTimerContext();
     const { tasks } = useTasks();
-    const { goals } = useGoals();
+    const { goals, refreshGoals } = useGoals();
     const { habits } = useHabits();
     const { settings, updateSettings } = useSettings();
+    const grove = useGrove();
 
     // Sync Google Profile to Local Profile: DISABLED by user request
     // User wants to keep local profile separate from Google Auth.
@@ -138,6 +144,36 @@ const Layout = () => {
         setTaskNotifications(formattedTasks);
     }, [tasks, settings.taskNotificationMinutes, settings.notificationsEnabled]);
 
+    // Grove in the bell (SOC-5): requests, news, invites and leaves. The bell does not shake during a focus session or quiet hours.
+    const groveOn = grove.available && grove.enabled && Boolean(grove.me);
+    const groveCalm = (mode === 'running' && sessionType === 'focus') || isQuietNow(settings.notifications?.quiet);
+    const groveBell = useMemo(() => (groveOn ? {
+        items: grove.inbox,
+        offline: grove.status.state === 'offline',
+        busy: grove.busy,
+        onRespond: (item, accept) => grove.respondTo({ userId: item.userId, name: item.name }, accept),
+        // SOC-8: accepting a habit invite opens the prefilled builder on Habits; other rows open Grove.
+        onOpen: (item) => navigate(item?.kind === 'invite' && item.itemKind === 'habit' ? `/habits?invite=${encodeURIComponent(item.itemId)}` : '/grove'),
+        onDecline: (item) => grove.declineInvite(item),
+        // SOC-10: joining a shared goal from the bell opens it once it has arrived on this PC
+        onAccept: async (item) => { const out = await grove.acceptGoalInvite(item); if (out?.ok) { await refreshGoals(); navigate(`/goals/${item.itemId}`); } },
+        onDismiss: (item) => grove.dismissInbox(item),
+    } : null), [groveOn, grove.inbox, grove.status.state, grove.busy, grove.respondTo, grove.declineInvite, grove.acceptGoalInvite, grove.dismissInbox, navigate, refreshGoals]);
+
+    // A native notice for a new request or invite, only when "Tell me on this PC" is on (quiet hours are applied by the platform layer).
+    // What was already waiting when the app opened is not announced.
+    const announced = useRef(null);
+    useEffect(() => {
+        if (!groveOn || !grove.inboxLoaded) { announced.current = null; return; }
+        const waiting = grove.inbox.filter(i => i.kind === 'request' || i.kind === 'invite');
+        if (announced.current === null) { announced.current = new Set(waiting.map(i => i.id)); return; }
+        for (const i of waiting) {
+            if (announced.current.has(i.id)) continue;
+            announced.current.add(i.id);
+            if (settings.grove?.nativeNotify === true) sendNativeNotification({ title: 'Shuuchuu Grove', body: groveLine(i), route: '/grove' });
+        }
+    }, [groveOn, grove.inboxLoaded, grove.inbox, settings.grove?.nativeNotify]);
+
     // Helper to add system notifications
     const addSystemNotification = (notif) => {
         const newNotif = {
@@ -161,6 +197,7 @@ const Layout = () => {
     const onFocusPage = location.pathname === '/focus';
     const arrivalOpen = useArrivalOpen();
     const onboardingOpen = useOnboardingOpen();
+    useSocialBridge(); // SOC-10: one-time notices about shared goals (removed, stopped sharing, new owner)
     const syncVersion = useSyncBridge(); // SYNC-1: reload after the cloud changed data, ask the first-sync question
     const [endView, setEndView] = useState(() => {
         const at = lastSession?.endedAt ? new Date(lastSession.endedAt).getTime() : 0;
@@ -340,6 +377,8 @@ const Layout = () => {
                         onClearMessages: () => setSystemNotifications([]),
                         onOpenTasks: () => navigate('/tasks'),
                         onOpenSettings: () => navigate('/settings'),
+                        grove: groveBell,
+                        calm: groveCalm,
                     }}
                 />
                 <div className="page-content" ref={pageRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}>

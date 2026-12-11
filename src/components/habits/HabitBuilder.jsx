@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, Sprout, RefreshCcw, BookOpen, Minus, Plus } from 'lucide-react';
 import Modal from '../Modal';
 import { useGoals } from '../../context/GoalsContext';
@@ -55,7 +55,20 @@ const fromHabit = (h) => ({
     timeLabel: h.cue_type === 'time' ? h.cue : '',
 });
 
-const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits = [], onOpenIntro }) => {
+/** SOC-8: an invite's look -> the form. Title, tiny version, schedule (and icon, color) come from the friend; cue, place and identity stay empty for this person. */
+const fromInvite = (inv) => {
+    const d = inv?.data || {};
+    const type = ['daily', 'weekdays', 'weekly'].includes(d.scheduleType) ? d.scheduleType : 'daily';
+    return {
+        ...empty,
+        emoji: d.emoji || '🌱', color: d.color || 'teal', title: inv?.title || '', tiny: d.tiny || inv?.title || '',
+        scheduleType: type,
+        days: type === 'weekdays' ? new Set(String(d.scheduleDays || '').split(',').filter(Boolean).map(Number)) : empty.days,
+        target: Number(d.weeklyTarget) || 3,
+    };
+};
+
+const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits = [], onOpenIntro, invite = null, onLinkExisting, onDeclineInvite }) => {
     const { goals } = useGoals();
     const editing = Boolean(initialData);
     const [path, setPath] = useState(null);     // null (start) | good | bad
@@ -64,13 +77,23 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
     const [urgeOther, setUrgeOther] = useState('');
     const [saving, setSaving] = useState(false);
     const [moreIdeas, setMoreIdeas] = useState(false);
+    const [linkId, setLinkId] = useState('');
+    const inviteRef = useRef(invite);
+    inviteRef.current = invite;
+    const inviteId = invite?.itemId || null;
 
     useEffect(() => {
         if (!isOpen) return;
         setSaving(false);
         setUrgeOther('');
         setMoreIdeas(false);
-        if (initialData) {
+        setLinkId('');
+        if (inviteRef.current && !initialData) {
+            // Accepting an invite: the friend's title, tiny version and schedule are filled in; the person sets their own cue, place and identity.
+            setF(fromInvite(inviteRef.current));
+            setPath('good');
+            setStep(2);
+        } else if (initialData) {
             setF(fromHabit(initialData));
             setPath(initialData.cue_type === 'urge' ? 'bad' : 'good');
             setStep(0);
@@ -79,7 +102,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
             setPath(null);
             setStep(0);
         }
-    }, [isOpen, initialData]);
+    }, [isOpen, initialData, inviteId]);
 
     const set = (patch) => setF(prev => ({ ...prev, ...patch }));
     const steps = path === 'bad' ? BAD_STEPS : GOOD_STEPS;
@@ -137,7 +160,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
         setSaving(true);
         const isBad = path === 'bad';
         try {
-            await onSave({
+            const res = await onSave({
                 title: f.title.trim(),
                 emoji: f.emoji,
                 color: f.color,
@@ -154,7 +177,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                 goal_id: f.goalId || null,
                 is_replacement: isBad ? 1 : 0,
             });
-            onClose();
+            if (res !== false) onClose(); // false = the caller says it did not work (an invite that could not be accepted): stay open
         } finally {
             setSaving(false);
         }
@@ -166,11 +189,33 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
         else save();
     };
 
-    const title = editing ? 'Edit habit' : path === 'bad' ? 'Break a bad habit' : 'New habit';
+    const title = editing ? 'Edit habit' : invite ? 'Join a habit buddy' : path === 'bad' ? 'Break a bad habit' : 'New habit';
+    const linkable = otherHabits.filter(h => h.status === 'active' && !h.shared_habit_id);
+    const joining = invite && !editing;
+    const link = async () => {
+        if (!linkId || saving) return;
+        setSaving(true);
+        try { if ((await onLinkExisting(linkId)) !== false) onClose(); } finally { setSaving(false); }
+    };
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="600px">
             <div className={`gl-wiz hb-builder gl-c-${f.color}`} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canSave) save(); }}>
+                {joining && (
+                    <div className="hb-invite-banner" data-testid="invite-banner">
+                        <span><strong>{invite.from?.name || 'A friend'}</strong> invited you to grow this together. Make it yours: set your own cue, place and identity. Friends see only your check-ins (done, did more, rest day).</span>
+                        {linkable.length > 0 && onLinkExisting && (
+                            <span className="gv-row">
+                                <select className="gl-input" value={linkId} onChange={(e) => setLinkId(e.target.value)} aria-label="Link one of my habits">
+                                    <option value="">Or link one of my habits…</option>
+                                    {linkable.map(h => <option key={h.id} value={h.id}>{h.title}</option>)}
+                                </select>
+                                <button type="button" className="tk-btn tk-btn-soft" disabled={!linkId || saving} onClick={link}>Link and join</button>
+                            </span>
+                        )}
+                        {onDeclineInvite && <span><button type="button" className="hb-link" onClick={onDeclineInvite}>Not now</button></span>}
+                    </div>
+                )}
                 {path === null ? (
                     <div className="gl-wiz-body">
                         <p className="gl-lead">What would you like to do?</p>
@@ -455,7 +500,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
 
                         <div className="gl-wiz-foot">
                             {!editing ? (
-                                <button type="button" className="tk-btn tk-btn-quiet" onClick={() => (step === 0 ? setPath(null) : setStep(step - 1))}>Back</button>
+                                <button type="button" className="tk-btn tk-btn-quiet" onClick={() => (step === 0 ? (joining ? onClose() : setPath(null)) : setStep(step - 1))}>Back</button>
                             ) : <span />}
                             <div className="gl-wiz-foot-right">
                                 {editing ? (
@@ -465,7 +510,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                                         {current === 'Identity' && !f.identity.trim() ? 'Skip' : 'Next'}
                                     </button>
                                 ) : (
-                                    <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" disabled={!canSave || saving} onClick={save}>Start this habit</button>
+                                    <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" disabled={!canSave || saving} onClick={save}>{joining ? 'Join this habit' : 'Start this habit'}</button>
                                 )}
                             </div>
                         </div>

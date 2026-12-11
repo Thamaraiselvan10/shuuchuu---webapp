@@ -22,6 +22,8 @@ export const decide = (db, tbl, remote, pending) => {
     const key = keyOf(db, tbl, remote);
     if (pending.has(`${tbl}|${keyText(db, tbl, key)}`)) return null;
     const local = db.getRow(tbl, key);
+    // SOC-9 guard: a row of a shared goal belongs to Grove. The personal cloud never overwrites or deletes it.
+    if (local && local.shared_id) return null;
     const rUp = remote.updated_at || '';
     if (remote.deleted_at) return local && (local.updated_at || '') <= rUp ? 'delete' : null;
     if (!local) return 'upsert';

@@ -22,8 +22,8 @@ export const profileService = {
             dbQuery('SELECT completed_at FROM task_completions'),
             dbQuery("SELECT day, completed_at FROM habit_logs WHERE kind IS NULL OR kind != 'skip'"),
             dbQuery('SELECT entry_date FROM diary_entries WHERE entry_date IS NOT NULL'),
-            dbQuery('SELECT done_at FROM goal_steps WHERE done = 1 AND done_at IS NOT NULL'),
-            dbQuery("SELECT COUNT(*) AS n FROM goals WHERE status IN ('achieved', 'completed')"),
+            dbQuery('SELECT done_at FROM goal_steps WHERE done = 1 AND done_by IS NULL AND done_at IS NOT NULL'),
+            dbQuery("SELECT COUNT(*) AS n FROM goals WHERE shared_id IS NULL AND status IN ('achieved', 'completed')"),
             dbQuery(`SELECT MIN(c) AS d FROM (
                 SELECT MIN(created_at) AS c FROM tasks UNION ALL SELECT MIN(created_at) FROM goals
                 UNION ALL SELECT MIN(created_at) FROM habits UNION ALL SELECT MIN(created_at) FROM notes)`),

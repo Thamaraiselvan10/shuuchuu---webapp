@@ -9,11 +9,14 @@
  *                        musicVolume does sync.
  *   aiEndpoint           address of the local AI server
  *   sidebar.pinned       how this window is laid out
+ *   grove.enabled        "Use Grove" is per PC: it starts or stops this PC's Grove engine (SOC-3)
+ *   grove.nativeNotify   Windows notices for Grove requests are a choice about this PC (SOC-3)
+ *                        (grove.visibility, what friends may see, does sync: every device then publishes the same card)
  * (Window size and mini-timer position are not in these settings at all; they live in the main process.)
  * Last write wins for the whole payload, by the time of the last local change.
  */
 export const DEVICE_ONLY_KEYS = ['shortcuts', 'playlist', 'currentTrack', 'aiEndpoint'];
-export const DEVICE_ONLY_NESTED = { notes: ['captureHotkey'], sidebar: ['pinned'] };
+export const DEVICE_ONLY_NESTED = { notes: ['captureHotkey'], sidebar: ['pinned'], grove: ['enabled', 'nativeNotify'] };
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 

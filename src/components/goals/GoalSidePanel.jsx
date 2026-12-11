@@ -1,7 +1,7 @@
 import React from 'react';
 import { format } from 'date-fns';
-import { UserPlus } from 'lucide-react';
-import { Avatar } from './people';
+import { LogOut, Share2, UserMinus, UserPlus } from 'lucide-react';
+import { Avatar, memberById } from './people';
 import { describeActivity, gradientCopy, timeAgo } from '../../utils/goalInsights';
 import { HabitGlyph } from '../SproutIcon';
 
@@ -16,7 +16,12 @@ const PACE_COPY = {
  * Right column of a goal: Progress (with pace), People, Logbook.
  * Logbook = progress principle: a visible record of small wins.
  */
-const GoalSidePanel = ({ progress, milestonesDone, milestonesTotal, stepsDone, stepsTotal, pace, members, activity, achieved, habits = [], onOpenHabit, onAddHabit, notes = [], onOpenNote, onNewNote }) => {
+const ROLE = { owner: 'Owner', member: 'Member', invited: 'Invited' };
+
+const GoalSidePanel = ({
+    progress, milestonesDone, milestonesTotal, stepsDone, stepsTotal, pace, members, activity, achieved, habits = [], onOpenHabit, onAddHabit, notes = [], onOpenNote, onNewNote,
+    sharing = null, // SOC-10: { shared, ready, offline, busy, amOwner, ended, room, cap, rows, onShare, onInvite, onLeave, onRemove, onStop } or null (personal, Grove off)
+}) => {
     const pct = Math.round(progress * 100);
     const paceInfo = pace ? PACE_COPY[pace.verdict] : null;
 
@@ -87,10 +92,22 @@ const GoalSidePanel = ({ progress, milestonesDone, milestonesTotal, stepsDone, s
                 {onNewNote && <button type="button" className="tk-btn tk-btn-ghost gl-invite" onClick={onNewNote}>New note for this goal</button>}
             </section>
 
-            <section className="gl-panel">
+            <section className="gl-panel" data-testid="goal-people">
                 <span className="tk-eyebrow">People</span>
                 <ul className="gl-people">
-                    {members.map((m, i) => (
+                    {sharing?.shared && sharing.rows.length ? sharing.rows.map((m) => (
+                        <li key={m.userId} data-testid="goal-person">
+                            <Avatar person={m.isMe ? members[0] : { id: m.userId, name: m.name, photo: m.photo, isMe: false }} size={30} />
+                            <span className="gl-people-name">{m.name}{m.isMe && m.name !== 'You' ? ' (you)' : ''}</span>
+                            <span className="gl-people-role">{ROLE[m.status === 'invited' ? 'invited' : m.role] || 'Member'}</span>
+                            {sharing.amOwner && !m.isMe && !sharing.ended && (
+                                <button type="button" className="tk-icon-btn" aria-label={`Remove ${m.name}`} title={`Remove ${m.name}`}
+                                    disabled={sharing.offline || sharing.busy} onClick={() => sharing.onRemove(m)}>
+                                    <UserMinus size={14} />
+                                </button>
+                            )}
+                        </li>
+                    )) : members.map((m, i) => (
                         <li key={m.id ?? `me-${i}`}>
                             <Avatar person={m} size={30} />
                             <span className="gl-people-name">{m.name}{m.isMe && m.name !== 'You' ? ' (you)' : ''}</span>
@@ -98,9 +115,37 @@ const GoalSidePanel = ({ progress, milestonesDone, milestonesTotal, stepsDone, s
                         </li>
                     ))}
                 </ul>
-                <button type="button" className="tk-btn tk-btn-ghost gl-invite" disabled title="Team goals arrive with sync in phase two">
-                    <UserPlus size={14} /> Invite friends <span className="gl-soon">Soon</span>
-                </button>
+                {sharing && !sharing.shared && (
+                    <>
+                        <button type="button" className="tk-btn tk-btn-ghost gl-invite" onClick={sharing.onShare} disabled={sharing.offline || sharing.busy} title={sharing.offline ? "You're offline. Sharing needs the network." : undefined}>
+                            <Share2 size={14} /> Share with friends
+                        </button>
+                        {sharing.offline && <p className="gl-hint">You&apos;re offline. Sharing waits until you&apos;re back.</p>}
+                    </>
+                )}
+                {sharing?.shared && !sharing.ended && (
+                    <>
+                        <div className="gl-share-actions">
+                            {sharing.amOwner && sharing.room > 0 && (
+                                <button type="button" className="tk-btn tk-btn-ghost gl-invite" onClick={sharing.onInvite} disabled={sharing.offline || sharing.busy} title={sharing.offline ? "You're offline" : undefined}>
+                                    <UserPlus size={14} /> Invite friends
+                                </button>
+                            )}
+                            <button type="button" className="tk-btn tk-btn-quiet" onClick={sharing.onLeave} disabled={sharing.offline || sharing.busy} title={sharing.offline ? "You're offline" : undefined}>
+                                <LogOut size={14} /> Leave
+                            </button>
+                            {sharing.amOwner && (
+                                <button type="button" className="tk-btn tk-btn-quiet" onClick={sharing.onStop} disabled={sharing.offline || sharing.busy} title={sharing.offline ? "You're offline" : undefined}>
+                                    Stop sharing
+                                </button>
+                            )}
+                        </div>
+                        <p className="gl-hint" data-testid="goal-room">
+                            {sharing.amOwner ? `${sharing.room} ${sharing.room === 1 ? 'place' : 'places'} left (up to ${sharing.cap} people).` : 'Only the owner can invite people.'}
+                            {sharing.offline ? ' You\'re offline: you can keep working; changes go up when you\'re back.' : sharing.stale ? ' Last known list.' : ''}
+                        </p>
+                    </>
+                )}
             </section>
 
             <section className="gl-panel gl-log">
@@ -111,10 +156,13 @@ const GoalSidePanel = ({ progress, milestonesDone, milestonesTotal, stepsDone, s
                     <ol className="gl-log-list">
                         {activity.map(a => (
                             <li key={a.id} className={`gl-log-item type-${a.type}`}>
-                                <Avatar person={members[0]} size={22} title="" />
+                                <Avatar person={memberById(members, a.actor_id ?? null) || members[0]} size={22} title="" />
                                 <div>
-                                    <p>{describeActivity(a)}</p>
-                                    {a.payload?.note && <blockquote>{a.payload.note}</blockquote>}
+                                    <p>
+                                        {a.actor_id != null && <strong className="gl-log-who" data-testid="log-actor">{memberById(members, a.actor_id)?.name}: </strong>}
+                                        {describeActivity(a)}
+                                    </p>
+                                    {(a.payload?.note || (a.type === 'note' && a.payload?.text)) && <blockquote>{a.payload.note || a.payload.text}</blockquote>}
                                     <time dateTime={a.created_at}>{timeAgo(a.created_at)}</time>
                                 </div>
                             </li>

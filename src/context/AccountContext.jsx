@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { auth, authAvailable, onAuthChanged, sync, onSyncStatus } from '../platform';
+import { auth, authAvailable, onAuthChanged, sync, onSyncStatus, social } from '../platform';
 import { useToast } from './ToastContext';
 import { useConfirm } from './ConfirmContext';
 import AccountSheet from '../components/account/AccountSheet';
@@ -90,6 +90,17 @@ export const AccountProvider = ({ children }) => {
 
     // Sign out. With sync running, ask what happens to this PC's copy (default: keep it).
     const signOut = useCallback(async () => {
+        // SOC-10: shared goals leave this PC on sign-out, so changes that have not reached the partners yet would be lost.
+        let unsent = 0;
+        try { const st = await social.status(); unsent = Number(st?.pendingShared) || 0; } catch { /* Grove is not available here */ }
+        if (unsent > 0) {
+            const go = await confirm({
+                title: 'Some shared changes are not sent yet',
+                body: `${unsent} shared ${unsent === 1 ? 'change is' : 'changes are'} not sent yet. Shared goals are removed from this PC when you sign out, so they would be lost. Stay signed in and they go up when you are online.`,
+                tone: 'danger', confirmLabel: 'Sign out anyway', cancelLabel: 'Stay signed in',
+            });
+            if (!go) return { ok: false, cancelled: true };
+        }
         if (!syncOn.current) {
             const res = await auth.signOut(true);
             if (res.ok) {

@@ -95,13 +95,22 @@ export const momentumSignal = ({ enabled = true, unseenBadges = 0, claimableQues
     return parts.length ? { count, reason: parts.join('. ') } : null;
 };
 
+/** Grove (SOC-5): someone asks to grow with you, or invites you to something. Leaves and news stay in the bell, not the dot. */
+export const groveSignal = ({ enabled = false, requests = 0, invites = 0 } = {}) => {
+    if (!enabled) return null;
+    const parts = [];
+    if (requests > 0) parts.push(requests === 1 ? 'Someone wants to grow with you' : `${requests} people want to grow with you`);
+    if (invites > 0) parts.push(invites === 1 ? 'You have an invite' : `You have ${invites} invites`);
+    return parts.length ? { count: requests + invites, reason: parts.join('. ') } : null;
+};
+
 /**
- * All signals at once, as { today, tasks, calendar, habits, momentum } (missing = no dot).
- * input: { now, phase, dayClosed, quietNow, focusSession, tasks, events, habits, momentum }
+ * All signals at once, as { today, tasks, calendar, habits, momentum, grove } (missing = no dot).
+ * input: { now, phase, dayClosed, quietNow, focusSession, tasks, events, habits, momentum, grove: { enabled, requests, invites } }
  */
 export const navSignals = ({
     now = new Date(), phase = 'day', dayClosed = false, quietNow = false, focusSession = false,
-    tasks = [], events = [], habits = [], momentum = {},
+    tasks = [], events = [], habits = [], momentum = {}, grove = {},
 } = {}) => {
     if (quietNow) return {};
     if (focusSession) {
@@ -114,6 +123,7 @@ export const navSignals = ({
         calendar: calendarSignal({ events, now }),
         habits: habitsSignal({ habits, now }),
         momentum: momentumSignal(momentum),
+        grove: groveSignal(grove),
     };
     Object.keys(out).forEach(k => { if (!out[k]) delete out[k]; });
     return out;

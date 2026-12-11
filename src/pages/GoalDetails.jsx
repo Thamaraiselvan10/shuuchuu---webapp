@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Pencil, Moon, Sun, Trophy, RotateCcw, Trash2, Plus, Image as ImageIcon } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { ArrowLeft, Pencil, Moon, Sun, Trophy, RotateCcw, Trash2, Plus, Image as ImageIcon, Users, Share2 } from 'lucide-react';
 import { useGoals } from '../context/GoalsContext';
 import { useTasks } from '../context/TasksContext';
 import { useHabits } from '../context/HabitsContext';
@@ -20,7 +20,10 @@ import CoverPicker from '../components/goals/CoverPicker';
 import { useSendStepToTasks } from '../components/goals/useSendStepToTasks';
 import { noteService } from '../services/noteService';
 import Menu from '../components/goals/Menu';
-import { AvatarStack, useGoalMembers } from '../components/goals/people';
+import { AvatarStack, faceOf, useGoalMembers, useSharedGoal } from '../components/goals/people';
+import InviteSheet from '../components/grove/InviteSheet';
+import { useGrove } from '../context/GroveContext';
+import { social } from '../platform';
 import { colorOf, currentMilestoneIndex, goalProgress, goalStatus, horizonOf, paceForecast } from '../utils/goalInsights';
 import { play as playSound } from '../services/sound';
 import '../components/tasks/tasks.css';
@@ -45,11 +48,20 @@ const GoalDetails = () => {
         goals, loading, updateGoal, deleteGoal, refreshGoals,
         getGoalPhases, addPhase, updatePhase, deletePhase, reorderPhases,
         getGoalSteps, addStep, updateStep, setStepDone, deleteStep, reorderSteps,
-        getActivity,
+        getActivity, dataVersion,
     } = useGoals();
+    const grove = useGrove();
+    const location = useLocation();
 
     const goal = goals.find(g => g.id === id) || null;
-    const members = useGoalMembers(goal);
+    // SOC-10: the shared side (people, roles, ended) comes from the Grove cache; sharing controls show only when Grove is on and set up.
+    const sg = useSharedGoal(goal);
+    const members = useGoalMembers(goal, sg);
+    const sharedOn = sg.shared && sg.ready;
+    const offline = grove.status.state === 'offline';
+    const [sharingBusy, setSharingBusy] = useState(false);
+    const [inviteOpen, setInviteOpen] = useState(false);
+    const moving = useRef(false); // the goal is being re-id'd (shared, left, stopped): do not bounce to the list while the new id loads
 
     const [phases, setPhases] = useState([]);
     const [steps, setSteps] = useState([]);
@@ -71,7 +83,8 @@ const GoalDetails = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
-    useEffect(() => { load(); }, [load]);
+    useEffect(() => { load(); }, [load, dataVersion]);
+    useEffect(() => { moving.current = false; }, [id]);
 
     // Notes linked to this goal (NOTE-3).
     const [linkedNotes, setLinkedNotes] = useState([]);
@@ -79,8 +92,16 @@ const GoalDetails = () => {
 
     // Unknown goal id (deleted, bad link): back to the list once goals have loaded.
     useEffect(() => {
-        if (!loading && !goal) navigate('/goals', { replace: true });
+        if (!loading && !goal && !moving.current) navigate('/goals', { replace: true });
     }, [loading, goal, navigate]);
+
+    // Just shared from the wizard or the People panel: open the invite sheet once.
+    useEffect(() => {
+        if (location.state?.invite && goal?.shared_id) {
+            setInviteOpen(true);
+            navigate(location.pathname, { replace: true, state: null });
+        }
+    }, [location.state, location.pathname, goal?.shared_id, navigate]);
 
     const currentIdx = currentMilestoneIndex(phases);
 
@@ -272,12 +293,116 @@ const GoalDetails = () => {
         });
     };
 
+    /* ---------- Sharing (SOC-10) ---------- */
+
+    const moveTo = async (newId, toastText) => {
+        moving.current = true;
+        await refreshGoals();
+        if (toastText) showToast(toastText, 'success');
+        navigate(newId ? `/goals/${newId}` : '/goals', { replace: true });
+    };
+    const failed = (out) => { moving.current = false; showToast(out?.error?.message || 'That did not work. Try again in a moment.', 'error'); };
+
+    const startSharing = async () => {
+        const ok = await askConfirm({
+            title: `Share ${goal.title}?`,
+            body: "Milestones, steps, “Why we're doing this” and the logbook are visible to the people you invite. Your notes, tasks and uploaded cover stay on this PC.",
+            confirmLabel: 'Share', cancelLabel: 'Not now',
+        });
+        if (!ok) return;
+        setSharingBusy(true);
+        moving.current = true;
+        const out = await social.shareGoal(goal.id);
+        setSharingBusy(false);
+        if (!out?.ok) { failed(out); return; }
+        await refreshGoals();
+        navigate(`/goals/${out.goalId}`, { replace: true, state: { invite: true } });
+    };
+
+    const leaveGoal = async () => {
+        let remove = false;
+        const keep = await askConfirm({
+            title: `Leave ${goal.title}?`,
+            body: 'The others keep working on it. You can keep a copy as your own goal, or take it off this PC.',
+            confirmLabel: 'Leave and keep a copy', cancelLabel: 'Stay',
+            alternative: { label: 'Leave and remove from this PC', onSelect: () => { remove = true; } },
+        });
+        if (!keep && !remove) return;
+        setSharingBusy(true);
+        moving.current = true;
+        const out = await social.leave(sg.itemId, keep);
+        setSharingBusy(false);
+        if (!out?.ok) { failed(out); return; }
+        await moveTo(keep ? out.goalId : null, keep ? 'You left. A copy of this goal is yours now.' : 'You left. The goal is no longer on this PC.');
+    };
+
+    const stopSharing = async () => {
+        const ok = await askConfirm({
+            title: `Stop sharing ${goal.title}?`,
+            body: 'Everyone else is told and can keep a copy. You keep the goal as your own.',
+            confirmLabel: 'Stop sharing', cancelLabel: 'Keep sharing',
+        });
+        if (!ok) return;
+        setSharingBusy(true);
+        moving.current = true;
+        const out = await social.endShare(sg.itemId, true);
+        setSharingBusy(false);
+        if (!out?.ok) { failed(out); return; }
+        await moveTo(out.goalId || null, 'You stopped sharing. The goal is yours again.');
+    };
+
+    const removeMember = async (m) => {
+        const ok = await askConfirm({
+            title: `Remove ${m.name}?`,
+            body: `${m.name} loses this goal on their PC. The steps they ticked stay.`,
+            tone: 'danger', confirmLabel: 'Remove', cancelLabel: 'Keep them',
+        });
+        if (!ok) return;
+        setSharingBusy(true);
+        const out = await social.removeMember(sg.itemId, m.userId);
+        setSharingBusy(false);
+        if (!out?.ok) { failed(out); return; }
+        showToast(`${m.name} was removed.`, 'success');
+        sg.reload();
+    };
+
+    // The owner stopped sharing: keep a copy (new ids, personal) or let it go from this PC.
+    const keepEnded = async () => {
+        moving.current = true;
+        const out = await social.endedChoice(sg.itemId, true);
+        if (!out?.ok) { failed(out); return; }
+        await moveTo(out.goalId || null, 'A copy of this goal is yours now.');
+    };
+    const dropEnded = async () => {
+        let keepIt = false;
+        const ok = await askConfirm({
+            title: 'Remove this goal from this PC?',
+            body: 'The owner stopped sharing it. Its milestones, steps and logbook are removed from this PC.',
+            tone: 'danger', confirmLabel: 'Remove', cancelLabel: 'Not yet',
+            alternative: { label: 'Keep a copy instead', onSelect: () => { keepIt = true; } },
+        });
+        if (keepIt) { await keepEnded(); return; }
+        if (!ok) return;
+        moving.current = true;
+        const out = await social.endedChoice(sg.itemId, false);
+        if (!out?.ok) { failed(out); return; }
+        await moveTo(null, 'Removed from this PC.');
+    };
+
+    const sharing = sg.ready ? {
+        shared: sg.shared, offline, busy: sharingBusy, amOwner: sg.amOwner, ended: sg.ended, room: sg.room, cap: sg.cap, stale: sg.stale,
+        rows: sg.members.filter(m => m.status === 'active' || m.status === 'invited').map(m => ({ ...m, photo: faceOf(m.avatar) })),
+        onShare: startSharing, onInvite: () => setInviteOpen(true), onLeave: leaveGoal, onRemove: removeMember, onStop: stopSharing,
+    } : null;
+
     const goalMenu = [
+        { label: 'Stop sharing', icon: <Share2 size={15} />, onClick: stopSharing, hidden: !(sharedOn && sg.amOwner && !sg.ended) },
         { label: 'Move to someday', icon: <Moon size={15} />, onClick: () => setStatus('someday'), hidden: status !== 'active' },
         { label: 'Make active', icon: <Sun size={15} />, onClick: () => setStatus('active'), hidden: status !== 'someday' },
         { label: 'Mark achieved', icon: <Trophy size={15} />, onClick: () => setStatus('achieved'), hidden: achieved },
         { label: 'Reopen', icon: <RotateCcw size={15} />, onClick: () => setStatus('active'), hidden: !achieved },
-        { label: 'Delete goal', icon: <Trash2 size={15} />, onClick: askDeleteGoal, danger: true },
+        // A shared goal is left or stopped, not deleted (the others still have it).
+        { label: 'Delete goal', icon: <Trash2 size={15} />, onClick: askDeleteGoal, danger: true, hidden: Boolean(goal.shared_id) },
     ];
 
     return (
@@ -295,6 +420,7 @@ const GoalDetails = () => {
                         <div className="gl-hero-top">
                             {goal.category && <span className="gl-hero-area">{goal.category}</span>}
                             {status === 'someday' && <span className="gl-hero-area">Someday</span>}
+                            {sharedOn && <span className="gl-hero-area gl-shared-chip" data-testid="shared-chip"><Users size={12} /> Shared · {members.length}</span>}
                         </div>
                         <h1 className="gl-hero-title">{goal.title}</h1>
                         {whyEditing ? (
@@ -333,6 +459,16 @@ const GoalDetails = () => {
                     </div>
                 </header>
 
+                {sg.shared && sg.ended && (
+                    <div className="gl-banner gl-ended" role="status" data-testid="ended-banner">
+                        <span>{sg.ended.byName} stopped sharing this goal. Keep a copy?</span>
+                        <span className="gl-banner-actions">
+                            <button type="button" className="tk-btn tk-btn-primary" onClick={keepEnded}>Keep a copy</button>
+                            <button type="button" className="tk-btn tk-btn-ghost" onClick={dropEnded}>Remove from this PC</button>
+                        </span>
+                    </div>
+                )}
+
                 {allMilestonesDone && status === 'active' && (
                     <div className="gl-banner" role="status">
                         <span>🎉 Every milestone is done. Mark this goal achieved?</span>
@@ -360,6 +496,7 @@ const GoalDetails = () => {
                                 count={phases.length}
                                 steps={selectedSteps}
                                 members={members}
+                                shared={sharedOn}
                                 tasksById={tasksById}
                                 onToggleStep={toggleStep}
                                 onAddStep={addStepTo}
@@ -393,6 +530,7 @@ const GoalDetails = () => {
                         stepsTotal={steps.length}
                         pace={pace}
                         members={members}
+                        sharing={sharing}
                         activity={activity}
                         achieved={achieved}
                         habits={habits.filter(h => h.goal_id === goal.id)}
@@ -410,6 +548,8 @@ const GoalDetails = () => {
 
             <GoalWizard isOpen={editOpen} onClose={() => setEditOpen(false)} onSave={saveEdit} initialData={goal}
                 areas={[...new Set(goals.map(g => g.category).filter(Boolean))]} />
+
+            {sharedOn && <InviteSheet isOpen={inviteOpen} onClose={() => setInviteOpen(false)} goal={goal} members={sg.members} />}
 
             <CoverPicker isOpen={coverOpen} onClose={() => setCoverOpen(false)} goal={goal} onSave={saveCover} />
 

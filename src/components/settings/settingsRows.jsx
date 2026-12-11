@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cloud, Sliders, Volume2, Timer, Bell, LayoutGrid, Keyboard, Sparkles, ShieldCheck, LifeBuoy, FolderOpen, Download, Upload, Play, Wifi, RotateCcw } from 'lucide-react';
+import { Cloud, Sliders, Volume2, Timer, Bell, LayoutGrid, Keyboard, Sparkles, ShieldCheck, LifeBuoy, FolderOpen, Download, Upload, Play, Wifi, RotateCcw, Trees, Trash2 } from 'lucide-react';
 import { useConfirm } from '../../context/ConfirmContext';
 import { deleteWithUndo } from '../../utils/undo';
 import { DEFAULT_SETTINGS } from '../../context/SettingsContext';
@@ -18,6 +18,8 @@ import {
 import { play as playSound } from '../../services/sound';
 import { SOUND_CATEGORIES, DEFAULT_SOUND_CATEGORIES } from '../../data/soundKit';
 import { trackRef } from '../../utils/focusMusic';
+import { DEFAULT_GROVE, VISIBILITY_ITEMS } from '../../utils/groveRules';
+import { BlockedList } from '../grove/GroveParts';
 
 /*
  * Settings registry. Every row: group, title, one plain sentence, search keywords,
@@ -28,6 +30,7 @@ export const GROUPS = [
     { id: 'general', label: 'General', icon: Sliders, blurb: 'Look, clock and how the app starts.', resetKeys: ['general', 'startup', 'sidebar'], resetTheme: true },
     { id: 'sound', label: 'Sound', icon: Volume2, blurb: 'Soft, playful sounds made in the app. Quiet in quiet hours, and during a focus session only the timer sounds play.', resetKeys: ['soundEnabled', 'soundVolume', 'soundCategories'] },
     { id: 'account', label: 'Account & sync', icon: Cloud, blurb: 'An optional account, to keep your devices in step. Everything stays on this PC unless you sync.', resetKeys: [] },
+    { id: 'grove', label: 'Grove', icon: Trees, blurb: 'Grow alongside a few friends. Optional, private by default, and it needs a free account.', resetKeys: ['grove'] },
     { id: 'focus', label: 'Focus & breaks', icon: Timer, blurb: 'Timer lengths, music, and reminders to rest.', resetKeys: ['timer', 'isMusicEnabled', 'musicVolume', 'focusLines', 'wellness'] },
     { id: 'notifications', label: 'Notifications', icon: Bell, blurb: 'What may interrupt you, and when it may not.', resetKeys: ['notificationsEnabled', 'taskNotificationMinutes', 'motivationalNotificationsEnabled', 'motivationalNotificationInterval', 'notifyAboutHabits', 'notifyAboutFocusTasks', 'notifyAboutGoals', 'notifications'] },
     { id: 'sections', label: 'Sections', icon: LayoutGrid, blurb: 'Options for Tasks, Calendar, Dashboard and more.', resetKeys: ['autoDeleteDoneTasks', 'autoDeleteDoneTasksHours', 'calendar', 'dashboardWidgets', 'dashboardOrder', 'momentum', 'sidebar'] },
@@ -209,7 +212,7 @@ const HelpBlock = ({ navigate, onReplayHabits }) => (
 /* ---------- Row registry ---------- */
 
 export const buildRows = (c) => {
-    const { settings: s, updateSettings: up, theme, setTheme, accent, setAccent, customAccent, notify, navigate, setDuration, launch, onLaunch, addTrack, removeTrack, account } = c;
+    const { settings: s, updateSettings: up, theme, setTheme, accent, setAccent, customAccent, notify, navigate, setDuration, launch, onLaunch, addTrack, removeTrack, account, grove } = c;
     const sw = (key, label) => <Switch checked={s[key]} onChange={(v) => up({ [key]: v })} label={label} />;
     const setNested = (key, patch) => up({ [key]: { ...s[key], ...patch } });
     const quiet = s.notifications?.quiet || D.notifications.quiet;
@@ -289,6 +292,50 @@ export const buildRows = (c) => {
                 control: <DiaryPassphraseRow />, changed: false },
         ] : []),
 
+        /* ---- Grove (SOC-3). Only where Grove can run (the desktop app); the command palette builds rows without it. ---- */
+        ...(grove?.available ? (() => {
+            const g = { ...DEFAULT_GROVE, ...s.grove, visibility: { ...DEFAULT_GROVE.visibility, ...s.grove?.visibility } };
+            const on = g.enabled !== false;
+            const me = grove.me;
+            const cloud = on && Boolean(me) && grove.status.state !== 'offline';
+            const need = !grove.signedIn ? 'Sign in and start your grove from Profile first.' : (!me ? 'Start your grove from Profile first.' : '');
+            const cloudSwitch = (key, label, invert) => (
+                <Switch checked={me ? (invert ? me[key] === 'grove' : me[key] !== false) : false} disabled={!cloud || grove.busy} label={label}
+                    onChange={(v) => grove.saveMe(key === 'leavesFrom' ? { leavesFrom: v ? 'grove' : 'off' } : { [key]: v })} />
+            );
+            return [
+                { id: 'grove-use', group: 'grove', title: 'Use Grove', desc: 'Off hides everything about friends and stops Grove from checking for news. Your cloud card stays as it is.', keywords: 'grove friends social use turn off on enable disable pause',
+                    control: <Switch checked={on} onChange={(v) => setNested('grove', { enabled: v })} label="Use Grove" />, changed: !on },
+                ...(on ? [
+                    { id: 'grove-approve', group: 'grove', title: 'Ask before people can grow with you', desc: need || 'On: someone you have not accepted cannot see your card until you say yes.', keywords: 'grove approve ask follow request friends privacy',
+                        control: cloudSwitch('approveFollowers', 'Ask before people can grow with you'), changed: Boolean(me) && me.approveFollowers === false },
+                    { id: 'grove-findable', group: 'grove', title: 'Let people find me by my grove code', desc: need || 'Off: your code finds no one, even when it is right.', keywords: 'grove findable find code search friends privacy',
+                        control: cloudSwitch('findable', 'Let people find me by my grove code'), changed: Boolean(me) && me.findable === false },
+                    { id: 'grove-leaves', group: 'grove', title: 'Leaves from my grove', desc: need || 'A leaf is a one-tap kind word from someone you grow with. Off: you receive none.', keywords: 'grove leaves kudos kind words friends',
+                        control: cloudSwitch('leavesFrom', 'Leaves from my grove', true), changed: Boolean(me) && me.leavesFrom === 'off' },
+                    { id: 'grove-blocked', group: 'grove', full: true, title: 'Blocked people', desc: 'People you blocked cannot find you or see your card, and they are never told. Unblock to let them find you with your code again.', keywords: 'grove blocked block unblock people friends privacy',
+                        control: <BlockedList />, changed: false },
+                    { id: 'grove-visible', group: 'grove', full: true, title: 'What friends can see', desc: 'Only people who grow with you see these, and only what is ticked. Unticked things never leave this PC. Your diary, notes, tasks, coins and goals are never shared.', keywords: 'grove visibility share show friends snapshot privacy week level focus badges',
+                        control: (
+                            <div className="gv-visibility">
+                                {VISIBILITY_ITEMS.map((i) => (
+                                    <label key={i.key}>
+                                        <input type="checkbox" checked={g.visibility[i.key]} onChange={(e) => setNested('grove', { visibility: { ...g.visibility, [i.key]: e.target.checked } })} />
+                                        {i.label}
+                                    </label>
+                                ))}
+                            </div>
+                        ), changed: !eq(g.visibility, DEFAULT_GROVE.visibility) },
+                    { id: 'grove-native', group: 'grove', title: 'Tell me on this PC', desc: 'A Windows notice when someone asks to grow with you or invites you. Quiet hours still apply.', keywords: 'grove notification notice windows request invite friends',
+                        control: <Switch checked={g.nativeNotify === true} onChange={(v) => setNested('grove', { nativeNotify: v })} label="Tell me on this PC" />, changed: g.nativeNotify === true },
+                    { id: 'grove-rotate', group: 'grove', title: 'Rotate my grove code', desc: need || 'Get a new code. The old one stops working; people who already grow with you stay.', keywords: 'grove code rotate new change reset friends',
+                        control: <button type="button" className="tk-btn tk-btn-ghost" disabled={!cloud || grove.busy} onClick={() => grove.rotateWithConfirm()}><RotateCcw size={14} /> Rotate code</button>, changed: false },
+                    { id: 'grove-delete', group: 'grove', title: 'Delete my Grove data', desc: need || 'Removes your card, code and the people you grow with from the cloud. Shared goals leave this PC. Your own tasks, goals and habits stay. To step away without deleting, pause Grove.', keywords: 'grove delete remove data erase leave friends privacy pause',
+                        control: <button type="button" className="tk-btn tk-btn-ghost" style={{ color: 'var(--danger)' }} disabled={!grove.signedIn || !me || !cloud || grove.busy} onClick={() => grove.deleteWithConfirm()}><Trash2 size={14} /> Delete my Grove data</button>, changed: false },
+                ] : []),
+            ];
+        })() : []),
+
         /* ---- Focus & breaks ---- */
         { id: 'focus-len', group: 'focus', title: 'Focus session', desc: 'The default length of a focus session.', keywords: 'timer focus length minutes pomodoro duration',
             control: <NumberField value={s.timer.focus} min={5} max={180} suffix="minutes" label="Focus minutes" onChange={(n) => { setNested('timer', { focus: n }); setDuration(n); }} />,
@@ -303,7 +350,7 @@ export const buildRows = (c) => {
             control: sw('focusLines', 'Show focus lines'), changed: s.focusLines !== D.focusLines },
         { id: 'music-on', group: 'focus', title: 'Music while I focus', desc: 'Play your focus sound while a session runs. Soft rain is the default.', keywords: 'music focus playlist lofi audio rain sound',
             control: sw('isMusicEnabled', 'Music while I focus'), changed: s.isMusicEnabled !== D.isMusicEnabled },
-        { id: 'music', group: 'focus', full: true, title: 'Focus sound', desc: 'Built-in sounds are made in the app and work offline. Add your own MP3s; they stay on this computer.', keywords: 'music mp3 upload playlist tracks rain brown noise drone lofi built-in sound',
+        { id: 'music', group: 'focus', full: true, title: 'Focus sound', desc: 'Lo-fi beats and calm sounds made in the app; they work offline and never repeat the same way. Add your own MP3s; they stay on this computer.', keywords: 'music mp3 upload playlist tracks rain brown noise drone lofi built-in sound lofi beats chill study hip hop jazz',
             control: <MusicBlock playlist={s.playlist} current={s.currentTrack} onPick={(t) => up({ currentTrack: trackRef(t) })} onAdd={(t) => { addTrack(t); up({ currentTrack: trackRef(t) }); }} onRemove={(id) => {
                 const before = { playlist: s.playlist, currentTrack: s.currentTrack };
                 const track = (s.playlist || []).find(t => t.id === id);
@@ -439,6 +486,9 @@ export const buildRows = (c) => {
         login: () => onLaunch(false),
         arrival: nest('startup', 'arrival'),
         'arrival-beats': nest('startup', 'breath', 'identity', 'eveningClose'),
+        'grove-use': nest('grove', 'enabled'),
+        'grove-visible': nest('grove', 'visibility'),
+        'grove-native': nest('grove', 'nativeNotify'),
         'focus-len': () => { setNested('timer', { focus: D.timer.focus }); setDuration(D.timer.focus); },
         'short-break': nest('timer', 'shortBreak'),
         'long-break': nest('timer', 'longBreak'),

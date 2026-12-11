@@ -5,6 +5,7 @@ import { useHabits } from '../context/HabitsContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTimerContext } from '../context/TimerContext';
 import { useRewards } from '../context/RewardsContext';
+import { useGrove } from '../context/GroveContext';
 import { calendarService } from '../services/calendarService';
 import { rewardService } from '../services/rewardService';
 import { gardenService } from '../services/gardenService';
@@ -32,6 +33,7 @@ const useNavSignals = () => {
     const { settings } = useSettings();
     const { mode, sessionType } = useTimerContext();
     const rewards = useRewards();
+    const grove = useGrove();
 
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
@@ -95,7 +97,8 @@ const useNavSignals = () => {
     const signals = useMemo(() => navSignals({
         now, phase, dayClosed, quietNow, focusSession, tasks, events: soonEvents, habits,
         momentum: { enabled: rewards.enabled, unseenBadges: rewards.unseenBadges || 0, claimableQuests: extra.claimable, thirstyPlants: extra.thirsty, giftReady: extra.giftReady },
-    }), [now, phase, dayClosed, quietNow, focusSession, tasks, soonEvents, habits, rewards.enabled, rewards.unseenBadges, extra]);
+        grove: { enabled: grove.available && grove.enabled && Boolean(grove.me), requests: grove.status.counts.requests, invites: grove.status.counts.invites },
+    }), [now, phase, dayClosed, quietNow, focusSession, tasks, soonEvents, habits, rewards.enabled, rewards.unseenBadges, extra, grove.available, grove.enabled, grove.me, grove.status.counts.requests, grove.status.counts.invites]);
 
     return { signals, glyph: todayGlyph({ now, phase }), bloomed: extra.bloomed };
 };

@@ -1,9 +1,13 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Pencil, SlidersHorizontal, Clock, Repeat, CalendarDays, Heart, Lock, Users, Target, Trophy, User } from 'lucide-react';
+import { Pencil, SlidersHorizontal, Clock, Repeat, CalendarDays, Heart, Lock, Users, Trophy, User } from 'lucide-react';
 import { level, monthMarks, fmtHours } from '../../utils/profileInsights';
 import FaceAvatar from '../Avatar';
 import { BadgeEmblem } from '../momentum/BadgeEmblem';
+import { useGrove } from '../../context/GroveContext';
+import { useAccount } from '../../context/AccountContext';
+import { CodeCard, GroveNote, MyCard, StartForm } from '../grove/GroveParts';
 
 /* ---------- Avatar ---------- */
 
@@ -201,36 +205,85 @@ export const WhyCard = ({ profile, onEdit }) => (
     </section>
 );
 
-/* ---------- Phase two: friends (shown, not active) ---------- */
+/* ---------- With friends (Grove, SOC-3) ---------- */
 
-export const SoonSlots = ({ shelf = [], total = 0, onOpenMomentum }) => (
-    <section className="pf-section">
-        <div className="pf-section-head">
-            <h2>With friends</h2>
-            <span>Arrives with sync in phase two. Nothing here is shared today.</span>
+const ShelfTile = ({ shelf, total, onOpenMomentum, friendsNote }) => (
+    <div className="pf-soon-tile">
+        <Trophy size={18} />
+        <strong>Achievements {shelf.length ? <span className="pf-count">{shelf.length} of {total}</span> : null}</strong>
+        <div className="pf-shelf" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map(i => <span key={i}>{shelf[i] ? <em><BadgeEmblem id={shelf[i].id} size={15} /></em> : <Lock size={13} />}</span>)}
         </div>
-        <div className="pf-soon">
-            <div className="pf-soon-tile">
-                <Users size={18} />
-                <strong>Friend code <span className="gl-soon">Soon</span></strong>
-                <code aria-hidden="true">SHU-····-····</code>
-                <p>Share it so friends can find you, and invite them to goals.</p>
-            </div>
-            <div className="pf-soon-tile">
-                <Target size={18} />
-                <strong>Shared goals <span className="gl-soon">Soon</span></strong>
-                <p>Goals you work on together, with who owns which step.</p>
-            </div>
-            <div className="pf-soon-tile">
-                <Trophy size={18} />
-                <strong>Achievements {shelf.length ? <span className="pf-count">{shelf.length} of {total}</span> : null}</strong>
-                <div className="pf-shelf" aria-hidden="true">
-                    {[0, 1, 2, 3, 4].map(i => <span key={i}>{shelf[i] ? <em><BadgeEmblem id={shelf[i].id} size={15} /></em> : <Lock size={13} />}</span>)}
-                </div>
-                <p>Your collectible cards from Momentum. Friends will see this shelf in phase two.</p>
-                {onOpenMomentum && <button type="button" className="tk-btn tk-btn-ghost" onClick={onOpenMomentum}>Open your collection</button>}
-            </div>
-        </div>
-        <p className="pf-privacy"><Lock size={13} /> Your profile stays on this computer. When team goals arrive, only your name and picture are shared, and only with people you invite.</p>
-    </section>
+        <p>{friendsNote ? 'Your collectible cards from Momentum. Friends you let grow with you can see this shelf.' : 'Your collectible cards from Momentum.'}</p>
+        {onOpenMomentum && <button type="button" className="tk-btn tk-btn-ghost" onClick={onOpenMomentum}>Open your collection</button>}
+    </div>
 );
+
+/** The Grove part of the section: signed out, start-grove form, or your card and code. */
+const GroveBlock = ({ profile }) => {
+    const grove = useGrove();
+    const { openAccount } = useAccount();
+    const navigate = useNavigate();
+    const [error, setError] = useState('');
+    const [copied, setCopied] = useState(false);
+    const { status, me } = grove;
+
+    const start = async (name, avatar) => {
+        setError('');
+        const out = await grove.startGrove(name, avatar);
+        if (!out?.ok) setError(out?.error?.message || 'Could not start your grove. Try again in a moment.');
+    };
+    const copy = async () => { if (await grove.copyCode()) { setCopied(true); setTimeout(() => setCopied(false), 1600); } };
+
+    if (!grove.signedIn) {
+        return (
+            <div className="gv-card gv-signedout">
+                <p>Grove is for growing alongside a few friends. It needs a free account so we can connect you. Everything else in Shuuchuu works without one.</p>
+                <div className="gv-row">
+                    <button type="button" className="tk-btn tk-btn-primary" onClick={() => openAccount('signup')}>Create account</button>
+                    <button type="button" className="tk-btn tk-btn-ghost" onClick={() => openAccount('signin')}>Sign in</button>
+                </div>
+            </div>
+        );
+    }
+    if (!grove.loaded) return null;
+    if (me) {
+        return (
+            <>
+                <MyCard me={me} />
+                <CodeCard me={me} busy={grove.busy || status.state === 'offline'} copied={copied} onCopy={copy} onRotate={grove.rotateWithConfirm} />
+                <GroveNote status={status} />
+                <button type="button" className="tk-btn tk-btn-soft gv-open" onClick={() => navigate('/grove')}><Users size={14} /> Open Grove</button>
+            </>
+        );
+    }
+    if (status.state === 'needsProfile' || status.state === 'ready') return <StartForm profile={profile} busy={grove.busy} error={error} onStart={start} />;
+    return <GroveNote status={status.state === 'off' ? { ...status, state: 'error', error: { message: 'Grove is not available right now. Your data is safe on this PC.' } } : status} />;
+};
+
+export const WithFriends = ({ shelf = [], total = 0, onOpenMomentum, profile }) => {
+    const grove = useGrove();
+    const on = grove.available && grove.enabled;
+    if (!on) {
+        // Use Grove is off (or this is not the desktop app): nothing about friends shows. The shelf is still yours.
+        return (
+            <section className="pf-section">
+                <div className="pf-section-head"><h2>Achievements</h2></div>
+                <div className="pf-soon"><ShelfTile shelf={shelf} total={total} onOpenMomentum={onOpenMomentum} /></div>
+            </section>
+        );
+    }
+    return (
+        <section className="pf-section" data-testid="with-friends">
+            <div className="pf-section-head">
+                <h2>With friends</h2>
+                <span>Optional. Needs a free account.</span>
+            </div>
+            <div className="gv-profile">
+                <div className="gv-profile-main"><GroveBlock profile={profile} /></div>
+                <ShelfTile shelf={shelf} total={total} onOpenMomentum={onOpenMomentum} friendsNote />
+            </div>
+            <p className="pf-privacy"><Lock size={13} /> Only people you let grow with you see your Grove card. Your diary, notes and tasks are never shared.</p>
+        </section>
+    );
+};

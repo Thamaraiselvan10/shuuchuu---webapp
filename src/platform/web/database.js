@@ -311,6 +311,7 @@ export class DatabaseManager {
             { table: 'habits', name: 'status', type: 'TEXT' },            // active | paused | archived
             { table: 'habits', name: 'is_replacement', type: 'INTEGER DEFAULT 0' },
             { table: 'habits', name: 'paused_at', type: 'TEXT' },
+            { table: 'habits', name: 'shared_habit_id', type: 'TEXT' },   // SOC-8: habit buddy link; NULL = personal
             { table: 'habits', name: 'updated_at', type: 'TEXT' },
             { table: 'habit_logs', name: 'kind', type: 'TEXT' },          // done | more | skip (NULL = done)
             { table: 'habit_logs', name: 'day', type: 'TEXT' },           // yyyy-MM-dd (local)
@@ -520,6 +521,20 @@ this.runOnce('calendar-events-from-tasks', () => {
             );
             CREATE INDEX IF NOT EXISTS idx_goal_activity_goal ON goal_activity(goal_id, created_at);
         `);
+
+        // SOC-9 (Grove shared goals): shared_id marks a row of a shared goal (NULL = personal); done_by: NULL = me, else a Grove user id.
+        // Device-only columns; shared rows never reach the personal cloud.
+        [
+            { table: 'goals', name: 'shared_id' },
+            { table: 'goal_phases', name: 'shared_id' },
+            { table: 'goal_steps', name: 'shared_id' },
+            { table: 'goal_steps', name: 'done_by' },
+            { table: 'goal_activity', name: 'shared_id' },
+        ].forEach(col => {
+            try { this.db.run(`ALTER TABLE ${col.table} ADD COLUMN ${col.name} TEXT`); } catch (e) { /* column exists */ }
+        });
+        this.db.run('CREATE INDEX IF NOT EXISTS idx_goals_shared ON goals(shared_id)');
+        this.db.run('CREATE INDEX IF NOT EXISTS idx_goal_steps_shared ON goal_steps(shared_id)');
 
         // Momentum reward engine (MOM-1..4, ANTI-1..5, STREAK-1/2). Brief: docs/phase-one/briefs/momentum.md
         // reward_ledger is append-only and hash-chained (tamper-evident, ANTI-5). One row per

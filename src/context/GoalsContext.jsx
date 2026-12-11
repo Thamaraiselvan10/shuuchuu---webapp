@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { goalService } from '../services/goalService';
+import { onSocialApplied } from '../platform';
 
 const GoalsContext = createContext();
 
@@ -14,6 +15,8 @@ export const useGoals = () => useContext(GoalsContext);
 export const GoalsProvider = ({ children }) => {
     const [goals, setGoals] = useState([]);
     const [loading, setLoading] = useState(true);
+    // SOC-10: goes up each time Grove wrote partners' changes into the goal tables, so an open goal reloads its milestones, steps and logbook.
+    const [dataVersion, setDataVersion] = useState(0);
 
     const loadGoals = useCallback(async () => {
         try {
@@ -29,6 +32,12 @@ export const GoalsProvider = ({ children }) => {
     useEffect(() => {
         loadGoals();
     }, [loadGoals]);
+
+    useEffect(() => onSocialApplied((tables) => {
+        if (!Array.isArray(tables) || !tables.some(t => String(t).startsWith('goal'))) return;
+        loadGoals();
+        setDataVersion(v => v + 1);
+    }), [loadGoals]);
 
     const log = async (goalId, type, payload) => {
         try {
@@ -117,7 +126,8 @@ export const GoalsProvider = ({ children }) => {
 
     /** Tick or untick a step; ticking writes a logbook entry. */
     const setStepDone = async (step, done) => {
-        await goalService.updateStep(step.id, { done: done ? 1 : 0, done_at: done ? new Date().toISOString() : null });
+        // done_by NULL = me: a step I tick or untick is mine (a partner's tick keeps their id and never pays me).
+        await goalService.updateStep(step.id, { done: done ? 1 : 0, done_at: done ? new Date().toISOString() : null, done_by: null });
         if (done) await log(step.goal_id, 'step_done', { title: step.title });
     };
 
@@ -162,6 +172,7 @@ export const GoalsProvider = ({ children }) => {
         <GoalsContext.Provider value={{
             goals,
             loading,
+            dataVersion,
             addGoal,
             updateGoal,
             deleteGoal,

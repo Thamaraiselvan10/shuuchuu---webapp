@@ -22,7 +22,9 @@ export const pushOutbox = async (db, cloud, ctx) => {
     const gone = []; // ids with nothing to send
     for (const e of entries) {
         const row = db.getRow(e.tbl, e.pk);
-        if (row) {
+        // SOC-9 guard: a row of a shared goal is never uploaded here. A queued delete for a key that turned shared still goes.
+        if (row && row.shared_id && e.op !== 'delete') { gone.push(...e.ids); continue; }
+        if (row && !(row.shared_id && e.op === 'delete')) {
             if (!upserts.has(e.tbl)) upserts.set(e.tbl, []);
             upserts.get(e.tbl).push({ row, ids: e.ids });
         } else if (e.op === 'delete') {

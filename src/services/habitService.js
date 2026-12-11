@@ -14,7 +14,7 @@ const dayKey = (d) => format(d, 'yyyy-MM-dd');
 const FIELDS = [
     'title', 'category', 'emoji', 'color', 'identity', 'tiny_version', 'full_version',
     'cue_type', 'cue', 'place', 'schedule_type', 'schedule_days', 'weekly_target',
-    'time_of_day', 'goal_id', 'status', 'is_replacement', 'paused_at',
+    'time_of_day', 'goal_id', 'status', 'is_replacement', 'paused_at', 'shared_habit_id',
 ];
 
 const withDay = (log) => {

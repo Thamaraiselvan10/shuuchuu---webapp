@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Cloud, CornerDownLeft, FileText, LogIn, LogOut, Play, Plus, RefreshCw, Settings as SettingsIcon, Sliders, UserPlus } from 'lucide-react';
+import { ArrowRight, BookOpen, Cloud, CornerDownLeft, FileText, KeyRound, LogIn, LogOut, Play, Plus, RefreshCw, Settings as SettingsIcon, Sliders, UserPlus } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { useAccount } from '../context/AccountContext';
 import { useTheme } from '../context/ThemeContext';
 import { useRewards } from '../context/RewardsContext';
+import { useGrove } from '../context/GroveContext';
 import { FOOTER_ITEMS, flatItems } from './navItems';
 import { GROUPS as SETTING_GROUPS, buildRows } from '../components/settings/settingsRows';
 import { startTour } from '../components/onboarding/onboardingEvents';
@@ -36,6 +37,7 @@ const ALIASES = {
     momentum: 'coins rewards level garden room',
     extensions: 'plugins add-ons tools',
     profile: 'me account',
+    grove: 'friends people social buddies grow',
     settings: 'preferences options',
 };
 
@@ -46,6 +48,8 @@ const CommandPalette = ({ open, onClose }) => {
     const { settings, updateSettings } = useSettings();
     const { theme, setTheme, accent, setAccent, customAccent } = useTheme();
     const rewards = useRewards();
+    const grove = useGrove();
+    const groveOn = grove.available && grove.enabled;
     const { status: account, available: accountAvailable, openAccount, signOut, syncNow, syncStatus, goToSyncSettings } = useAccount();
     const [query, setQuery] = useState('');
     const [active, setActive] = useState(0);
@@ -63,6 +67,7 @@ const CommandPalette = ({ open, onClose }) => {
         const goItems = [
             ...flatItems(opts).map(i => ({ id: `go-${i.id}`, label: i.label, to: i.to, icon: i.icon, shortcut: i.shortcut ? `Ctrl+${i.shortcut}` : '', hay: `${i.label} ${ALIASES[i.id] || ''}` })),
             { id: 'go-profile', label: FOOTER_ITEMS.profile.label, to: '/profile', icon: FOOTER_ITEMS.profile.icon, shortcut: fmtShortcut(sc.goToProfile), hay: `profile ${ALIASES.profile}` },
+            ...(groveOn ? [{ id: 'go-grove', label: 'Open Grove', to: '/grove', icon: FOOTER_ITEMS.grove.icon, hay: `open grove ${ALIASES.grove}` }] : []),
             { id: 'go-settings', label: FOOTER_ITEMS.settings.label, to: '/settings', icon: FOOTER_ITEMS.settings.icon, shortcut: fmtShortcut(sc.goToSettings), hay: `settings ${ALIASES.settings}` },
         ];
         const doItems = [
@@ -70,6 +75,10 @@ const CommandPalette = ({ open, onClose }) => {
             { id: 'do-focus', label: 'Start focus', icon: Play, state: { autoStart: true, timestamp: Date.now() }, to: '/focus', shortcut: fmtShortcut(sc.startTimer), hay: 'start focus timer session pomodoro begin' },
             { id: 'do-capture', label: 'Quick capture', icon: FileText, to: '/notes?capture=1', hay: 'quick capture note inbox jot write idea' },
             { id: 'do-diary', label: 'New diary entry', icon: BookOpen, to: '/diary?new=free', hay: 'new diary entry journal write' },
+            ...(groveOn ? [
+                { id: 'do-grove-add', label: 'Add a friend by grove code', icon: UserPlus, to: '/grove?add=1', hay: 'add a friend by grove code grow with people' },
+                { id: 'do-grove-code', label: 'Show my grove code', icon: KeyRound, to: '/grove?code=1', hay: 'show my grove code share friend code' },
+            ] : []),
             { id: 'do-tour', label: 'Take the tour', icon: Play, run: startTour, hay: 'take the tour onboarding welcome help intro guide walkthrough' },
             ...(accountAvailable ? (account.signedIn
                 ? [
@@ -86,14 +95,14 @@ const CommandPalette = ({ open, onClose }) => {
         // Reuse the Settings registry for titles and keywords; the controls it builds are never rendered here.
         const rows = buildRows({
             settings, updateSettings, theme, setTheme, accent, setAccent, customAccent, notify: NOOP, navigate,
-            setDuration: NOOP, launch: NO_LAUNCH, onLaunch: NOOP, addTrack: NOOP, removeTrack: NOOP,
+            setDuration: NOOP, launch: NO_LAUNCH, onLaunch: NOOP, addTrack: NOOP, removeTrack: NOOP, grove,
         });
         const groupName = Object.fromEntries(SETTING_GROUPS.map(g => [g.id, g.label]));
         const settingItems = rows.map(r => ({
             id: `set-${r.id}`, label: r.title, hint: groupName[r.group] || '', icon: Sliders, to: `/settings?row=${r.id}`, hay: `${r.title} ${r.keywords || ''}`.toLowerCase(),
         }));
         return { go: goItems, actions: doItems, settingRows: settingItems };
-    }, [open, rewards.enabled, settings, shortcuts, updateSettings, theme, setTheme, accent, setAccent, customAccent, navigate, account.signedIn, accountAvailable, openAccount, signOut, syncNow, syncStatus.state, goToSyncSettings]);
+    }, [open, rewards.enabled, settings, shortcuts, updateSettings, theme, setTheme, accent, setAccent, customAccent, navigate, account.signedIn, accountAvailable, openAccount, signOut, syncNow, syncStatus.state, goToSyncSettings, groveOn, grove]);
 
     const q = query.trim().toLowerCase();
     const sections = useMemo(() => {

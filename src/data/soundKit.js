@@ -4,7 +4,8 @@
  *
  * Voices (what one note sounds like): a few sine partials, each with its own level (g) and decay
  * share (d, times the note's `d`). Warm, soft, never harsh. `det` is a tiny detune in cents
- * (two sines slightly apart) for a little chorus warmth.
+ * (two sines slightly apart) for a little chorus warmth. Optional `type` (wave, default sine) and
+ * `filter` ([from, to] Hz low-pass sweep) are read by the lo-fi engine only (FOCUS-10).
  *
  * Notes:  { n: 'C5', t: start seconds, d: decay seconds, v: level 0..1, voice, glide? }
  *         glide: the note starts from n / glide and slides up into n over 70 ms (a soft "lift").
@@ -23,6 +24,11 @@ export const VOICES = {
     bell: { attack: 0.006, det: 6, partials: [{ r: 1, g: 1, d: 1 }, { r: 2, g: 0.3, d: 0.6 }, { r: 3, g: 0.1, d: 0.35 }] },
     // Plain soft sine with a slow attack, for pads under chords and calm tones.
     soft: { attack: 0.03, det: 4, partials: [{ r: 1, g: 1, d: 1 }] },
+    // FOCUS-10 lo-fi leads (only the lo-fi engine uses these two). Music box: a plain tine with two
+    // quick, slightly out-of-tune overtones, like a comb being plucked.
+    musicbox: { attack: 0.003, det: 4, partials: [{ r: 1, g: 1, d: 1 }, { r: 4, g: 0.22, d: 0.35 }, { r: 6.3, g: 0.08, d: 0.18 }] },
+    // Soft pluck: `type` is the oscillator wave and `filter` the low-pass sweep [from Hz, to Hz] over the note.
+    pluck: { attack: 0.004, det: 3, type: 'triangle', filter: [3000, 600], partials: [{ r: 1, g: 1, d: 1 }, { r: 2, g: 0.2, d: 0.5 }] },
 };
 
 const run = (notes, voice, gap, d, v = 1, t0 = 0) => notes.map((n, i) => ({ n, t: t0 + i * gap, d, v, voice }));

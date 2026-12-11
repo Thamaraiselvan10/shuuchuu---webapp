@@ -5,6 +5,7 @@ import { Pin, X } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { useProfile } from '../context/ProfileContext';
 import { useRewards } from '../context/RewardsContext';
+import { useGrove } from '../context/GroveContext';
 import { useTimerContext } from '../context/TimerContext';
 import useKeyboardShortcuts from '../hooks/useKeyboardShortcuts';
 import { FOOTER_ITEMS, TODAY_GLYPHS, flatItems, visibleGroups } from './navItems';
@@ -92,6 +93,7 @@ const Sidebar = ({ drawerOpen = false, onDrawerChange = () => {} }) => {
     const { settings, updateSettings } = useSettings();
     const { profile } = useProfile();
     const rewards = useRewards();
+    const grove = useGrove();
     const { mode: timerMode, sessionType, timeLeft, duration } = useTimerContext();
     const { signals, glyph, bloomed } = useNavSignals();
 
@@ -293,18 +295,29 @@ const Sidebar = ({ drawerOpen = false, onDrawerChange = () => {} }) => {
     const showIdentity = rewards.enabled && rewards.ready;
     const identityText = showIdentity ? `Level ${rewards.level.level}, ${rewards.level.title}` : '';
     const identityData = { label: identityText, reason: `${rewards.balance} coins`, shortcut: '', railOnly: !expanded };
-    const footerLink = (item, icon) => (
-        <NavLink
-            to={item.to}
-            data-nav={item.id}
-            className={({ isActive }) => `sb-item sb-footer-item${isActive ? ' is-active' : ''}`}
-            onClick={onNavigate}
-            {...tipProps({ label: item.label, reason: '', shortcut: '', railOnly: !expanded })}
-        >
-            <span className="sb-icon">{icon}</span>
-            <span className="sb-label">{item.label}</span>
-        </NavLink>
-    );
+    const footerLink = (item, icon) => {
+        const signal = signals[item.id];
+        return (
+            <NavLink
+                to={item.to}
+                data-nav={item.id}
+                className={({ isActive }) => `sb-item sb-footer-item${isActive ? ' is-active' : ''}`}
+                onClick={onNavigate}
+                {...tipProps({ label: item.label, reason: signal?.reason || '', shortcut: '', railOnly: !expanded })}
+            >
+                <span className="sb-icon">
+                    {icon}
+                    {signal && <Mark signal={signal} showCounts={showCounts} where="corner" />}
+                </span>
+                <span className="sb-label">{item.label}</span>
+                {signal && <Mark signal={signal} showCounts={showCounts} where="end" />}
+                {signal && <span className="sb-sr">{`, ${signal.reason}`}</span>}
+            </NavLink>
+        );
+    };
+    const groveItem = FOOTER_ITEMS.grove;
+    const GroveIcon = groveItem.icon;
+    const showGrove = grove.available && grove.enabled;
 
     const pinLabel = narrow ? 'Close menu' : mode === 'expanded' ? 'Collapse to the slim rail' : pinned ? 'Unpin the sidebar' : 'Pin the sidebar open';
     const pinKey = fmtShortcut(settings.shortcuts?.toggleSidebar);
@@ -358,6 +371,7 @@ const Sidebar = ({ drawerOpen = false, onDrawerChange = () => {} }) => {
                         </Link>
                     )}
                     {footerLink(profileItem, <Avatar profile={profile} />)}
+                    {showGrove && footerLink(groveItem, <GroveIcon size={18} strokeWidth={2} aria-hidden="true" />)}
                     {footerLink(settingsItem, <SettingsIcon size={18} strokeWidth={2} aria-hidden="true" />)}
                 </div>
             </aside>

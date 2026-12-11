@@ -16,7 +16,8 @@ const PURGEABLE = ['diary_entries', 'diary_vault', 'app_meta'];
 // GOAL-5: goals.cover and goals.cover_pos exist locally from this version, but the cloud columns only after the
 // migration in docs/phase-one/SUPABASE_SETUP.md ("Goal covers") has been applied. Until then a push that the cloud
 // rejects because of these columns is retried without them (covers stay on this device; everything else syncs).
-const NEW_COLUMNS = { goals: ['cover', 'cover_pos'] };
+// SOC-1: habits.shared_habit_id (habit buddies) follows the same rule.
+const NEW_COLUMNS = { goals: ['cover', 'cover_pos'], habits: ['shared_habit_id'] };
 const stripNew = (tbl, rows) => (NEW_COLUMNS[tbl] ? rows.map(r => { const o = { ...r }; for (const c of NEW_COLUMNS[tbl]) delete o[c]; return o; }) : rows);
 const missesNewColumn = (tbl, e) => Boolean(NEW_COLUMNS[tbl]) && NEW_COLUMNS[tbl].some(c => new RegExp('\\b' + c + '\\b', 'i').test(String((e && e.raw) || '')));
 

@@ -667,7 +667,7 @@ body.nt-capture-body { background: #1f1f22; overflow: hidden; }
     box-sizing: border-box;
     padding: 10px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(73, 136, 196, 0.5);
+    border: 1px solid rgba(var(--primary-rgb), 0.5);
     background: #2a2a2e;
     color: #f2f2f4;
     font: inherit;
@@ -677,7 +677,7 @@ body.nt-capture-body { background: #1f1f22; overflow: hidden; }
     outline: none;
     -webkit-app-region: no-drag;
 }
-.nt-capture-input:focus { border-color: #4988c4; box-shadow: 0 0 0 3px rgba(73, 136, 196, 0.25); }
+.nt-capture-input:focus { border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.25); }
 .nt-capture-saved { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; color: #3ecf8e; font-size: 15px; font-weight: 700; }
 
 /* ---------- Responsive ---------- */
