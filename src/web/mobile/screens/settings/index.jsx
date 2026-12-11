@@ -115,6 +115,7 @@ function Root({ st }) {
                     )}
                 </>
             )}
+            <p className="mx-st-credit">Built by Thamaraiselvan S</p>
         </Screen>
     );
 }

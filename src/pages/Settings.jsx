@@ -222,6 +222,8 @@ const Settings = () => {
                 ) : (
                     <ul className="st-rows">{matches.map(renderRow)}</ul>
                 )}
+
+                <footer className="st-credit">Built by Thamaraiselvan S</footer>
             </main>
         </div>
     );

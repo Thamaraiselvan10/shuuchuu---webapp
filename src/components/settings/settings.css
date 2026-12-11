@@ -269,3 +269,5 @@ button.st-theme:focus-visible { outline: 2px solid var(--primary-color); outline
 .st-row.is-flash { animation: st-flash 1.4s ease; }
 @keyframes st-flash { 0%, 55% { background: rgba(var(--primary-rgb), 0.16); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .st-row.is-flash { animation: none; background: rgba(var(--primary-rgb), 0.12); } }
+
+.st-credit { margin: 32px 0 8px; padding-top: 16px; text-align: center; font-size: 0.8rem; color: var(--text-secondary, #8a8a8a); opacity: 0.8; }

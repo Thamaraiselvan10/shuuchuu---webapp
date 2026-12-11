@@ -87,3 +87,5 @@
 .mx-st-card .acc-row-actions .acc-btn { min-height: 44px; }
 .mx-st-card .acc-field .acc-input { min-height: 48px; font-size: 16px; }
 .mx-st-card .acc-eye { min-width: 44px; min-height: 44px; }
+
+.mx-st-credit { margin: 24px 0 8px; text-align: center; font-size: 0.78rem; color: var(--text-secondary, #8a8a8a); opacity: 0.8; }
