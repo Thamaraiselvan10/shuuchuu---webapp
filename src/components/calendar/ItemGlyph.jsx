@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarClock, CalendarDays, Flag, ListChecks, Moon, Target } from '../icons';
 import SproutIcon from '../SproutIcon';
+import { Emoji } from '../icons/Emoji';
 
 /**
  * UI-4: the small line icon in front of an all-day / month chip, by kind.
@@ -19,7 +20,7 @@ const ItemGlyph = ({ item, size = 12 }) => {
         case 'step': return <ListChecks size={size} strokeWidth={2} aria-hidden="true" />;
         case 'rest': return <Moon size={size} strokeWidth={2} aria-hidden="true" />;
         case 'event': return item.allDay ? <CalendarDays size={size} strokeWidth={2} aria-hidden="true" /> : null;
-        default: return item.emoji ? <span aria-hidden="true">{item.emoji}</span> : null;
+        default: return item.emoji ? <span aria-hidden="true"><Emoji e={item.emoji} /></span> : null;
     }
 };
 

@@ -4,6 +4,7 @@ import { CheckSquare, Clock, Repeat, Target, CalendarDays, Plus, X, Heart, FileD
 import Modal from '../Modal';
 import { MOODS, moodOf } from '../../data/diaryData';
 import { yearPixels, moodTrend, weekCompare, betterDays, daysWrittenThisMonth, onThisDay } from '../../utils/diaryInsights';
+import { Emoji } from '../icons/Emoji';
 
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
 
@@ -104,7 +105,7 @@ export const Insights = ({ entries, signals, onOpenDay }) => {
                         {memories.map(m => (
                             <li key={m.id}>
                                 <button type="button" onClick={() => onOpenDay(m.entry_date, m.id)}>
-                                    <span>{m.when} · {format(parseISO(m.entry_date), 'MMM d, yyyy')} {moodOf(m.mood_score)?.emoji || ''}</span>
+                                    <span>{m.when} · {format(parseISO(m.entry_date), 'MMM d, yyyy')} {moodOf(m.mood_score)?.emoji ? <Emoji e={moodOf(m.mood_score).emoji} /> : null}</span>
                                     <strong>{m.title || (m.content || '').replace(/<[^>]+>/g, ' ').slice(0, 90)}</strong>
                                 </button>
                             </li>

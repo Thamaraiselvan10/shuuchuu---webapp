@@ -12,6 +12,7 @@ import EmptyHero from '../../components/EmptyHero';
 import SwipeRow from '../../components/SwipeRow';
 import { useActionSheet } from '../../components/ActionSheet';
 import { GOAL_TABS, goalMenuActions } from './useGoalsData';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const noTap = (e) => e.target.closest?.('[data-mx-no-tap]');
 
@@ -43,7 +44,7 @@ export function GoalCard({ goal, nextStep, selected, onOpen, onCompleteStep, dat
                 <div className="mx-gl-card-in">
                     <div className="mx-gl-card-band" aria-hidden="true"><GoalCover goal={goal} /></div>
                     <div className="mx-gl-card-top">
-                        <span className="mx-gl-emoji" aria-hidden="true">{status === 'achieved' ? '🏆' : (goal.emoji || '🎯')}</span>
+                        <span className="mx-gl-emoji" aria-hidden="true"><Emoji e={status === 'achieved' ? '🏆' : (goal.emoji || '🎯')} /></span>
                         <div className="mx-gl-card-head">
                             <h3 className="mx-gl-card-title">{goal.title}</h3>
                             {(goal.why || goal.description) && <p className="mx-gl-card-why">{goal.why || goal.description}</p>}
@@ -110,7 +111,7 @@ export function WeekStrip({ data, onOpenGoal }) {
                                 </button>
                                 <button type="button" className="mx-gl-nextlist-text" onClick={() => onOpenGoal({ id: s.goal_id })}>
                                     <span className="mx-gl-nextlist-title">{s.title}</span>
-                                    <span className="mx-gl-nextlist-goal">{s.goal_emoji || '🎯'} {s.goal_title}</span>
+                                    <span className="mx-gl-nextlist-goal"><Emoji e={s.goal_emoji || '🎯'} /> {s.goal_title}</span>
                                 </button>
                             </li>
                         ))}
@@ -122,11 +123,11 @@ export function WeekStrip({ data, onOpenGoal }) {
 }
 
 export function GoalsEmpty({ tab, hasAny, onNew }) {
-    if (tab === 'someday') return <EmptyHero icon={<span style={{ fontSize: 30 }}>🌙</span>} title="Nothing parked" body={'Goals you want "one day" can wait here, out of the way, without being forgotten.'} />;
-    if (tab === 'achieved') return <EmptyHero icon={<span style={{ fontSize: 30 }}>🏆</span>} title="Your trophy shelf" body="Every goal you finish lands here, with the date you did it." />;
+    if (tab === 'someday') return <EmptyHero icon={<span style={{ fontSize: 30 }}><Emoji e="🌙" /></span>} title="Nothing parked" body={'Goals you want "one day" can wait here, out of the way, without being forgotten.'} />;
+    if (tab === 'achieved') return <EmptyHero icon={<span style={{ fontSize: 30 }}><Emoji e="🏆" /></span>} title="Your trophy shelf" body="Every goal you finish lands here, with the date you did it." />;
     return (
         <>
-            <EmptyHero icon={<span style={{ fontSize: 30 }}>🎯</span>}
+            <EmptyHero icon={<span style={{ fontSize: 30 }}><Emoji e="🎯" /></span>}
                 title={hasAny ? 'No active goals' : 'What do you want to finish this year?'}
                 body="Pick one thing that matters. Shuuchuu will help you break it down and keep moving."
                 action={{ label: 'New goal', icon: <Plus size={18} />, onClick: onNew }} />

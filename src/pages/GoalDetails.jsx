@@ -28,6 +28,7 @@ import { colorOf, currentMilestoneIndex, goalProgress, goalStatus, horizonOf, pa
 import { play as playSound } from '../services/sound';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * One goal (brief: docs/phase-one/briefs/goals.md).
@@ -415,7 +416,7 @@ const GoalDetails = () => {
                 <header className={`gl-hero has-cover is-${status}`}>
                     <GoalCover goal={goal} />
                     <div className="gl-hero-scrim" aria-hidden="true" />
-                    <span className="gl-hero-emoji" aria-hidden="true">{achieved ? '🏆' : (goal.emoji || '🎯')}</span>
+                    <span className="gl-hero-emoji" aria-hidden="true"><Emoji e={achieved ? '🏆' : (goal.emoji || '🎯')} /></span>
                     <div className="gl-hero-main">
                         <div className="gl-hero-top">
                             {goal.category && <span className="gl-hero-area">{goal.category}</span>}
@@ -471,7 +472,7 @@ const GoalDetails = () => {
 
                 {allMilestonesDone && status === 'active' && (
                     <div className="gl-banner" role="status">
-                        <span>🎉 Every milestone is done. Mark this goal achieved?</span>
+                        <span><Emoji e="🎉" /> Every milestone is done. Mark this goal achieved?</span>
                         <button type="button" className="tk-btn tk-btn-primary" onClick={() => setStatus('achieved')}><Trophy size={14} /> Mark achieved</button>
                     </div>
                 )}
@@ -512,7 +513,7 @@ const GoalDetails = () => {
                             />
                         ) : (
                             <section className="gl-panel gl-start">
-                                <span className="gl-empty-icon">🗺️</span>
+                                <span className="gl-empty-icon"><Emoji e="🗺️" /></span>
                                 <h3>Map the road</h3>
                                 <p>Break this goal into 3 to 6 milestones: checkpoints you can see. Then add small steps to the first one.</p>
                                 <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => setMsModal({ open: true, data: null })}>

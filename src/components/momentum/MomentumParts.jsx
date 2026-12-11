@@ -7,6 +7,7 @@ import {
 } from '../icons';
 import { BADGES, BADGE_GROUPS, CATALOG, ECONOMY, RARITY, badgeProgress, dayKey, daysToAfford, nextUp } from '../../utils/rewardRules';
 import { BadgeEmblem } from './BadgeEmblem';
+import { Emoji } from '../icons/Emoji';
 
 /* ==========================================================================
    Small pieces
@@ -182,7 +183,7 @@ const GoalChip = ({ goal, balance }) => {
 const PlaceCard = ({ kind, title, emoji, image, status, goal, balance, dot, button, onOpen }) => (
     <article className="mo-place" aria-label={title}>
         <div className={`mo-place-art is-${kind}`}>
-            {image ? <img src={image} alt={`Your ${kind}, last time you visited`} /> : <span className="mo-place-emoji" aria-hidden="true">{emoji}</span>}
+            {image ? <img src={image} alt={`Your ${kind}, last time you visited`} /> : <span className="mo-place-emoji" aria-hidden="true"><Emoji e={emoji} /></span>}
             {dot && <span className="mo-place-dot" role="img" aria-label="Something is waiting here" />}
         </div>
         <div className="mo-place-body">
@@ -225,7 +226,7 @@ export const PlacesSection = ({ balance, room, garden, focusing, quiet, onOpenRo
 
 export const WelcomeBack = ({ entry, onClose }) => (
     <section className="mo-welcome" role="status">
-        <span className="mo-welcome-art" aria-hidden="true">🌅</span>
+        <span className="mo-welcome-art" aria-hidden="true"><Emoji e="🌅" /></span>
         <div>
             <strong>Welcome back.</strong>
             <p>Breaks happen to everyone. What matters is starting again, and you just did. Here are {entry.coins} coins to restart.</p>
@@ -312,7 +313,7 @@ export const RewardTimeline = ({ balance, pace, onBuy, busy }) => {
                         const days = daysToAfford(it.price, balance, pace);
                         return (
                             <div key={it.id} className={`mo-node ${owned ? 'is-reached' : ''} ${it.available ? 'is-live' : ''}`}>
-                                <span className="mo-node-dot" aria-hidden="true">{it.emoji}</span>
+                                <span className="mo-node-dot" aria-hidden="true"><Emoji e={it.emoji} /></span>
                                 <span className="mo-node-name">{it.name}</span>
                                 <span className="mo-node-price"><Coin size={12} /> {it.price}</span>
                                 <span className="mo-node-where">{it.where}</span>

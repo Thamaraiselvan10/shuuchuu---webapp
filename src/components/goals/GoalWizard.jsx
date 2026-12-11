@@ -5,6 +5,7 @@ import Modal from '../Modal';
 import DateTimePicker from '../DateTimePicker';
 import { GOAL_COLORS, GOAL_EMOJIS, HORIZONS } from '../../utils/goalInsights';
 import { useGrove } from '../../context/GroveContext';
+import { Emoji } from '../icons/Emoji';
 
 /*
  * New goal in three short steps (What -> Why & when -> First milestones).
@@ -135,7 +136,7 @@ const GoalWizard = ({ isOpen, onClose, onSave, initialData = null, areas = [] })
                 {step === 0 && (
                     <div className="gl-wiz-body">
                         <div className="gl-wiz-titlerow">
-                            <span className="gl-wiz-emoji" aria-hidden="true">{emoji}</span>
+                            <span className="gl-wiz-emoji" aria-hidden="true"><Emoji e={emoji} /></span>
                             <input
                                 ref={titleRef}
                                 className="gl-wiz-title"
@@ -153,7 +154,7 @@ const GoalWizard = ({ isOpen, onClose, onSave, initialData = null, areas = [] })
                             <span className="gl-label">Icon</span>
                             <div className="gl-emoji-grid">
                                 {GOAL_EMOJIS.map(e => (
-                                    <button key={e} type="button" className={`gl-emoji ${emoji === e ? 'is-on' : ''}`} onClick={() => setEmoji(e)} aria-label={`Icon ${e}`}>{e}</button>
+                                    <button key={e} type="button" className={`gl-emoji ${emoji === e ? 'is-on' : ''}`} onClick={() => setEmoji(e)} aria-label="Choose icon"><Emoji e={e} /></button>
                                 ))}
                             </div>
                         </div>

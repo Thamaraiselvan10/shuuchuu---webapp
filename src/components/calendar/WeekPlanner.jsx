@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { Check } from '../icons';
 import Modal from '../Modal';
 import { fmtDuration, fmtRange } from '../../utils/calendarInsights';
+import { Emoji } from '../icons/Emoji';
 
 const MAX_ROCKS = 3;
 
@@ -74,7 +75,7 @@ const WeekPlanner = ({ isOpen, onClose, lookBack, candidates, placeAll, onApply 
                                                 disabled={!on && picked.length >= MAX_ROCKS} aria-pressed={on}>
                                                 <span className="cl-rock-check">{on && <Check size={12} strokeWidth={3} />}</span>
                                                 <span className="cl-rock-text">
-                                                    <strong>{c.emoji ? `${c.emoji} ` : ''}{c.title}</strong>
+                                                    <strong>{c.emoji ? <><Emoji e={c.emoji} />{' '}</> : null}{c.title}</strong>
                                                     <em>{c.meta}{c.minutes ? ` · ${fmtDuration(c.minutes)}` : ''}</em>
                                                 </span>
                                             </button>
@@ -93,7 +94,7 @@ const WeekPlanner = ({ isOpen, onClose, lookBack, candidates, placeAll, onApply 
                         <ul className="cl-place">
                             {placements.map(p => (
                                 <li key={p.rock.key} className={`gl-c-${p.rock.color || 'blue'}`}>
-                                    <strong>{p.rock.emoji ? `${p.rock.emoji} ` : ''}{p.rock.title}</strong>
+                                    <strong>{p.rock.emoji ? <><Emoji e={p.rock.emoji} />{' '}</> : null}{p.rock.title}</strong>
                                     <span>{p.slot ? `${format(p.slot.start, 'EEEE, MMM d')} · ${fmtRange(p.slot.start, p.slot.end)}` : 'No free slot in the next two weeks. Plan it by hand.'}</span>
                                 </li>
                             ))}

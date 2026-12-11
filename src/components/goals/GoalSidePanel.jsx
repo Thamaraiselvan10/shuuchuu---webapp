@@ -4,6 +4,7 @@ import { LogOut, Share2, UserMinus, UserPlus } from '../icons';
 import { Avatar, memberById } from './people';
 import { describeActivity, gradientCopy, timeAgo } from '../../utils/goalInsights';
 import { HabitGlyph } from '../SproutIcon';
+import { Emoji } from '../icons/Emoji';
 
 const PACE_COPY = {
     ahead: { tone: 'good', line: 'ahead of your target' },
@@ -61,7 +62,7 @@ const GoalSidePanel = ({
                                     <span className="gl-habit-emoji"><HabitGlyph emoji={h.emoji} size={16} /></span>
                                     <span className="gl-habit-title">{h.title}</span>
                                     <span className={`gl-habit-state ${h.completedToday ? 'is-done' : ''}`}>
-                                        {h.completedToday ? 'Done today' : h.stats?.streak ? `🔥 ${h.stats.streak}` : 'Today'}
+                                        {h.completedToday ? 'Done today' : h.stats?.streak ? `${h.stats.streak}-day streak` : 'Today'}
                                     </span>
                                 </button>
                             </li>
@@ -82,7 +83,7 @@ const GoalSidePanel = ({
                         {notes.map(n => (
                             <li key={n.id}>
                                 <button type="button" onClick={() => onOpenNote?.(n)}>
-                                    <span className="gl-habit-emoji">📝</span>
+                                    <span className="gl-habit-emoji"><Emoji e="📝" /></span>
                                     <span className="gl-habit-title">{n.title || 'Untitled'}</span>
                                 </button>
                             </li>

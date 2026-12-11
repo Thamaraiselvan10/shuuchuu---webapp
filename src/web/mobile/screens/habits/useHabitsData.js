@@ -112,7 +112,7 @@ export function useHabitsData() {
         } else if (othersLeft === 0 && countable.length > 1) {
             triggerCelebration('habits');
         } else if (kind === 'more') {
-            showToast(h.full_version ? `Did more: ${h.full_version} 💪` : 'Did more today 💪', 'success');
+            showToast(h.full_version ? `Did more: ${h.full_version}` : 'Did more today', 'success');
         } else {
             showToast(h.identity ? `+1 vote for someone who ${h.identity}` : 'Done. Tiny counts.', 'success');
         }
@@ -123,7 +123,7 @@ export function useHabitsData() {
         await setHabitLog(h.id, new Date(), 'more');
         playSound('habitCheck');
         flash(h.id);
-        showToast(h.full_version ? `Did more: ${h.full_version} 💪` : 'Did more today 💪', 'success');
+        showToast(h.full_version ? `Did more: ${h.full_version}` : 'Did more today', 'success');
         return undefined;
     };
 

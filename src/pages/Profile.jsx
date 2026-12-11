@@ -60,7 +60,7 @@ const Profile = () => {
         const win = bestFocusWindow(data.sessions);
         if (win) out.push({ kind: 'focus', text: `You focus best between ${win.from} and ${win.to}. About ${win.share}% of your focus time happens then.` });
         const habit = steadiestHabit(allHabits);
-        if (habit) out.push({ kind: 'habit', text: `${habit.emoji || '🌱'} ${habit.title} is your steadiest habit: you showed up on ${habit.rate}% of its scheduled days lately.` });
+        if (habit) out.push({ kind: 'habit', text: `${habit.title} is your steadiest habit: you showed up on ${habit.rate}% of its scheduled days lately.` });
         const wd = topWeekday(days);
         if (wd) out.push({ kind: 'weekday', text: `You show up most on ${wd.label}: ${wd.days} active ones in the last year.` });
         if (mood) out.push({ kind: 'mood', text: `Your better days often include ${mood}.` });

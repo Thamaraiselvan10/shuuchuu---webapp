@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Emoji } from './icons/Emoji';
 
 const EMOJI_CATEGORIES = {
     'Common': ['📁', '📋', '📝', '📌', '📎', '✅', '⭐', '🎯', '🔥', '💡'],
@@ -43,7 +44,7 @@ const IconPicker = ({ selectedIcon, onSelect, onClose }) => {
                                 onClose();
                             }}
                         >
-                            {emoji}
+                            <Emoji e={emoji} />
                         </button>
                     ))}
                 </div>

@@ -31,6 +31,7 @@ import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/notes/notes.css';
 import '../components/diary/diary.css';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Diary (brief: docs/phase-one/briefs/diary.md).
@@ -445,7 +446,7 @@ const Diary = () => {
                         <div className="nt-pop dy-new-pop" onMouseLeave={() => setNewOpen(false)}>
                             {FORMATS.map(f => (
                                 <button key={f.id} type="button" onClick={() => createEntry(f.id)}>
-                                    <span className="nt-pop-emoji">{f.emoji}</span>
+                                    <span className="nt-pop-emoji"><Emoji e={f.emoji} /></span>
                                     <span className="dy-new-text"><strong>{f.label}</strong><em>{f.hint}</em></span>
                                 </button>
                             ))}
@@ -495,7 +496,7 @@ const Diary = () => {
                 <div className="dy-mood-filter" role="radiogroup" aria-label="Filter by mood">
                     {MOODS.map(m => (
                         <button key={m.score} type="button" role="radio" aria-checked={moodFilter === m.score} className={moodFilter === m.score ? 'is-on' : ''}
-                            onClick={() => setMoodFilter(f => (f === m.score ? 0 : m.score))} title={`Only ${m.label} days`}>{m.emoji}</button>
+                            onClick={() => setMoodFilter(f => (f === m.score ? 0 : m.score))} title={`Only ${m.label} days`}><Emoji e={m.emoji} /></button>
                     ))}
                 </div>
 
@@ -517,7 +518,7 @@ const Diary = () => {
                                                 <span className="dy-tl-date"><strong>{format(parseISO(e.entry_date), 'd')}</strong>{format(parseISO(e.entry_date), 'EEE')}</span>
                                                 <span className="dy-tl-body">
                                                     <span className="dy-tl-title">{isLocked ? 'Locked entry' : e.title || (e.entry_type === 'prompt' && e.prompt) || userText(e).slice(0, 70) || f?.label}</span>
-                                                    <span className="dy-tl-meta">{isLocked ? <><Lock size={11} /> {e.broken ? 'Locked with another PIN' : 'Locked on another device'}</> : <>{f?.emoji} {[...(e.emotions || []).slice(0, 2), ...(e.tags || []).slice(0, 2).map(t => `#${t}`)].join(' · ') || `${e.word_count || 0} words`}</>}</span>
+                                                    <span className="dy-tl-meta">{isLocked ? <><Lock size={11} /> {e.broken ? 'Locked with another PIN' : 'Locked on another device'}</> : <><Emoji e={f?.emoji} /> {[...(e.emotions || []).slice(0, 2), ...(e.tags || []).slice(0, 2).map(t => `#${t}`)].join(' · ') || `${e.word_count || 0} words`}</>}</span>
                                                 </span>
                                                 <span className="dy-tl-mood">{m?.emoji || ''}</span>
                                             </button>
@@ -610,7 +611,7 @@ const Diary = () => {
                             <div className="dy-entry-head">
                                 <input type="date" className="dy-date" value={draft.entry_date} max={dayKey()}
                                     onChange={(e) => e.target.value && update({ entry_date: e.target.value })} aria-label="Entry date" />
-                                <span className="dy-format">{fmtInfo?.emoji} {fmtInfo?.label}</span>
+                                <span className="dy-format"><Emoji e={fmtInfo?.emoji} /> {fmtInfo?.label}</span>
                                 <span className={`nt-saved ${saveState}`}>{saveState === 'saving' ? 'Saving…' : <><Check size={12} /> {vault ? 'Saved, encrypted' : 'Saved'}</>}</span>
                                 <span className="dy-entry-actions">
                                     <span className="dy-tray-wrap">
@@ -650,7 +651,7 @@ const Diary = () => {
                                         onChange={(html) => update({ content: html })}
                                         header={draft.entry_type === 'prompt' && draft.prompt ? (
                                             <div className="dy-prompt">
-                                                <span>💭</span>
+                                                <span><Emoji e="💭" /></span>
                                                 <p>{draft.prompt}</p>
                                                 <button type="button" className="tk-icon-btn" title="Another question" onClick={() => {
                                                     const n = (draft._shuffle || 0) + 1;
@@ -676,13 +677,13 @@ const Diary = () => {
                     </div>
                 ) : (
                     <div className="dy-welcome">
-                        <span className="dy-welcome-emoji">📔</span>
+                        <span className="dy-welcome-emoji"><Emoji e="📔" /></span>
                         <h2>{byDay[dayKey()] ? 'You wrote today. Want to add more?' : 'How was today?'}</h2>
                         <p>Pick a way in. Even one line is worth it.</p>
                         <div className="dy-formats">
                             {FORMATS.map(f => (
                                 <button key={f.id} type="button" className="dy-format-card" onClick={() => createEntry(f.id)}>
-                                    <span>{f.emoji}</span><strong>{f.label}</strong><em>{f.id === 'prompt' ? `“${promptFor(dayKey())}”` : f.hint}</em>
+                                    <span><Emoji e={f.emoji} /></span><strong>{f.label}</strong><em>{f.id === 'prompt' ? `“${promptFor(dayKey())}”` : f.hint}</em>
                                 </button>
                             ))}
                         </div>

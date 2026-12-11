@@ -20,6 +20,7 @@ import '../components/habits/habits.css';
 import { readPref, writePref } from '../services/syncedStore';
 import { play as playSound } from '../services/sound';
 import SproutIcon, { HabitGlyph } from '../components/SproutIcon';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Habits (brief: docs/phase-one/briefs/habits.md).
@@ -150,7 +151,7 @@ const Habits = () => {
         } else if (othersLeft === 0 && countable.length > 1) {
             triggerCelebration('habits');
         } else if (kind === 'more') {
-            showToast(h.full_version ? `Did more: ${h.full_version} 💪` : 'Did more today 💪', 'success');
+            showToast(h.full_version ? `Did more: ${h.full_version}` : 'Did more today', 'success');
         } else {
             showToast(h.identity ? `+1 vote for someone who ${h.identity}` : 'Done. Tiny counts.', 'success');
         }
@@ -162,7 +163,7 @@ const Habits = () => {
         await setHabitLog(h.id, new Date(), 'more');
         playSound('habitCheck');
         flash(h.id);
-        showToast(h.full_version ? `Did more: ${h.full_version} 💪` : 'Did more today 💪', 'success');
+        showToast(h.full_version ? `Did more: ${h.full_version}` : 'Did more today', 'success');
     };
 
     // Clicking an active "Did more" steps back to a normal check-in.
@@ -328,7 +329,7 @@ const Habits = () => {
                         {groups.map(g => (
                             <section key={g.id} className={`hb-group ${g.id === period ? 'is-now' : ''}`}>
                                 <h2 className="hb-group-title">
-                                    <span>{g.emoji} {g.label}</span>
+                                    <span><Emoji e={g.emoji} /> {g.label}</span>
                                     {g.id === period && <span className="hb-now">Now</span>}
                                 </h2>
                                 <ul className="hb-list">

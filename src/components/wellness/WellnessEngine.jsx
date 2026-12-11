@@ -7,6 +7,7 @@ import { onNavigate, sendNativeNotification } from '../../platform';
 import { BREAK_KINDS, PRACTICES } from '../../data/practices';
 import { breakTick, windDownState } from '../../utils/wellnessRules';
 import './wellness.css';
+import { Emoji } from '../icons/Emoji';
 
 /*
  * App-wide Wellness engine (WELL-3, WELL-4). Mounted once inside the Router.
@@ -62,7 +63,7 @@ const WellnessEngine = () => {
             const p = PRACTICES[kind];
             setCard({ kind });
             if (!document.hasFocus()) {
-                sendNativeNotification({ title: `${p.emoji} Time for a short break`, body: `${b.everyMin} minutes at the screen. ${p.title}, about ${p.minutes} min?`, route: `/wellness?practice=${kind}` });
+                sendNativeNotification({ title: `Time for a short break`, body: `${b.everyMin} minutes at the screen. ${p.title}, about ${p.minutes} min?`, route: `/wellness?practice=${kind}` });
             }
         }, 20000);
         return () => clearInterval(t);
@@ -78,7 +79,7 @@ const WellnessEngine = () => {
             const sentKey = `wellness_winddown_sent_${todayKey()}`;
             const sent = JSON.parse(localStorage.getItem(sentKey) || '{}');
             if (st === 'winding' && !sent.start) {
-                sendNativeNotification({ title: '🌙 Time to wind down', body: 'Plan tomorrow, write a few lines, breathe. The app goes quiet now.', route: '/wellness?winddown=1' });
+                sendNativeNotification({ title: 'Time to wind down', body: 'Plan tomorrow, write a few lines, breathe. The app goes quiet now.', route: '/wellness?winddown=1' });
                 localStorage.setItem(sentKey, JSON.stringify({ ...sent, start: true }));
             }
             const [bh, bm] = String(wind.bedtime || '23:00').split(':').map(Number);
@@ -86,7 +87,7 @@ const WellnessEngine = () => {
             const sinceBed = (nowMin - (bh * 60 + (bm || 0)) + 1440) % 1440;
             // Only right after bedtime, not when the app is opened at 5 a.m.
             if (st === 'bedtime' && !sent.bed && sinceBed < 30) {
-                sendNativeNotification({ title: '😴 Time to put the screen away', body: 'Good night. Everything will still be here tomorrow.' });
+                sendNativeNotification({ title: 'Time to put the screen away', body: 'Good night. Everything will still be here tomorrow.' });
                 localStorage.setItem(sentKey, JSON.stringify({ ...sent, bed: true, start: true }));
             }
         };
@@ -99,7 +100,7 @@ const WellnessEngine = () => {
     const p = PRACTICES[card.kind];
     return (
         <div className="wl-breakcard" role="status">
-            <span className="wl-breakcard-emoji">{p.emoji}</span>
+            <span className="wl-breakcard-emoji"><Emoji e={p.emoji} /></span>
             <div className="wl-breakcard-text">
                 <strong>Time for a short break</strong>
                 <span>{breaks.everyMin} min at the screen. {p.title}, about {p.minutes} min.</span>

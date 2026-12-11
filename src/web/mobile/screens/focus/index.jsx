@@ -22,6 +22,7 @@ import { PRESETS, BREAK_PRESETS, useFocusSession, useWakeLock } from './useFocus
 import '../../../../components/tasks/tasks.css';
 import '../../../../components/focus/focus.css';
 import './focus.css';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const TYPE_OPTIONS = Object.entries(SESSION_TYPES).map(([value, t]) => ({ value, label: t.label }));
 
@@ -284,7 +285,7 @@ export default function FocusScreen() {
                     <p className="fx-rules-intro">{f.rules.intro}</p>
                     <ul>
                         {f.rules.items.map(([icon, strong, rest]) => (
-                            <li key={strong}><span aria-hidden="true">{icon}</span> <span><strong>{strong}</strong> {rest}</span></li>
+                            <li key={strong}><span aria-hidden="true"><Emoji e={icon} /></span> <span><strong>{strong}</strong> {rest}</span></li>
                         ))}
                     </ul>
                 </div>

@@ -26,6 +26,7 @@ import { formatMinutes } from '../utils/taskInsights';
 import { deleteWithUndo } from '../utils/undo';
 import '../components/tasks/tasks.css';
 import '../components/focus/focus.css';
+import { Emoji } from '../components/icons/Emoji';
 
 const PRESETS = [15, 25, 45, 60, 90];
 const BREAK_PRESETS = [5, 10, 15, 20, 30];
@@ -490,7 +491,7 @@ const FocusTime = () => {
                     <p className="fx-rules-intro">{rules.intro}</p>
                     <ul>
                         {rules.items.map(([icon, strong, rest]) => (
-                            <li key={strong}><span aria-hidden="true">{icon}</span> <span><strong>{strong}</strong> {rest}</span></li>
+                            <li key={strong}><span aria-hidden="true"><Emoji e={icon} /></span> <span><strong>{strong}</strong> {rest}</span></li>
                         ))}
                     </ul>
                     <div className="fx-rules-foot">

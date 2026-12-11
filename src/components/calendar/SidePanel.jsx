@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { format, differenceInCalendarDays } from 'date-fns';
 import { Wand2, GripVertical, CalendarCheck, X, ChevronDown, Target } from '../icons';
 import { fmtDuration, fmtRange, taskMinutes } from '../../utils/calendarInsights';
+import { Emoji } from '../icons/Emoji';
 
 const DRAG_TYPE = 'application/x-shuuchuu';
 
@@ -17,7 +18,7 @@ const PlanItem = ({ payload, title, meta, color, emoji, late, minutes, onFindTim
     >
         <GripVertical size={13} className="cl-plan-grip" aria-hidden="true" />
         <span className="cl-plan-text">
-            <span className="cl-plan-title">{emoji ? `${emoji} ` : ''}{title}</span>
+            <span className="cl-plan-title">{emoji ? <><Emoji e={emoji} />{' '}</> : null}{title}</span>
             <span className="cl-plan-meta">{meta}{minutes ? ` · ${fmtDuration(minutes)}` : ''}</span>
         </span>
         <button type="button" className="cl-find" onClick={() => onFindTime(payload)} title="Find a time: the next free slot that fits">
@@ -79,7 +80,7 @@ const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, showP
                     <li key={it.id}>
                         <button type="button" className={`cl-next-item gl-c-${it.color || 'blue'}`} onClick={(e) => onItemClick(it, e.currentTarget.getBoundingClientRect())}>
                             <span className="cl-next-time">{fmtRange(it.start, it.end)}</span>
-                            <span className="cl-next-title">{it.emoji ? `${it.emoji} ` : ''}{it.title}</span>
+                            <span className="cl-next-title">{it.emoji ? <><Emoji e={it.emoji} />{' '}</> : null}{it.title}</span>
                         </button>
                     </li>
                 ))}

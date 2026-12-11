@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Play, Pause, Check, ChevronRight } from '../icons';
 import { practiceSeconds } from '../../data/practices';
 import { play as playSound } from '../../services/sound';
+import { Emoji } from '../icons/Emoji';
 
 /*
  * Full-screen guided practice. Breath: animated circle through timed phases.
@@ -57,7 +58,7 @@ const PracticePlayer = ({ practice: p, onClose, onDone, sound = true, canSaveGra
         <div className={`wl-player gl-c-${p.color}`} role="dialog" aria-label={p.title}>
             <button type="button" className="wl-player-close tk-icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
             <div className="wl-player-body">
-                <span className="wl-player-kicker">{p.emoji} {p.title}</span>
+                <span className="wl-player-kicker"><Emoji e={p.emoji} /> {p.title}</span>
 
                 {done ? (
                     <div className="wl-done">
@@ -78,13 +79,13 @@ const PracticePlayer = ({ practice: p, onClose, onDone, sound = true, canSaveGra
                     </>
                 ) : p.type === 'steps' ? (
                     <>
-                        <div className="wl-step-emoji">{seg?.emoji}</div>
+                        <div className="wl-step-emoji"><Emoji e={seg?.emoji} /></div>
                         <p className="wl-phase">{seg?.text}</p>
                         <p className="wl-sub">{left}s · step {idx + 1} of {segments.length}</p>
                     </>
                 ) : p.type === 'paced' ? (
                     <>
-                        <div className="wl-step-emoji">{p.steps[idx].emoji}</div>
+                        <div className="wl-step-emoji"><Emoji e={p.steps[idx].emoji} /></div>
                         <p className="wl-phase">{p.steps[idx].text}</p>
                         <p className="wl-sub">Take your time. Say them out loud or in your head.</p>
                         <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => (idx + 1 >= p.steps.length ? (setDone(true), softTone(sound)) : setIdx(idx + 1))}>

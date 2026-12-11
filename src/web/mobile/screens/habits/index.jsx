@@ -14,6 +14,7 @@ import { HabitsBody, freshStartLine } from './HabitsBody';
 import HabitDetail from './HabitDetail';
 import { useHabitsData } from './useHabitsData';
 import './habits.css';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 function Overlays({ d }) {
     return (
@@ -81,7 +82,7 @@ export function Tablet() {
                         onMissing={() => { if (routeId) navigate('/habits', { replace: true }); }}
                         onDeleted={() => navigate('/habits', { replace: true })} />
                 ) : (
-                    <div className="mx-hb-detail-empty"><span>🌱</span><p>Pick a habit to see its history.</p></div>
+                    <div className="mx-hb-detail-empty"><span><Emoji e="🌱" /></span><p>Pick a habit to see its history.</p></div>
                 )}
             </main>
             <Overlays d={d} />

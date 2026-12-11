@@ -29,6 +29,7 @@ import '../../../../components/garden/garden.css';
 import { Sheet } from '../../components/Sheet';
 import Segmented from '../../components/Segmented';
 import GameFrame, { CoachCard, HelpSheet, useCanvasTouch } from './GameFrame';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const COACH = [
     { title: 'Water your plants', body: 'Pick the watering can, then tap a plant. A little water each day keeps everything growing.' },
@@ -303,7 +304,7 @@ export function GardenGame() {
                 <div className="mx-mo-seeds" role="group" aria-label="Seeds">
                     {seedList.map((s) => (
                         <button key={s.id} type="button" className={`mx-mo-seedchip${seedSel === s.id ? ' is-on' : ''}`} aria-pressed={seedSel === s.id} onClick={() => setSeedSel(s.id)}>
-                            <span aria-hidden="true">{s.emoji}</span> {s.name} <b>×{seeds[s.id]}</b>
+                            <span aria-hidden="true"><Emoji e={s.emoji} /></span> {s.name} <b>×{seeds[s.id]}</b>
                         </button>
                     ))}
                 </div>
@@ -360,7 +361,7 @@ export function GardenGame() {
                 </div>
             ) : seedList.map((s) => (
                 <div key={s.id} className={`mx-mo-row${seedSel === s.id && tool === 'plant' ? ' is-picked' : ''}`}>
-                    <span className="mx-mo-emoji" aria-hidden="true">{s.emoji}</span>
+                    <span className="mx-mo-emoji" aria-hidden="true"><Emoji e={s.emoji} /></span>
                     <span className="mx-mo-row-text"><strong>{s.name} ×{seeds[s.id]}</strong><em>Blooms about {s.growHours >= 48 ? `${Math.round(s.growHours / 24)} days` : s.growHours > 24 ? 'a day and a half' : 'a day'} after planting.</em></span>
                     <button type="button" className="mx-btn mx-btn-primary mx-mo-act" onClick={() => { setSeedSel(s.id); pickTool('plant'); setDrawer(false); }}>Plant</button>
                 </div>
@@ -376,7 +377,7 @@ export function GardenGame() {
                 const afford = rewards.balance >= it.price;
                 return (
                     <div key={it.id} className="mx-mo-row">
-                        <span className="mx-mo-emoji" aria-hidden="true">{it.emoji}</span>
+                        <span className="mx-mo-emoji" aria-hidden="true"><Emoji e={it.emoji} /></span>
                         <span className="mx-mo-row-text"><strong>{it.name}</strong><em>{it.desc}{seeds[it.species] ? ` You have ${seeds[it.species]}.` : ''}{!afford ? ` ${it.price - rewards.balance} more coins needed.` : ''}</em></span>
                         <button type="button" className="mx-btn mx-btn-ghost mx-mo-act" disabled={!afford || busy} onClick={() => buySeed(it)} aria-label={`Buy ${it.name} for ${it.price} coins`}>
                             <Coin size={14} /> {it.price}
@@ -391,7 +392,7 @@ export function GardenGame() {
                 const days = daysToAfford(l.price, rewards.balance, pace);
                 return (
                     <div key={l.id} className={`mx-mo-row${isNext && l.available ? ' is-next' : ''}`}>
-                        <span className="mx-mo-emoji" aria-hidden="true">{owned ? '🌱' : l.available ? '🪧' : <Lock size={18} />}</span>
+                        <span className="mx-mo-emoji" aria-hidden="true">{owned ? <Emoji e="🌱" /> : l.available ? <Emoji e="🪧" /> : <Lock size={18} />}</span>
                         <span className="mx-mo-row-text">
                             <strong>{l.name}</strong>
                             <em>{owned ? 'Part of your garden now.' : isNext && l.available ? (rewards.balance >= l.price ? 'Pick a signpost in the garden, or use the button.' : `${l.price - rewards.balance} coins to go${days ? `, about ${days} ${days === 1 ? 'day' : 'days'} at your pace` : ''}.`) : l.available ? 'Buy the earlier patch first.' : l.desc}</em>
@@ -425,7 +426,7 @@ export function GardenGame() {
                         const sp = SPECIES_BY_ID[row.species];
                         return (
                             <div key={row.id} className="mx-mo-row">
-                                <span className="mx-mo-emoji" aria-hidden="true">{sp.emoji}</span>
+                                <span className="mx-mo-emoji" aria-hidden="true"><Emoji e={sp.emoji} /></span>
                                 <span className="mx-mo-row-text"><strong>{sp.name}</strong><em>In bloom. Pick it for a vase; the plant grows back.</em></span>
                                 <button type="button" className="mx-btn mx-btn-ghost mx-mo-act" disabled={picking === row.id} onClick={() => doPick(row.id)}>Pick</button>
                             </div>
@@ -447,7 +448,7 @@ export function GardenGame() {
                         if (!it) return null;
                         return (
                             <div key={itemId} className={`mx-mo-row${rare ? ' is-rare' : ''}`}>
-                                <span className="mx-mo-emoji" aria-hidden="true">{it.emoji}</span>
+                                <span className="mx-mo-emoji" aria-hidden="true"><Emoji e={it.emoji} /></span>
                                 <span className="mx-mo-row-text">
                                     <strong>{it.name}{rare && <Sparkles size={12} className="mx-mo-rare-mark" aria-label="Rare colour" />}</strong>
                                     <em>{list.length > 1 ? `${list.length} in the basket` : 'In the basket'}</em>

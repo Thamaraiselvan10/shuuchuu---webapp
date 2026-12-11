@@ -19,6 +19,7 @@ import { Coin } from '../../../../components/momentum/MomentumParts';
 import { Sheet } from '../../components/Sheet';
 import Segmented from '../../components/Segmented';
 import GameFrame, { HelpSheet, useCanvasTouch } from './GameFrame';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const HELP = [
     { title: 'Look around', body: 'Drag with one finger to turn the room, pinch with two to zoom.' },
@@ -179,7 +180,7 @@ export function RoomGame() {
         hint = { text: ok ? 'Tap a spot to move it, then place.' : placeCheck.reason, bad: !ok };
         dock = (
             <div className="mx-mo-dock" role="toolbar" aria-label="Placing">
-                <span className="mx-mo-dock-name"><span aria-hidden="true">{roomItem(placing.itemId).emoji}</span> {roomItem(placing.itemId).name}</span>
+                <span className="mx-mo-dock-name"><span aria-hidden="true"><Emoji e={roomItem(placing.itemId).emoji} /></span> {roomItem(placing.itemId).name}</span>
                 <div className="mx-mo-dock-row">
                     {!isWall(placing.itemId) && <button type="button" className="mx-mo-tool" onClick={rotate}><RotateCw size={20} /><span>Rotate</span></button>}
                     <button type="button" className="mx-mo-tool" onClick={() => setPlacing(null)}><X size={20} /><span>Cancel</span></button>
@@ -191,7 +192,7 @@ export function RoomGame() {
         const it = roomItem(selected.item_id);
         dock = (
             <div className="mx-mo-dock" role="toolbar" aria-label={it.name}>
-                <span className="mx-mo-dock-name"><span aria-hidden="true">{it.emoji}</span> {it.name}</span>
+                <span className="mx-mo-dock-name"><span aria-hidden="true"><Emoji e={it.emoji} /></span> {it.name}</span>
                 <div className="mx-mo-dock-row">
                     <button type="button" className="mx-mo-tool" onClick={() => startPlacing(selected, true)}><Move size={20} /><span>Move</span></button>
                     {it.layer !== 'wall' && <button type="button" className="mx-mo-tool" onClick={rotate}><RotateCw size={20} /><span>Rotate</span></button>}
@@ -216,7 +217,7 @@ export function RoomGame() {
 
     const renderGroup = ([itemId, list]) => (
         <div key={itemId} className="mx-mo-row">
-            <span className="mx-mo-emoji" aria-hidden="true">{roomItem(itemId).emoji}</span>
+            <span className="mx-mo-emoji" aria-hidden="true"><Emoji e={roomItem(itemId).emoji} /></span>
             <span className="mx-mo-row-text"><strong>{roomItem(itemId).name}</strong><em>{list.length > 1 ? `${list.length} in storage` : 'In storage'}</em></span>
             <button type="button" className="mx-btn mx-btn-primary mx-mo-act" onClick={() => startPlacing(list[0])}>Place</button>
         </div>
@@ -246,7 +247,7 @@ export function RoomGame() {
         const afford = rewards.balance >= it.price;
         return (
             <div key={it.id} className={`mx-mo-row${isUpgrade ? ' is-upgrade' : ''}`}>
-                <span className="mx-mo-emoji" aria-hidden="true">{it.emoji}</span>
+                <span className="mx-mo-emoji" aria-hidden="true"><Emoji e={it.emoji} /></span>
                 <span className="mx-mo-row-text"><strong>{it.name}</strong><em>{it.desc}{owned && !isUpgrade ? ` You have ${owned}.` : ''}{!afford && !done ? ` ${it.price - rewards.balance} more coins needed.` : ''}</em></span>
                 {done ? <span className="mx-mo-owned">Yours</span> : (
                     <button type="button" className="mx-btn mx-btn-ghost mx-mo-act" disabled={!afford || busy} onClick={() => buy(it)} aria-label={`Buy ${it.name} for ${it.price} coins`}>

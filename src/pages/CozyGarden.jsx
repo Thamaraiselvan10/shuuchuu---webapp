@@ -20,6 +20,7 @@ import { play } from '../services/sound';
 import { GameShell, prefersReducedMotion, useTabVisible } from '../components/game/GameShell';
 import { saveSnapshot } from '../components/game/snapshot';
 import '../components/garden/garden.css';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Cozy garden (GAME-2, D-24). Brief: docs/phase-one/briefs/garden.md
@@ -356,7 +357,7 @@ const CozyGarden = () => {
                 </div>
             ) : seedList.map(s => (
                 <div key={s.id} className={`gm-row gd-seed ${seedSel === s.id && tool === 'plant' ? 'is-picked' : ''}`}>
-                    <span className="gm-emoji" aria-hidden="true">{s.emoji}</span>
+                    <span className="gm-emoji" aria-hidden="true"><Emoji e={s.emoji} /></span>
                     <span className="gm-row-text"><strong>{s.name}</strong><em>Blooms about {s.growHours >= 48 ? `${Math.round(s.growHours / 24)} days` : s.growHours > 24 ? 'a day and a half' : 'a day'} after planting.</em></span>
                     <span className="gd-seed-n">×{seeds[s.id]}</span>
                     <button type="button" className="tk-btn tk-btn-primary" onClick={() => { setSeedSel(s.id); pickTool('plant'); }}>Plant</button>
@@ -373,7 +374,7 @@ const CozyGarden = () => {
                 const afford = rewards.balance >= it.price;
                 return (
                     <div key={it.id} className="gm-row">
-                        <span className="gm-emoji" aria-hidden="true">{it.emoji}</span>
+                        <span className="gm-emoji" aria-hidden="true"><Emoji e={it.emoji} /></span>
                         <span className="gm-row-text"><strong>{it.name}</strong><em>{it.desc}{seeds[it.species] ? ` You have ${seeds[it.species]}.` : ''}</em></span>
                         <button type="button" className="tk-btn tk-btn-soft gm-buy" disabled={!afford || busy} onClick={() => buySeed(it)}
                             title={afford ? `Buy for ${it.price} coins` : `${it.price - rewards.balance} more coins needed`}>
@@ -390,7 +391,7 @@ const CozyGarden = () => {
                 const days = daysToAfford(l.price, rewards.balance, pace);
                 return (
                     <div key={l.id} className={`gm-row gd-land ${isNext && l.available ? 'is-next' : ''}`}>
-                        <span className="gm-emoji" aria-hidden="true">{owned ? '🌱' : l.available ? '🪧' : <Lock size={18} />}</span>
+                        <span className="gm-emoji" aria-hidden="true">{owned ? <Emoji e="🌱" /> : l.available ? <Emoji e="🪧" /> : <Lock size={18} />}</span>
                         <span className="gm-row-text">
                             <strong>{l.name}</strong>
                             <em>{owned ? 'Part of your garden now.' : isNext && l.available ? (rewards.balance >= l.price ? 'Pick a signpost in the garden, or use the button.' : `${l.price - rewards.balance} coins to go${days ? `, about ${days} ${days === 1 ? 'day' : 'days'} at your pace` : ''}.`) : l.available ? 'Buy the earlier patch first.' : l.desc}</em>
@@ -423,7 +424,7 @@ const CozyGarden = () => {
                         const sp = SPECIES_BY_ID[row.species];
                         return (
                             <div key={row.id} className="gm-row gd-ready">
-                                <span className="gm-emoji" aria-hidden="true">{sp.emoji}</span>
+                                <span className="gm-emoji" aria-hidden="true"><Emoji e={sp.emoji} /></span>
                                 <span className="gm-row-text"><strong>{sp.name}</strong><em>In bloom. Pick it for a vase; the plant grows back.</em></span>
                                 <button type="button" className="tk-btn tk-btn-soft" disabled={picking === row.id} onClick={() => doPick(row.id)}>Pick</button>
                             </div>
@@ -446,7 +447,7 @@ const CozyGarden = () => {
                         if (!it) return null;
                         return (
                             <div key={itemId} className={`gm-row ${rare ? 'gd-rare' : ''}`}>
-                                <span className="gm-emoji" aria-hidden="true">{it.emoji}</span>
+                                <span className="gm-emoji" aria-hidden="true"><Emoji e={it.emoji} /></span>
                                 <span className="gm-row-text">
                                     <strong>{it.name}{rare && <Sparkles size={12} className="gd-rare-mark" aria-label="Rare colour" />}</strong>
                                     <em>{list.length > 1 ? `${list.length} in the basket` : 'In the basket'}</em>

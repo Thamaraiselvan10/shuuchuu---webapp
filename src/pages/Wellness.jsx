@@ -23,6 +23,7 @@ import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/wellness/wellness.css';
 import { readPref, writePref } from '../services/syncedStore';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Wellness (brief: docs/phase-one/briefs/wellness.md).
@@ -207,7 +208,7 @@ const Wellness = () => {
                             <div className="wl-choice">
                                 {ENERGY.map(o => (
                                     <button key={o.id} type="button" className={checkin.energy === o.id ? 'is-on' : ''} onClick={() => setCheckin(c => ({ ...c, energy: o.id }))}>
-                                        <span>{o.emoji}</span>{o.label}
+                                        <span><Emoji e={o.emoji} /></span>{o.label}
                                     </button>
                                 ))}
                             </div>
@@ -217,7 +218,7 @@ const Wellness = () => {
                             <div className="wl-choice">
                                 {STRESS.map(o => (
                                     <button key={o.id} type="button" className={checkin.stress === o.id ? 'is-on' : ''} onClick={() => setCheckin(c => ({ ...c, stress: o.id }))}>
-                                        <span>{o.emoji}</span>{o.label}
+                                        <span><Emoji e={o.emoji} /></span>{o.label}
                                     </button>
                                 ))}
                             </div>

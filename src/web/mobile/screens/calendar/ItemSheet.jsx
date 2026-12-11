@@ -6,6 +6,7 @@ import { Check, Clock, ExternalLink, FileText, Pencil, Play, RotateCcw, Trash2, 
 import SproutIcon from '../../../../components/SproutIcon';
 import { Sheet } from '../../components/Sheet';
 import { REPEATS, fmtDuration, fmtRange, taskMinutes } from '../../../../utils/calendarInsights';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 /** Same content as Calendar.jsx popoverProps(); `m` is the useCalendarModel() result, `ui` the screen's own openers. */
 export function describeItem(sel, m, ui) {
@@ -33,7 +34,7 @@ export function describeItem(sel, m, ui) {
             const ev = it.ref;
             return {
                 title: ev.title, color: ev.color || 'violet',
-                lines: [when, ev.place && `📍 ${ev.place}`, ev.repeat && `Repeats: ${REPEATS.find((r) => r.id === ev.repeat)?.label.toLowerCase()}`, ev.notes],
+                lines: [when, ev.place && `Place: ${ev.place}`, ev.repeat && `Repeats: ${REPEATS.find((r) => r.id === ev.repeat)?.label.toLowerCase()}`, ev.notes],
                 actions: [
                     { label: 'Edit', icon: <Pencil size={18} />, primary: true, onClick: () => ui.editEvent(ev, it.start) },
                     { label: 'Take notes', icon: <FileText size={18} />, onClick: () => m.takeNotes(ev, it.start) },
@@ -99,7 +100,7 @@ export default function ItemSheet({ sel, onClose, m, ui }) {
                     <div className="mx-cal-item-head">
                         <span className="mx-cal-item-swatch" aria-hidden="true" />
                         <h2 className="mx-cal-item-title">
-                            {d.glyph === 'sprout' && <SproutIcon size={18} progress={1} />} {d.emoji ? `${d.emoji} ` : ''}{d.title}
+                            {d.glyph === 'sprout' && <SproutIcon size={18} progress={1} />} {d.emoji ? <><Emoji e={d.emoji} />{' '}</> : null}{d.title}
                         </h2>
                     </div>
                     <div className="mx-cal-item-lines">

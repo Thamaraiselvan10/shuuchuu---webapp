@@ -13,6 +13,7 @@ import { social } from '../platform';
 import { ACTIVE_SOFT_LIMIT, goalStatus, nextStepByGoal } from '../utils/goalInsights';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Goals & Projects home (brief: docs/phase-one/briefs/goals.md).
@@ -195,7 +196,7 @@ const Goals = () => {
                                             </button>
                                             <button type="button" className="gl-next-chip-text" onClick={() => navigate(`/goals/${s.goal_id}`)} title={`${s.title} · ${s.goal_title}`}>
                                                 <span className="gl-next-chip-title">{s.title}</span>
-                                                <span className="gl-next-chip-goal">{s.goal_emoji || '🎯'} {s.goal_title}</span>
+                                                <span className="gl-next-chip-goal"><Emoji e={s.goal_emoji || '🎯'} /> {s.goal_title}</span>
                                             </button>
                                         </div>
                                     ))}
@@ -286,7 +287,7 @@ const EmptyState = ({ tab, hasAny, onNew }) => {
     if (tab === 'someday') {
         return (
             <div className="gl-empty">
-                <span className="gl-empty-icon">🌙</span>
+                <span className="gl-empty-icon"><Emoji e="🌙" /></span>
                 <h3>Nothing parked</h3>
                 <p>Goals you want "one day" can wait here, out of the way, without being forgotten.</p>
             </div>
@@ -295,7 +296,7 @@ const EmptyState = ({ tab, hasAny, onNew }) => {
     if (tab === 'achieved') {
         return (
             <div className="gl-empty">
-                <span className="gl-empty-icon">🏆</span>
+                <span className="gl-empty-icon"><Emoji e="🏆" /></span>
                 <h3>Your trophy shelf</h3>
                 <p>Every goal you finish lands here, with the date you did it.</p>
             </div>
@@ -303,7 +304,7 @@ const EmptyState = ({ tab, hasAny, onNew }) => {
     }
     return (
         <div className="gl-empty">
-            <span className="gl-empty-icon">🎯</span>
+            <span className="gl-empty-icon"><Emoji e="🎯" /></span>
             <h3>{hasAny ? 'No active goals' : 'What do you want to finish this year?'}</h3>
             <p>Pick one thing that matters. Shuuchuu will help you break it down and keep moving.</p>
             <div className="gl-empty-actions">

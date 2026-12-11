@@ -1,4 +1,5 @@
 import React from 'react';
+import { Emoji } from './icons/Emoji';
 
 /**
  * UI-4: the habit sprout. Two leaves on a stem, monoline, currentColor (same family as BRAND-1).
@@ -28,5 +29,5 @@ export default SproutIcon;
 export const HabitGlyph = ({ emoji, size = 18, progress = 0, emojiSize }) => (
     !emoji || emoji === '🌱'
         ? <SproutIcon size={size} progress={progress} />
-        : <span className="hb-glyph-emoji" style={{ fontSize: emojiSize || size, lineHeight: 1 }}>{emoji}</span>
+        : <span className="hb-glyph-emoji" style={{ fontSize: emojiSize || size, lineHeight: 1 }}><Emoji e={emoji} /></span>
 );

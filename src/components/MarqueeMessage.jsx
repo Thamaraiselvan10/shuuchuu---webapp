@@ -1,12 +1,13 @@
 import React from 'react';
+import { Emoji } from './icons/Emoji';
 
 const MarqueeMessage = ({ message, duration = 15 }) => {
     return (
         <div className="marquee-container">
             <div className="marquee-content">
-                <span className="train-icon">🚂</span>
+                <span className="train-icon"><Emoji e="🚂" /></span>
                 <span className="message-text">{message}</span>
-                <span className="train-icon">🚃</span>
+                <span className="train-icon"><Emoji e="🚃" /></span>
             </div>
             <style>{`
                 .marquee-container {

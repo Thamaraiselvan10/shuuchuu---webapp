@@ -17,6 +17,7 @@ import { GROUPS, buildRows } from '../components/settings/settingsRows';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/settings/settings.css';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Settings (brief: docs/phase-one/briefs/profile-settings.md).
@@ -208,7 +209,7 @@ const Settings = () => {
 
                 {matches.length === 0 ? (
                     <div className="gl-empty">
-                        <span className="gl-empty-icon">🔎</span>
+                        <span className="gl-empty-icon"><Emoji e="🔎" /></span>
                         <h3>No setting matches "{query.trim()}"</h3>
                         <p>Try a simpler word like "sound", "sleep", "backup" or "shortcut".</p>
                     </div>

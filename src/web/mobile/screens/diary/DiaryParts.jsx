@@ -22,6 +22,7 @@ import SwipeRow from '../../components/SwipeRow';
 import EmptyHero from '../../components/EmptyHero';
 import { userText } from './useDiaryData';
 import { useSpellcheck } from '../../../../utils/spellcheck';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const PLACEHOLDERS = {
     free: 'Write whatever is on your mind. Nobody else will read this.',
@@ -81,7 +82,7 @@ export function useDiaryActions(d, openEntry) {
         const picked = await choose({
             title: day && day !== dayKey() ? `New entry for ${format(parseISO(day), 'EEE, MMM d')}` : 'New entry',
             actions: [
-                ...FORMATS.map(f => ({ id: f.id, label: `${f.label}`, icon: <span className="mx-dy-emoji" aria-hidden="true">{f.emoji}</span> })),
+                ...FORMATS.map(f => ({ id: f.id, label: `${f.label}`, icon: <span className="mx-dy-emoji" aria-hidden="true"><Emoji e={f.emoji} /></span> })),
                 { id: 'voice', label: 'Voice entry (Soon)', icon: <Mic size={18} />, disabled: true },
             ],
         });
@@ -95,7 +96,7 @@ export function useDiaryActions(d, openEntry) {
         const picked = await choose({
             title: format(parseISO(day), 'EEEE, MMM d'),
             actions: [
-                ...list.map(e => ({ id: e.id, label: e.title || FORMATS.find(f => f.id === e.entry_type)?.label || 'Entry', icon: <span className="mx-dy-emoji" aria-hidden="true">{moodOf(e.mood_score)?.emoji || '📔'}</span> })),
+                ...list.map(e => ({ id: e.id, label: e.title || FORMATS.find(f => f.id === e.entry_type)?.label || 'Entry', icon: <span className="mx-dy-emoji" aria-hidden="true"><Emoji e={moodOf(e.mood_score)?.emoji || '📔'} /></span> })),
                 { id: '__add', label: 'Write another entry' },
             ],
         });
@@ -259,7 +260,7 @@ export function DiaryListBody({ d, activeId, onOpenEntry, actions, search, setSe
                 {MOODS.map(m => (
                     <button key={m.score} type="button" role="radio" aria-checked={moodFilter === m.score} className={moodFilter === m.score ? 'is-on' : ''}
                         style={{ '--dy-m': m.color }} onClick={() => setMoodFilter(moodFilter === m.score ? 0 : m.score)} aria-label={`Only ${m.label} days`}>
-                        <span aria-hidden="true">{m.emoji}</span>
+                        <span aria-hidden="true"><Emoji e={m.emoji} /></span>
                     </button>
                 ))}
             </div>
@@ -269,14 +270,14 @@ export function DiaryListBody({ d, activeId, onOpenEntry, actions, search, setSe
                 d.entries.length ? (
                     <p className="mx-dy-none">No entries match.</p>
                 ) : (
-                    <EmptyHero art={<span className="mx-dy-art" aria-hidden="true">📔</span>} title="How was today?" body="Pick a way in. Even one line is worth it."
+                    <EmptyHero art={<span className="mx-dy-art" aria-hidden="true"><Emoji e="📔" /></span>} title="How was today?" body="Pick a way in. Even one line is worth it."
                         action={{ label: 'Free write', onClick: () => actions.newEntry('free') }} />
                 )
             )}
             {d.entries.length === 0 && (
                 <ListSection title="Ways to begin">
                     {FORMATS.map(f => (
-                        <ListRow key={f.id} leading={<span className="mx-dy-fmt" aria-hidden="true">{f.emoji}</span>} title={f.label}
+                        <ListRow key={f.id} leading={<span className="mx-dy-fmt" aria-hidden="true"><Emoji e={f.emoji} /></span>} title={f.label}
                             subtitle={f.id === 'prompt' ? `“${promptFor(dayKey())}”` : f.hint} chevron onClick={() => actions.newEntry(f.id)} />
                     ))}
                 </ListSection>
@@ -296,7 +297,7 @@ export function DiaryListBody({ d, activeId, onOpenEntry, actions, search, setSe
                                     <span className="mx-dy-date"><strong>{format(parseISO(e.entry_date), 'd')}</strong><em>{format(parseISO(e.entry_date), 'EEE')}</em></span>
                                     <span className="mx-dy-body">
                                         <span className="mx-dy-title">{title}</span>
-                                        <span className="mx-dy-meta">{isLocked ? <><Lock size={11} aria-hidden="true" /> {e.broken ? 'Locked with another PIN' : 'Locked on another device'}</> : <>{f?.emoji} {meta}{(e.stickers || []).length ? ` · ${(e.stickers || []).length} sticker${(e.stickers || []).length === 1 ? '' : 's'}` : ''}</>}</span>
+                                        <span className="mx-dy-meta">{isLocked ? <><Lock size={11} aria-hidden="true" /> {e.broken ? 'Locked with another PIN' : 'Locked on another device'}</> : <><Emoji e={f?.emoji} /> {meta}{(e.stickers || []).length ? ` · ${(e.stickers || []).length} sticker${(e.stickers || []).length === 1 ? '' : 's'}` : ''}</>}</span>
                                     </span>
                                     <span className="mx-dy-mood" aria-label={m ? `Mood: ${m.label}` : undefined}>{m?.emoji || ''}</span>
                                 </div>
@@ -399,7 +400,7 @@ export function EntryEditor({ d, openTray }) {
             <div className="mx-dy-entry-head">
                 <input type="date" className="mx-dy-date-input" value={draft.entry_date} max={dayKey()}
                     onChange={(e) => e.target.value && d.update({ entry_date: e.target.value })} aria-label="Entry date" />
-                <span className="mx-dy-format">{fmtInfo?.emoji} {fmtInfo?.label}</span>
+                <span className="mx-dy-format"><Emoji e={fmtInfo?.emoji} /> {fmtInfo?.label}</span>
                 <span className={`mx-dy-saved ${d.saveState}`} role="status">{d.saveState === 'saving' ? 'Saving…' : <><Check size={13} /> {d.vault ? 'Saved, encrypted' : 'Saved'}</>}</span>
             </div>
             <input className="mx-dy-title-input" spellCheck={spell} value={draft.title} onChange={(e) => d.update({ title: e.target.value })} maxLength={120} aria-label="Title"
@@ -407,7 +408,7 @@ export function EntryEditor({ d, openTray }) {
 
             <div className="mx-dy-moodwrap">
                 <button type="button" className="mx-dy-moodtoggle" aria-expanded={moodOpen} onClick={() => setMoodOpen(o => !o)}>
-                    <span className="mx-dy-moodface" aria-hidden="true">{m?.emoji || '🙂'}</span>
+                    <span className="mx-dy-moodface" aria-hidden="true"><Emoji e={m?.emoji || '🙂'} /></span>
                     <span className="mx-dy-moodsum"><strong>How was it?</strong><em>{summary}</em></span>
                     <ChevronDown size={18} className={moodOpen ? 'is-open' : ''} aria-hidden="true" />
                 </button>
@@ -431,7 +432,7 @@ export function EntryEditor({ d, openTray }) {
                         onChange={(html) => d.update({ content: html })}
                         header={draft.entry_type === 'prompt' && draft.prompt ? (
                             <div className="dy-prompt">
-                                <span>💭</span>
+                                <span><Emoji e="💭" /></span>
                                 <p>{draft.prompt}</p>
                                 <button type="button" className="tk-icon-btn" aria-label="Another question" onClick={() => {
                                     const n = (draft._shuffle || 0) + 1;

@@ -4,6 +4,7 @@ import Modal from '../Modal';
 import { STARTER_STICKERS } from '../../data/diaryData';
 import { deleteWithUndo } from '../../utils/undo';
 import { STICKER_GROUPS, searchStickers, stickerSvg } from '../../data/stickerArt';
+import { Emoji } from '../icons/Emoji';
 
 /*
  * Stickers (DIARY-3, DIARY-4 starter pack).
@@ -102,7 +103,7 @@ export const StickerLayer = ({ placements, photos, onChange }) => {
                         title="Drag to move. Corner to resize, top dot to rotate. Delete to remove."
                     >
                         {p.kind === 'emoji'
-                            ? <span className="dy-sticker-emoji" style={{ fontSize: p.size * 0.78 }}>{p.value}</span>
+                            ? <span className="dy-sticker-emoji" style={{ fontSize: p.size * 0.78 }}><Emoji e={p.value} /></span>
                             : p.kind === 'art'
                                 ? <span className="dy-sticker-art" dangerouslySetInnerHTML={{ __html: stickerSvg(p.value) }} />
                                 : <img src={photo.src} alt="" draggable={false} />}
@@ -159,7 +160,7 @@ export const StickerTray = ({ photos, onPick, onMake, onDeletePhoto, onClose }) 
             {!searching && tab === 'starter' && (
                 <div className="dy-tray-grid">
                     {STARTER_STICKERS.map(s => (
-                        <button key={s} type="button" className="dy-tray-item" onClick={() => onPick('emoji', s)} aria-label={`Sticker ${s}`}><span>{s}</span></button>
+                        <button key={s} type="button" className="dy-tray-item" onClick={() => onPick('emoji', s)} aria-label="Sticker"><span><Emoji e={s} /></span></button>
                     ))}
                 </div>
             )}

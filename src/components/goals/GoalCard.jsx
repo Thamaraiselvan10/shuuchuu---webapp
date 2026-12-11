@@ -5,6 +5,7 @@ import GoalCover from './GoalCover';
 import Menu from './Menu';
 import { AvatarStack, useGoalMembers, useSharingReady } from './people';
 import { colorOf, goalStatus, gradientCopy, horizonOf, isQuiet, daysSinceActivity, timeAgo } from '../../utils/goalInsights';
+import { Emoji } from '../icons/Emoji';
 
 /**
  * One goal on the home page. Shows identity (emoji, color), purpose (why),
@@ -40,7 +41,7 @@ const GoalCard = ({ goal, nextStep, onOpen, onCompleteStep, onSetStatus, onDelet
         >
             <div className="gl-card-band">
                 <GoalCover goal={goal} />
-                <span className="gl-card-emoji" aria-hidden="true">{status === 'achieved' ? '🏆' : (goal.emoji || '🎯')}</span>
+                <span className="gl-card-emoji" aria-hidden="true"><Emoji e={status === 'achieved' ? '🏆' : (goal.emoji || '🎯')} /></span>
                 {sharedBadge && <span className="gl-shared-badge" data-testid="shared-badge"><Users size={11} /> Shared</span>}
                 <span className="gl-card-menu"><Menu items={menuItems} label={`Actions for ${goal.title}`} /></span>
             </div>

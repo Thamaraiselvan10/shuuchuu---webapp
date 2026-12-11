@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, CheckSquare, Archive, Trash2, SkipForward, Tag, Plus } from '../icons';
 import Modal from '../Modal';
 import { useSpellcheck } from '../../utils/spellcheck';
+import { Emoji } from '../icons/Emoji';
 
 /*
  * Sort the inbox (NOTE-7, non-AI): one capture at a time, decide once.
@@ -48,7 +49,7 @@ const SortInbox = ({ isOpen, onClose, inbox, labels, goals, onKeep, onTask, onAr
             <div className="nt-sort">
                 {finished ? (
                     <div className="nt-sort-done">
-                        <span className="gl-empty-icon">✨</span>
+                        <span className="gl-empty-icon"><Emoji e="✨" /></span>
                         <h3>{inbox.length === 0 ? 'Inbox zero' : `${done} sorted`}</h3>
                         <p>{inbox.length === 0 ? 'Everything has a place. Your head is clear.' : `${inbox.length} still in the Inbox. Sort the rest another time.`}</p>
                         <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={onClose}>Done</button>
@@ -83,7 +84,7 @@ const SortInbox = ({ isOpen, onClose, inbox, labels, goals, onKeep, onTask, onAr
                                 <label className="gl-label" htmlFor="nt-sort-goal">Link to a goal <em>(optional)</em></label>
                                 <select id="nt-sort-goal" className="gl-input" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
                                     <option value="">No goal</option>
-                                    {goals.map(g => <option key={g.id} value={g.id}>{g.emoji || '🎯'} {g.title}</option>)}
+                                    {goals.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
                                 </select>
                             </div>
                         )}

@@ -643,7 +643,7 @@ const Calendar = () => {
                 const ev = it.ref;
                 return {
                     title: ev.title, color: ev.color || 'violet',
-                    lines: [when, ev.place && `📍 ${ev.place}`, ev.repeat && `Repeats: ${REPEATS.find(r => r.id === ev.repeat)?.label.toLowerCase()}`, ev.notes],
+                    lines: [when, ev.place && `Place: ${ev.place}`, ev.repeat && `Repeats: ${REPEATS.find(r => r.id === ev.repeat)?.label.toLowerCase()}`, ev.notes],
                     actions: [
                         { label: 'Edit', icon: <Pencil size={13} />, primary: true, onClick: () => setModal({ initial: { event: ev, occurrence: it.start } }) },
                         { label: 'Take notes', icon: <FileText size={13} />, onClick: () => takeNotes(ev, it.start) },

@@ -28,6 +28,7 @@ import '../../../../components/tasks/tasks.css';
 import '../../../../components/goals/goals.css';
 import '../../../../components/wellness/wellness.css';
 import './wellness.css';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 let pendingLink = null;
 
@@ -74,7 +75,7 @@ function Checkin({ data }) {
             {list.map((o) => (
                 <button key={o.id} type="button" role="radio" aria-checked={checked(key, o.id)} className={checked(key, o.id) ? 'is-on' : ''}
                     onClick={() => setCheckin((c) => ({ ...c, [key]: o.id }))}>
-                    <span aria-hidden="true">{o.emoji}</span>{o.label}
+                    <span aria-hidden="true"><Emoji e={o.emoji} /></span>{o.label}
                 </button>
             ))}
         </div>
@@ -88,7 +89,7 @@ function Checkin({ data }) {
             <div className={`mx-wl-suggest${p ? ` gl-c-${p.color}` : ''}`}>
                 {p ? (
                     <>
-                        <span className="mx-wl-suggest-emoji" aria-hidden="true">{p.emoji}</span>
+                        <span className="mx-wl-suggest-emoji" aria-hidden="true"><Emoji e={p.emoji} /></span>
                         <div>
                             <span className="mx-wl-eyebrow">Try this · {p.minutes} min</span>
                             <strong>{p.title}</strong>

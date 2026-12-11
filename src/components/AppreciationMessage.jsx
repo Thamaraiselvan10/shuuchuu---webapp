@@ -1,12 +1,13 @@
 import React from 'react';
+import { Emoji } from './icons/Emoji';
 
 const AppreciationMessage = ({ message, duration = 4 }) => {
     return (
         <div className="appreciation-message-container">
             <div className="appreciation-content">
-                <span style={{ fontSize: '1.2rem' }}>✨</span>
+                <span style={{ fontSize: '1.2rem' }}><Emoji e="✨" /></span>
                 <span>{message}</span>
-                <span style={{ fontSize: '1.2rem' }}>✨</span>
+                <span style={{ fontSize: '1.2rem' }}><Emoji e="✨" /></span>
             </div>
             <style>{`
                 .appreciation-message-container {

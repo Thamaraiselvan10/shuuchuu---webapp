@@ -11,6 +11,7 @@ import { ListRow } from '../../components/ListRow';
 import { useActionSheet } from '../../components/ActionSheet';
 import { currentPeriod, freshStartLine } from './useHabitsData';
 import { later } from '../goals/useGoalsData';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const noTap = (e) => e.target.closest?.('[data-mx-no-tap]');
 
@@ -73,7 +74,7 @@ export function HabitCard({ habit, d, onOpen, selected }) {
                                 <span className="mx-hb-week" aria-label={`${stats.week.done} of ${stats.week.target} this week`}>
                                     {Array.from({ length: stats.week.target }).map((_, i) => <i key={i} className={i < stats.week.done ? 'is-on' : ''} />)}
                                 </span>
-                            ) : stats.streak > 0 && <span className="mx-hb-streak">🔥 {stats.streak}</span>}
+                            ) : stats.streak > 0 && <span className="mx-hb-streak"><Emoji e="🔥" /> {stats.streak}</span>}
                             <span className="mx-hb-cue">{sentence || habit.tiny_version}</span>
                         </span>
                         {stats.missedLast && !done && !skipped && <span className="mx-hb-nudge">Missed last time. Even 2 minutes counts.</span>}
@@ -188,7 +189,7 @@ export function HabitsBody({ d, onOpen, selectedId }) {
                     {groups.map(g => (
                         <section key={g.id} className={`mx-hb-group${g.id === period ? ' is-now' : ''}`}>
                             <h2 className="mx-hb-group-title">
-                                <span>{g.emoji} {g.label}</span>
+                                <span><Emoji e={g.emoji} /> {g.label}</span>
                                 {g.id === period && <span className="mx-hb-now">Now</span>}
                             </h2>
                             <ul className="mx-hb-list">

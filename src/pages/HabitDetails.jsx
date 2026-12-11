@@ -18,6 +18,7 @@ import '../components/habits/habits.css';
 import { HabitGlyph } from '../components/SproutIcon';
 import PartnerPanel from '../components/grove/PartnerPanel';
 import { social } from '../platform';
+import { Emoji } from '../components/icons/Emoji';
 
 const STATE_LABEL = { done: 'Done', more: 'Did more', skip: 'Rest day', miss: 'Missed', off: 'Not scheduled', before: '', future: '' };
 const NEXT_KIND = { off: 'done', miss: 'done', done: 'more', more: 'skip', skip: null };
@@ -108,7 +109,7 @@ const HabitDetails = () => {
                         {sentence && <blockquote className="hb-sentence">{sentence}</blockquote>}
                         {goal && (
                             <button type="button" className="hb-goal-link" onClick={() => navigate(`/goals/${goal.id}`)}>
-                                <Target size={13} /> Supports {goal.emoji || '🎯'} {goal.title}
+                                <Target size={13} /> Supports <Emoji e={goal.emoji || '🎯'} /> {goal.title}
                             </button>
                         )}
                     </div>

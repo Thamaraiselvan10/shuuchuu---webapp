@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { addMonths, startOfMonth, format, parseISO, isValid, differenceInCalendarDays } from 'date-fns';
 import { colorOf, goalStatus } from '../../utils/goalInsights';
+import { Emoji } from '../icons/Emoji';
 
 const toDate = (v) => {
     if (!v) return null;
@@ -71,7 +72,7 @@ const GoalTimeline = ({ goals, milestones, onOpen }) => {
                         tabIndex={0}
                     >
                         <div className="gl-tl-label">
-                            <span aria-hidden="true">{status === 'achieved' ? '🏆' : (g.emoji || '🎯')}</span>
+                            <span aria-hidden="true"><Emoji e={status === 'achieved' ? '🏆' : (g.emoji || '🎯')} /></span>
                             <span className="gl-tl-title" title={g.title}>{g.title}</span>
                         </div>
                         <div className="gl-tl-track">

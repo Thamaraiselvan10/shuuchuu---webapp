@@ -20,6 +20,7 @@ import '../../../../components/goals/goals.css';
 import '../../../../components/notes/notes.css';
 import '../../../../components/diary/diary.css';
 import './diary.css';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const ENTRY_URL = (id, from = '') => `/diary?entry=${encodeURIComponent(id)}${from ? `&from=${from}` : ''}`;
 
@@ -107,7 +108,7 @@ function EntryScreen({ id, from = '' }) {
                     <EntryEditor key={d.draft.id} d={d} openTray={() => setTray(true)} />
                 </>
             ) : missing ? (
-                <EmptyHero art={<span className="mx-dy-art" aria-hidden="true">📔</span>} title="That entry is gone" body="It may have been deleted on another device."
+                <EmptyHero art={<span className="mx-dy-art" aria-hidden="true"><Emoji e="📔" /></span>} title="That entry is gone" body="It may have been deleted on another device."
                     action={{ label: 'Back to the diary', onClick: () => nav.pop('/diary') }} />
             ) : null}
             <StickerSheet d={d} open={tray} onClose={() => setTray(false)} onMake={dlg.openMaker} />

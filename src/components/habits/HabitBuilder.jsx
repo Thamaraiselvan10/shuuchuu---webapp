@@ -5,6 +5,7 @@ import { useGoals } from '../../context/GoalsContext';
 import { goalStatus } from '../../utils/goalInsights';
 import { HABIT_COLORS, TIME_OF_DAY, WEEKDAYS, cueSentence, scheduleLabel } from '../../utils/habitInsights';
 import { ANCHORS, LIBRARY, identitySuggestions, replacementIdeas } from '../../data/habitLibrary';
+import { Emoji } from '../icons/Emoji';
 
 /*
  * Habit builder (HABIT-2 manual version, HABIT-3 offline path, HABIT-4).
@@ -245,7 +246,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                         <div className="hb-lib">
                             {LIBRARY.map(t => (
                                 <button key={t.title} type="button" className={`hb-lib-item gl-c-${t.color}`} onClick={() => pickLibrary(t)}>
-                                    <span className="hb-lib-emoji">{t.emoji}</span>
+                                    <span className="hb-lib-emoji"><Emoji e={t.emoji} /></span>
                                     <span className="hb-lib-text">
                                         <strong>{t.title}</strong>
                                         <em>{t.tiny}</em>
@@ -304,7 +305,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                         {current === 'Habit' && (
                             <div className="gl-wiz-body">
                                 <div className="gl-wiz-titlerow">
-                                    <span className="gl-wiz-emoji" aria-hidden="true">{f.emoji}</span>
+                                    <span className="gl-wiz-emoji" aria-hidden="true"><Emoji e={f.emoji} /></span>
                                     <input
                                         className="gl-wiz-title"
                                         value={f.title}
@@ -330,7 +331,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                                     <span className="gl-label">Icon and color</span>
                                     <div className="gl-emoji-grid">
                                         {EMOJIS.map(e => (
-                                            <button key={e} type="button" className={`gl-emoji ${f.emoji === e ? 'is-on' : ''}`} onClick={() => set({ emoji: e })} aria-label={`Icon ${e}`}>{e}</button>
+                                            <button key={e} type="button" className={`gl-emoji ${f.emoji === e ? 'is-on' : ''}`} onClick={() => set({ emoji: e })} aria-label="Choose icon"><Emoji e={e} /></button>
                                         ))}
                                     </div>
                                     <div className="gl-swatches">
@@ -375,7 +376,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                                     ))}
                                 </div>
                                 <div className="gl-wiz-titlerow">
-                                    <span className="gl-wiz-emoji" aria-hidden="true">{f.emoji}</span>
+                                    <span className="gl-wiz-emoji" aria-hidden="true"><Emoji e={f.emoji} /></span>
                                     <input
                                         className="gl-wiz-title"
                                         value={f.title}
@@ -463,7 +464,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                                     <span className="gl-label">Time of day</span>
                                     <div className="gl-area">
                                         {TIME_OF_DAY.map(t => (
-                                            <button key={t.id} type="button" className={`gl-chip ${f.timeOfDay === t.id ? 'is-on' : ''}`} onClick={() => set({ timeOfDay: t.id })}>{t.emoji} {t.label}</button>
+                                            <button key={t.id} type="button" className={`gl-chip ${f.timeOfDay === t.id ? 'is-on' : ''}`} onClick={() => set({ timeOfDay: t.id })}><Emoji e={t.emoji} /> {t.label}</button>
                                         ))}
                                     </div>
                                 </div>
@@ -472,7 +473,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                                         <label className="gl-label" htmlFor="hb-goal">Supports a goal? <em>(optional)</em></label>
                                         <select id="hb-goal" className="gl-input" value={f.goalId} onChange={(e) => set({ goalId: e.target.value })}>
                                             <option value="">No goal</option>
-                                            {activeGoals.map(g => <option key={g.id} value={g.id}>{g.emoji || '🎯'} {g.title}</option>)}
+                                            {activeGoals.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
                                         </select>
                                     </div>
                                 )}
@@ -482,7 +483,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                         {current === 'Review' && (
                             <div className="gl-wiz-body">
                                 <div className={`hb-review gl-c-${f.color}`}>
-                                    <span className="hb-review-emoji">{f.emoji}</span>
+                                    <span className="hb-review-emoji"><Emoji e={f.emoji} /></span>
                                     <div>
                                         <strong className="hb-review-title">{f.title || 'Your habit'}</strong>
                                         {f.identity && <span className="hb-review-identity">I'm becoming someone who {f.identity}.</span>}

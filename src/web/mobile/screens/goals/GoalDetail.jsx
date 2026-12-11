@@ -25,6 +25,7 @@ import { useSheet } from '../../components/Sheet';
 import { useActionSheet } from '../../components/ActionSheet';
 import { useGoalDetail } from './useGoalDetail';
 import { later } from './useGoalsData';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const ESTIMATES = [
     { id: 0, label: 'None' }, { id: 15, label: '15m' }, { id: 30, label: '30m' }, { id: 60, label: '1h' },
@@ -309,7 +310,7 @@ function LinkedTab({ d, navigate }) {
                     <ListRow key={h.id} chevron onClick={() => navigate(`/habits/${h.id}`)}
                         leading={<span className="mx-gl-habit-emoji"><HabitGlyph emoji={h.emoji} size={18} /></span>}
                         title={h.title}
-                        meta={h.completedToday ? 'Done today' : h.stats?.streak ? `🔥 ${h.stats.streak}` : 'Today'} />
+                        meta={h.completedToday ? 'Done today' : h.stats?.streak ? `${h.stats.streak}-day streak` : 'Today'} />
                 ))}
                 <ListRow icon={<Plus size={18} />} title="Go to Habits" chevron onClick={() => navigate('/habits')} />
             </ListSection>
@@ -317,7 +318,7 @@ function LinkedTab({ d, navigate }) {
             <ListSection title="Notes" footer={d.linkedNotes.length === 0 ? 'Research, ideas and meeting notes for this goal live here.' : undefined}>
                 {d.linkedNotes.map(n => (
                     <ListRow key={n.id} chevron onClick={() => navigate(`/notes?note=${n.id}`)}
-                        leading={<span className="mx-gl-habit-emoji">📝</span>} title={n.title || 'Untitled'} />
+                        leading={<span className="mx-gl-habit-emoji"><Emoji e="📝" /></span>} title={n.title || 'Untitled'} />
                 ))}
                 <ListRow icon={<Plus size={18} />} title="New note for this goal" chevron onClick={newNote} />
             </ListSection>
@@ -383,7 +384,7 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
             <header className={`mx-gl-hero has-cover is-${d.status}`}>
                 <GoalCover goal={goal} />
                 <div className="gl-hero-scrim" aria-hidden="true" />
-                <span className="mx-gl-hero-emoji" aria-hidden="true">{d.achieved ? '🏆' : (goal.emoji || '🎯')}</span>
+                <span className="mx-gl-hero-emoji" aria-hidden="true"><Emoji e={d.achieved ? '🏆' : (goal.emoji || '🎯')} /></span>
                 <div className="mx-gl-hero-main">
                     <div className="mx-gl-hero-tags">
                         {goal.category && <span className="mx-gl-tag">{goal.category}</span>}
@@ -410,7 +411,7 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
 
             {d.allMilestonesDone && d.status === 'active' && (
                 <div className="mx-gl-banner" role="status">
-                    <span>🎉 Every milestone is done. Mark this goal achieved?</span>
+                    <span><Emoji e="🎉" /> Every milestone is done. Mark this goal achieved?</span>
                     <button type="button" className="mx-btn mx-btn-primary" onClick={() => d.setStatus('achieved')}><Trophy size={16} /> Mark achieved</button>
                 </div>
             )}
@@ -433,7 +434,7 @@ export default function GoalDetail({ id, embedded = false, onMissing, onDeleted 
                             onEditMilestone={(p) => setMsModal({ open: true, data: p })} />
                     ) : (
                         <section className="mx-gl-start">
-                            <span className="mx-gl-start-icon">🗺️</span>
+                            <span className="mx-gl-start-icon"><Emoji e="🗺️" /></span>
                             <h3>Map the road</h3>
                             <p>Break this goal into 3 to 6 milestones: checkpoints you can see. Then add small steps to the first one.</p>
                             <button type="button" className="mx-btn mx-btn-primary" onClick={() => setMsModal({ open: true, data: null })}>

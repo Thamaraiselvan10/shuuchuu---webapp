@@ -26,6 +26,7 @@ import NoteTasksPanel from '../components/notes/NoteTasksPanel';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import '../components/notes/notes.css';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Notes (brief: docs/phase-one/briefs/notes.md).
@@ -482,7 +483,7 @@ const Notes = () => {
     const linkChips = (note) => note.links.map(l => {
         if (l.target_type === 'goal') {
             const g = goals.find(x => x.id === l.target_id);
-            return { id: l.id, icon: <Target size={12} />, label: g ? `${g.emoji || '🎯'} ${g.title}` : 'Goal (deleted)', go: g ? () => navigate(`/goals/${g.id}`) : null };
+            return { id: l.id, icon: <Target size={12} />, label: g ? `${g.title}` : 'Goal (deleted)', go: g ? () => navigate(`/goals/${g.id}`) : null };
         }
         if (l.target_type === 'task') {
             const t = tasks.find(x => x.id === l.target_id);
@@ -611,7 +612,7 @@ const Notes = () => {
                                         <span className="nt-pop-sub">From a template</span>
                                         {NOTE_TEMPLATES.filter(t => t.id !== 'blank').map(t => (
                                             <button key={t.id} type="button" onClick={() => { const f = fillTemplate(t); createNote({ title: f.title, content: f.html }); }}>
-                                                <span className="nt-pop-emoji">{t.emoji}</span> {t.name}
+                                                <span className="nt-pop-emoji"><Emoji e={t.emoji} /></span> {t.name}
                                             </button>
                                         ))}
                                     </div>
@@ -676,10 +677,10 @@ const Notes = () => {
                     {loaded && shown.length === 0 ? (
                         <div className="nt-empty">
                             {search ? <p>No notes match "{search}".</p>
-                                : view === 'inbox' ? <><span>📥</span><p><strong>Inbox zero.</strong> Capture anything with the box above or {prettyKeys(hotkey)} from anywhere.</p></>
+                                : view === 'inbox' ? <><span><Emoji e="📥" /></span><p><strong>Inbox zero.</strong> Capture anything with the box above or {prettyKeys(hotkey)} from anywhere.</p></>
                                     : view === 'trash' ? <p>Trash is empty.</p>
                                         : view === 'archive' ? <p>Nothing archived. Archive notes you're done with but want to keep.</p>
-                                            : <><span>📝</span><p>No notes here yet.</p><button type="button" className="tk-btn tk-btn-primary" onClick={() => createNote()}><Plus size={14} /> New note</button></>}
+                                            : <><span><Emoji e="📝" /></span><p>No notes here yet.</p><button type="button" className="tk-btn tk-btn-primary" onClick={() => createNote()}><Plus size={14} /> New note</button></>}
                         </div>
                     ) : showBoardGrid ? (
                         <div className="nt-board">{shown.map(n => <NoteCard key={n.id} n={n} />)}</div>
@@ -842,7 +843,7 @@ const Notes = () => {
                     </>
                 ) : (
                     <div className="nt-placeholder">
-                        <span>🗒️</span>
+                        <span><Emoji e="🗒️" /></span>
                         <h2>Pick a note, or start one</h2>
                         <p>Capture now and sort later. Press <kbd>{prettyKeys(hotkey)}</kbd> anywhere in Windows for a quick note.</p>
                         <div className="gl-empty-actions">
@@ -892,7 +893,7 @@ const LinkPicker = ({ isOpen, onClose, goals, tasks, onPick }) => {
                     {list.map(x => (
                         <li key={x.id}>
                             <button type="button" onClick={() => onPick(tab, x.id)}>
-                                {tab === 'goal' ? (x.emoji || '🎯') : <CheckSquare size={14} />} <span>{x.title}</span>
+                                {tab === 'goal' ? <Emoji e={x.emoji || '🎯'} /> : <CheckSquare size={14} />} <span>{x.title}</span>
                                 {tab === 'task' && x.category && <em>{x.category}</em>}
                             </button>
                         </li>

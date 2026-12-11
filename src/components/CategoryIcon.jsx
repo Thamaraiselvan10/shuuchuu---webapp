@@ -2,6 +2,7 @@ import React from 'react';
 import { resolveCategoryIcon } from '../data/categoryIcons';
 import { categoryHue } from '../utils/taskInsights';
 import './categoryIcon.css';
+import { Emoji } from './icons/Emoji';
 
 /** UI-4: the hue of a category (its own choice, else derived from its name). */
 export const hueOfCategory = (category, name) => {
@@ -25,7 +26,7 @@ const CategoryIcon = ({ value, category, name, hue, size = 28, className = '', b
             style={{ '--ci-hue': h, '--ci-size': `${size}px` }}
             aria-hidden="true"
         >
-            {r.Icon ? <r.Icon size={glyph} strokeWidth={1.9} /> : <span className="ci-emoji" style={{ fontSize: Math.round(size * 0.52) }}>{r.emoji}</span>}
+            {r.Icon ? <r.Icon size={glyph} strokeWidth={1.9} /> : <span className="ci-emoji" style={{ fontSize: Math.round(size * 0.52) }}><Emoji e={r.emoji} /></span>}
         </span>
     );
 };

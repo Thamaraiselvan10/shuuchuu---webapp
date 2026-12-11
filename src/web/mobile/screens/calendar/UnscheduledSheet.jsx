@@ -104,7 +104,7 @@ export default function UnscheduledSheet({ open, onClose, m, onItem, onPlanWeek 
                     <section>
                         <h3 className="mx-cal-sub">Goal steps</h3>
                         <ul className="mx-cal-planlist">
-                            {steps.map((s) => <PlanRow key={s.id} payload={{ type: 'step', id: s.id }} title={`${s.goal_emoji ? `${s.goal_emoji} ` : ''}${s.title}`} color={s.goal_color || 'violet'} now={now} meta={`${s.goal_title} · ${fmtDuration(s.estimate_minutes || 30)}`} onFind={find} onPick={pick} />)}
+                            {steps.map((s) => <PlanRow key={s.id} payload={{ type: 'step', id: s.id }} title={s.title} color={s.goal_color || 'violet'} now={now} meta={`${s.goal_title} · ${fmtDuration(s.estimate_minutes || 30)}`} onFind={find} onPick={pick} />)}
                         </ul>
                     </section>
                 )}

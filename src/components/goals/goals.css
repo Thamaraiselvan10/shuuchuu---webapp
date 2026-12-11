@@ -356,7 +356,10 @@ button.gl-horizon { cursor: pointer; }
     align-items: center;
     justify-content: center;
     font-size: 24px;
-    background: var(--card-bg);
+    /* The goal's own colour, softly, over the card: matches the phone layout instead of a flat black tile. */
+    color: var(--gl-c);
+    background: linear-gradient(var(--gl-c-soft), var(--gl-c-soft)), var(--card-bg);
+    border: 1px solid color-mix(in srgb, var(--gl-c) 28%, transparent);
     box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.5);
     transform: translateY(10px);
 }
@@ -694,7 +697,9 @@ button.gl-horizon { cursor: pointer; }
     align-items: center;
     justify-content: center;
     font-size: 34px;
-    background: var(--card-bg);
+    color: var(--gl-c);
+    background: linear-gradient(var(--gl-c-soft), var(--gl-c-soft)), var(--card-bg);
+    border: 1px solid color-mix(in srgb, var(--gl-c) 28%, transparent);
     box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
 }
 .gl-hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }

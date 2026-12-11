@@ -4,6 +4,7 @@ import { Check, Repeat, Moon } from '../icons';
 import ItemGlyph from './ItemGlyph';
 import MorePopover from './MorePopover';
 import { SNAP, atMinutes, dayKey, fmtDuration, fmtHour, fmtRange, fmtTime, hmToMinutes, layoutDay, minutesOfDay, snap } from '../../utils/calendarInsights';
+import { Emoji } from '../icons/Emoji';
 
 /*
  * Day / Week time grid.
@@ -286,7 +287,7 @@ const TimeGrid = ({
                                     {fmtDuration(load.planned)}/{fmtDuration(load.available)}
                                 </span>
                             )}
-                            {(holiday || fresh) && <span className="cl-fresh" title={holiday || fresh}>{holiday ? `🎉 ${holiday}` : `✨ ${fresh}`}</span>}
+                            {(holiday || fresh) && <span className="cl-fresh" title={holiday || fresh}>{holiday ? <><Emoji e="🎉" /> {holiday}</> : <><Emoji e="✨" /> {fresh}</>}</span>}
                         </div>
                     );
                 })}
@@ -408,7 +409,7 @@ const TimeGrid = ({
                                             >
                                                 <span className="cl-block-title">
                                                     {it.done && <Check size={11} strokeWidth={3} />}
-                                                    {it.emoji && <span aria-hidden="true">{it.emoji}</span>}
+                                                    {it.emoji && <span aria-hidden="true"><Emoji e={it.emoji} /></span>}
                                                     <span className="cl-block-name">{it.title}</span>
                                                     {it.recurring && <Repeat size={10} className="cl-block-rep" />}
                                                 </span>

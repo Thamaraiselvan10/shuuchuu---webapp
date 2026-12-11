@@ -12,6 +12,7 @@ import { GoalsBody } from './GoalsBody';
 import GoalDetail from './GoalDetail';
 import { useGoalsData } from './useGoalsData';
 import './goals.css';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 function useListState() {
     const navigate = useNavigate();
@@ -81,14 +82,14 @@ export function Tablet() {
                 {timeline ? (
                     <div className="mx-gl-tablet-tl">
                         <GoalTimeline goals={data.shown} milestones={data.milestones} onOpen={(g) => { data.setView('cards'); open(g); }} />
-                        {data.shown.length === 0 && <div className="mx-gl-detail-empty"><span>🗓️</span><p>No goals in this tab yet.</p></div>}
+                        {data.shown.length === 0 && <div className="mx-gl-detail-empty"><span><Emoji e="🗓️" /></span><p>No goals in this tab yet.</p></div>}
                     </div>
                 ) : selectedId ? (
                     <GoalDetail key={selectedId} id={selectedId} embedded
                         onMissing={() => { if (routeId) navigate('/goals', { replace: true }); }}
                         onDeleted={() => navigate('/goals', { replace: true })} />
                 ) : (
-                    <div className="mx-gl-detail-empty"><span>🎯</span><p>Pick a goal to see its road.</p></div>
+                    <div className="mx-gl-detail-empty"><span><Emoji e="🎯" /></span><p>Pick a goal to see its road.</p></div>
                 )}
             </main>
             <GoalWizard isOpen={wizard} onClose={() => setWizard(false)} onSave={data.create} areas={data.areas} />

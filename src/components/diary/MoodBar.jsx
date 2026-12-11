@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus } from '../icons';
 import { MOODS, EMOTIONS, TAGS } from '../../data/diaryData';
+import { Emoji } from '../icons/Emoji';
 
 /**
  * Mood (1–5) + emotion words + "what shaped today?" tags.
@@ -39,7 +40,7 @@ const MoodBar = ({ mood, emotions, tags, onChange, customTags = [] }) => {
                         onClick={() => onChange({ mood_score: mood === m.score ? null : m.score })}
                         title={m.label}
                     >
-                        <span className="dy-mood-face">{m.emoji}</span>
+                        <span className="dy-mood-face"><Emoji e={m.emoji} /></span>
                         <span className="dy-mood-label">{m.label}</span>
                     </button>
                 ))}

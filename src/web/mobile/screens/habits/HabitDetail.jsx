@@ -12,6 +12,7 @@ import { DateTimeField } from '../../components/Field';
 import { useActionSheet } from '../../components/ActionSheet';
 import { useHabitDetail } from './useHabitDetail';
 import { later } from '../goals/useGoalsData';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 const STATE_LABEL = { done: 'Done', more: 'Did more', skip: 'Rest day', miss: 'Missed', off: 'Not scheduled', before: '', future: '' };
 const DAY_KIND = { done: 'done', more: 'more', skip: 'skip' };
@@ -141,7 +142,7 @@ export default function HabitDetail({ id, embedded = false, onMissing, onDeleted
                     {d.sentence && <blockquote className="mx-hb-sentence">{d.sentence}</blockquote>}
                     {d.goal && (
                         <button type="button" className="mx-hb-goal-link" onClick={() => navigate(`/goals/${d.goal.id}`)}>
-                            <Target size={15} /> Supports {d.goal.emoji || '🎯'} {d.goal.title}
+                            <Target size={15} /> Supports <Emoji e={d.goal.emoji || '🎯'} /> {d.goal.title}
                         </button>
                     )}
                 </div>

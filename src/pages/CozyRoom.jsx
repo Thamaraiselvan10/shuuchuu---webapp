@@ -12,6 +12,7 @@ import { dayPhase } from '../utils/dashboardInsights';
 import { RoomScene } from '../components/room/RoomScene';
 import { GameShell } from '../components/game/GameShell';
 import { saveSnapshot } from '../components/game/snapshot';
+import { Emoji } from '../components/icons/Emoji';
 
 /*
  * Cozy room (GAME-1, D-24). Buy furniture with Momentum coins, then place, move, rotate or
@@ -174,7 +175,7 @@ const CozyRoom = () => {
         </div>
     ) : (selected && roomItem(selected.item_id) && (
         <div className="gm-toolbar" role="toolbar" aria-label={roomItem(selected.item_id).name}>
-            <span className="gm-hint"><span aria-hidden="true">{roomItem(selected.item_id).emoji}</span> {roomItem(selected.item_id).name}</span>
+            <span className="gm-hint"><span aria-hidden="true"><Emoji e={roomItem(selected.item_id).emoji} /></span> {roomItem(selected.item_id).name}</span>
             <button type="button" onClick={() => startPlacing(selected, true)}><Move size={15} /> Move</button>
             {roomItem(selected.item_id).layer !== 'wall' && <button type="button" onClick={rotate}><RotateCw size={15} /> Rotate <kbd>R</kbd></button>}
             <button type="button" onClick={() => putAway()}><Box size={15} /> Put away</button>
@@ -184,7 +185,7 @@ const CozyRoom = () => {
 
     const renderGroup = ([itemId, list]) => (
         <div key={itemId} className="gm-row">
-            <span className="gm-emoji" aria-hidden="true">{roomItem(itemId).emoji}</span>
+            <span className="gm-emoji" aria-hidden="true"><Emoji e={roomItem(itemId).emoji} /></span>
             <span className="gm-row-text"><strong>{roomItem(itemId).name}</strong><em>{list.length > 1 ? `${list.length} in storage` : 'In storage'}</em></span>
             <button type="button" className="tk-btn tk-btn-primary" onClick={() => startPlacing(list[0])}>Place</button>
         </div>
@@ -220,7 +221,7 @@ const CozyRoom = () => {
                 const afford = rewards.balance >= it.price;
                 return (
                     <div key={it.id} className={`gm-row ${isUpgrade ? 'is-upgrade' : ''}`}>
-                        <span className="gm-emoji" aria-hidden="true">{it.emoji}</span>
+                        <span className="gm-emoji" aria-hidden="true"><Emoji e={it.emoji} /></span>
                         <span className="gm-row-text">
                             <strong>{it.name}</strong>
                             <em>{it.desc}{owned && !isUpgrade ? ` You have ${owned}.` : ''}</em>

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from '../icons';
 import SproutIcon from '../SproutIcon';
+import { Emoji } from '../icons/Emoji';
 
 /**
  * Small card next to a clicked item: title, a few detail lines, and actions.
@@ -40,7 +41,7 @@ const ItemPopover = ({ rect, title, color = 'blue', emoji, glyph, lines = [], ac
         <div ref={ref} className={`cl-pop gl-c-${color}`} style={pos} role="dialog" aria-label={title}>
             <div className="cl-pop-head">
                 <span className="cl-pop-swatch" />
-                <strong>{glyph === 'sprout' && <SproutIcon size={15} progress={1} />} {emoji ? `${emoji} ` : ''}{title}</strong>
+                <strong>{glyph === 'sprout' && <SproutIcon size={15} progress={1} />} {emoji ? <><Emoji e={emoji} />{' '}</> : null}{title}</strong>
                 <button type="button" className="tk-icon-btn" onClick={onClose} aria-label="Close"><X size={14} /></button>
             </div>
             {lines.filter(Boolean).map((l, i) => <p key={i} className="cl-pop-line">{l}</p>)}

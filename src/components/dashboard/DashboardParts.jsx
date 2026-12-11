@@ -8,6 +8,7 @@ import { extrasFor } from '../../data/articleExtras';
 import { PRACTICES, suggestFor } from '../../data/practices';
 import { PREFS, fmtTime, describeParsed, parseQuickAdd } from '../../utils/calendarInsights';
 import { fmtMins, freeMinutes, plainText } from '../../utils/dashboardInsights';
+import { Emoji } from '../icons/Emoji';
 
 /* ==========================================================================
    Today hero: the Now card with the sun path and the day strip.
@@ -251,7 +252,7 @@ export const HabitsToday = ({ habits, onCheck, onOpen }) => {
                         <li key={h.id} className={`db-habit gl-c-${h.color || 'teal'} ${on ? 'is-done' : ''}`}>
                             <button type="button" className="db-habit-check" onClick={() => onCheck(h)} aria-pressed={on}
                                 aria-label={on ? `Undo check-in for ${h.title}` : `Check in ${h.title}: ${h.tiny_version || h.title}`}>
-                                {on ? <Check size={14} strokeWidth={3} /> : <span className="db-habit-emoji" aria-hidden="true">{h.emoji || '•'}</span>}
+                                {on ? <Check size={14} strokeWidth={3} /> : <span className="db-habit-emoji" aria-hidden="true">{h.emoji ? <Emoji e={h.emoji} /> : '•'}</span>}
                             </button>
                             <span className="db-task-text">
                                 <span className="db-task-title">{h.title}</span>
@@ -340,7 +341,7 @@ export const GoalSteps = ({ goals, onDoToday, onOpen, onOpenAll, busyId }) => {
             {goals.map(({ goal, step, progress, quiet, quietDays, inToday }) => (
                 <li key={goal.id} className={`db-goal gl-c-${goal.color || 'blue'}`}>
                     <button type="button" className="db-goal-head" onClick={() => onOpen(goal)}>
-                        <span className="db-goal-emoji" aria-hidden="true">{goal.emoji || '🎯'}</span>
+                        <span className="db-goal-emoji" aria-hidden="true"><Emoji e={goal.emoji || '🎯'} /></span>
                         <span className="db-goal-title">{goal.title}</span>
                         <span className="db-goal-pct">{Math.round(progress * 100)}%</span>
                     </button>
@@ -376,7 +377,7 @@ export const WellnessCorner = ({ checkin, onCheckin, article, onOpenArticle, onO
         <div className="db-well">
             {doneIn && pr ? (
                 <div className={`db-well-result gl-c-${pr.color}`}>
-                    <span className="db-well-emoji" aria-hidden="true">{pr.emoji}</span>
+                    <span className="db-well-emoji" aria-hidden="true"><Emoji e={pr.emoji} /></span>
                     <span className="db-task-text">
                         <span className="db-read-label">Try this, {pr.minutes} min</span>
                         <strong>{pr.title}</strong>
@@ -391,10 +392,10 @@ export const WellnessCorner = ({ checkin, onCheckin, article, onOpenArticle, onO
                 <div className="db-well-ask">
                     <span className="db-sub">How are you right now?</span>
                     <div className="db-choice" role="group" aria-label="Energy">
-                        {ENERGY.map(o => <button key={o.id} type="button" className={checkin.energy === o.id ? 'is-on' : ''} onClick={() => onCheckin({ energy: o.id })}><span aria-hidden="true">{o.emoji}</span> {o.label}</button>)}
+                        {ENERGY.map(o => <button key={o.id} type="button" className={checkin.energy === o.id ? 'is-on' : ''} onClick={() => onCheckin({ energy: o.id })}><span aria-hidden="true"><Emoji e={o.emoji} /></span> {o.label}</button>)}
                     </div>
                     <div className="db-choice" role="group" aria-label="Stress">
-                        {STRESS.map(o => <button key={o.id} type="button" className={checkin.stress === o.id ? 'is-on' : ''} onClick={() => onCheckin({ stress: o.id })}><span aria-hidden="true">{o.emoji}</span> {o.label}</button>)}
+                        {STRESS.map(o => <button key={o.id} type="button" className={checkin.stress === o.id ? 'is-on' : ''} onClick={() => onCheckin({ stress: o.id })}><span aria-hidden="true"><Emoji e={o.emoji} /></span> {o.label}</button>)}
                     </div>
                 </div>
             )}

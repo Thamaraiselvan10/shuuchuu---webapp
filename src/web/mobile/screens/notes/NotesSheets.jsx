@@ -15,6 +15,7 @@ import NoteColorPicker from '../../../../components/notes/NoteColorPicker';
 import NoteTasksPanel from '../../../../components/notes/NoteTasksPanel';
 import { useMobileNav } from '../../hooks/useMobileNav';
 import { NOTE_TEMPLATES, fillTemplate } from '../../../../data/noteTemplates';
+import { Emoji } from '../../../../components/icons/Emoji';
 
 /** The open/close state of every sheet the notes screens can show. One per screen instance. */
 export function useNotesUi() {
@@ -142,7 +143,7 @@ function LinkSheet({ note, data, ui }) {
                 {list.length === 0 ? <p className="mx-nt-hint">Nothing found.</p> : (
                     <ListSection>
                         {list.map((x) => (
-                            <ListRow key={x.id} icon={tab === 'goal' ? <span aria-hidden="true">{x.emoji || '🎯'}</span> : <CheckSquare size={17} />} title={x.title} subtitle={tab === 'task' ? x.category : undefined}
+                            <ListRow key={x.id} icon={tab === 'goal' ? <span aria-hidden="true"><Emoji e={x.emoji || '🎯'} /></span> : <CheckSquare size={17} />} title={x.title} subtitle={tab === 'task' ? x.category : undefined}
                                 onClick={async () => { await data.linkTo(note, tab, x.id); ui.setNoteSheet(null); }} />
                         ))}
                     </ListSection>
@@ -219,7 +220,7 @@ function TemplatesSheet({ data, ui, onCreated }) {
                 </ListSection>
                 <ListSection title="From a template">
                     {NOTE_TEMPLATES.filter((t) => t.id !== 'blank').map((t) => (
-                        <ListRow key={t.id} icon={<span aria-hidden="true">{t.emoji}</span>} title={t.name} trailing={<ChevronRight size={18} className="mx-row-chev" />}
+                        <ListRow key={t.id} icon={<span aria-hidden="true"><Emoji e={t.emoji} /></span>} title={t.name} trailing={<ChevronRight size={18} className="mx-row-chev" />}
                             onClick={() => { const f = fillTemplate(t); make({ title: f.title, content: f.html }); }} />
                     ))}
                 </ListSection>

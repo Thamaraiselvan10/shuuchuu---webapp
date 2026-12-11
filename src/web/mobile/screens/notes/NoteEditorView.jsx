@@ -16,7 +16,7 @@ export function LinkChips({ note, data, nav }) {
     const links = note.links.map((l) => {
         if (l.target_type === 'goal') {
             const g = data.goals.find((x) => x.id === l.target_id);
-            return { id: l.id, icon: <Target size={14} />, label: g ? `${g.emoji || '🎯'} ${g.title}` : 'Goal (deleted)', go: g ? () => nav.push(`/goals/${g.id}`) : null };
+            return { id: l.id, icon: <Target size={14} />, label: g ? `${g.title}` : 'Goal (deleted)', go: g ? () => nav.push(`/goals/${g.id}`) : null };
         }
         if (l.target_type === 'task') {
             const t = data.tasks.find((x) => x.id === l.target_id);
