@@ -1062,17 +1062,22 @@
 
 /* ---------- New task form ---------- */
 
-/* Fits short laptop screens: the form scrolls, the save buttons stay visible. */
+/* Fits short laptop screens: compact spacing, and only the dialog body scrolls (never a second inner scrollbar).
+   The save buttons stay pinned at the bottom. */
 .tk-form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    max-height: calc(100vh - 150px);
-    overflow-y: auto;
+    gap: 11px;
     margin: -4px -8px -20px;
     padding: 4px 8px 0;
 }
-.tk-form .tk-estimate { margin-top: 0; padding: 12px 14px; }
+.tk-form .tk-estimate { margin-top: 0; padding: 9px 12px; }
+.tk-form .tk-estimate-label { margin-bottom: 7px; }
+.tk-form .tk-field { gap: 6px; }
+.tk-form .tk-chip { height: 30px; }
+.tk-form .tk-switch-row { padding: 8px 12px; }
+.tk-form .tk-form-title { padding-bottom: 8px; }
+.tk-form-foot { padding-top: 10px !important; padding-bottom: 14px !important; }
 
 .tk-form-title {
     width: 100%;
