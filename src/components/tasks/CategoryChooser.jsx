@@ -46,7 +46,7 @@ const CategoryChooser = ({ categories, value, onChange, onNew, iconSize = 20 }) 
     const hasValueShown = shown.some((c) => c.name === value);
 
     return (
-        <div className="tk-cat">
+        <div className="tk-catpick">
             {showFilter && (
                 <label className="tk-cat-find">
                     <Search size={14} aria-hidden="true" />
