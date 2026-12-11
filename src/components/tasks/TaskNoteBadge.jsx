@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { FileText } from '../icons';
 import ActionMenu from '../ActionMenu';
 import { useTaskNotes } from '../../hooks/useTaskNotes';
 

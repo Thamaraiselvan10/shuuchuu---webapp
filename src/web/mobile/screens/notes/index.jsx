@@ -2,7 +2,7 @@
 // URLs match desktop: /notes, /notes?note=<id>, /notes?capture=1.
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, FileText, LayoutGrid, LayoutList, Maximize2, PenTool, Plus, Tag, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, FileText, LayoutGrid, LayoutList, Maximize2, PenTool, Plus, Tag, Trash2 } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import { IconButton } from '../../components/AppBar';
 import EmptyHero from '../../components/EmptyHero';

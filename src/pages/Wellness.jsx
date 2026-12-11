@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Bookmark, BookmarkCheck, Check, Search, X, Moon, Coffee, Play } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Check, Search, X, Moon, Coffee, Play } from '../components/icons';
 import { useSettings } from '../context/SettingsContext';
 import { useTasks } from '../context/TasksContext';
 import { useHabits } from '../context/HabitsContext';

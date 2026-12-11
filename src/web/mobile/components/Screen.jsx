@@ -11,7 +11,7 @@
 // - Re-tapping the active tab scrolls the top screen to the top.
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Search } from '../../../components/icons';
 import { isTabRoot } from '../lib/routes';
 import AppBar, { LargeTitle } from './AppBar';
 import FAB from './FAB';

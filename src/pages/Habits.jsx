@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startOfWeek, format, getDay, addDays } from 'date-fns';
-import { Plus, BookOpen, ChevronDown, Play, RotateCcw, X } from 'lucide-react';
+import { Plus, BookOpen, ChevronDown, Play, RotateCcw, X } from '../components/icons';
 import { useHabits } from '../context/HabitsContext';
 import { useToast } from '../context/ToastContext';
 import { useCelebration } from '../context/CelebrationContext';

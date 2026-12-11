@@ -2,7 +2,7 @@
 // or the "Session done" banner (sessionChip from Layout; tap reopens the session summary).
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Pause, Play } from 'lucide-react';
+import { Check, Pause, Play } from '../../../components/icons';
 import { useTimerContext } from '../../../context/TimerContext';
 import { ringState } from '../../../utils/navSignals';
 

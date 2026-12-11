@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from '../icons';
 
 /** One extension on a shelf. The only action is the private "I'd use this" toggle (EXT-1). */
 const ExtensionCard = ({ ext, interested, onToggle, onOpen }) => {

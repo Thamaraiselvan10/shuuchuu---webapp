@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { X } from '../icons';
 import SproutIcon from '../SproutIcon';
 
 /**

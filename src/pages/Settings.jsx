@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FaceAvatar from '../components/Avatar';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, X, RotateCcw, User } from 'lucide-react';
+import { Search, X, RotateCcw, User } from '../components/icons';
 import ActionMenu from '../components/ActionMenu';
 import { SavedTick } from '../components/settings/controls';
 import { useSettings, DEFAULT_SETTINGS } from '../context/SettingsContext';

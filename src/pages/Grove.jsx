@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, UserPlus, WifiOff } from 'lucide-react';
+import { ArrowLeft, UserPlus, WifiOff } from '../components/icons';
 import { useGrove } from '../context/GroveContext';
 import { useAccount } from '../context/AccountContext';
 import { useProfile } from '../context/ProfileContext';

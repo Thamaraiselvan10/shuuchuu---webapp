@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pen, Highlighter, Eraser, Undo2, Redo2, Trash2 } from 'lucide-react';
+import { Pen, Highlighter, Eraser, Undo2, Redo2, Trash2 } from '../icons';
 import { deleteWithUndo } from '../../utils/undo';
 
 /*

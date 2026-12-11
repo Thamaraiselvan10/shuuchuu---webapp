@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen } from '../icons';
 import { SPECIES, TIER_LABEL } from '../../data/gardenItems';
 import { view } from '../../utils/gardenGrowth';
 

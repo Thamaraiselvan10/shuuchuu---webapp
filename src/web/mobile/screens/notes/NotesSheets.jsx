@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import {
     Archive, ArchiveRestore, Check, CheckSquare, ChevronRight, FileDown, FileText, Inbox, Link2, Palette, Pin, PinOff, PenTool, Plus, RotateCcw,
     Tag, Target, Trash2,
-} from 'lucide-react';
+} from '../../../../components/icons';
 import { Sheet } from '../../components/Sheet';
 import { ListRow, ListSection } from '../../components/ListRow';
 import Field from '../../components/Field';

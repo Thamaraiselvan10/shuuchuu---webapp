@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Lightbulb, Puzzle, ShieldCheck, Trash2 } from 'lucide-react';
+import { Lightbulb, Puzzle, ShieldCheck, Trash2 } from '../components/icons';
 import { EXTENSIONS, EXTENSIONS_BY_ID, SHELVES } from '../data/extensions';
 import { extensionService } from '../services/appMetaService';
 import ExtensionCard from '../components/extensions/ExtensionCard';

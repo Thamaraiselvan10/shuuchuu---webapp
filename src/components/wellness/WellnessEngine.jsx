@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Coffee } from 'lucide-react';
+import { X, Coffee } from '../icons';
 import { useSettings } from '../../context/SettingsContext';
 import { useTimerContext } from '../../context/TimerContext';
 import { onNavigate, sendNativeNotification } from '../../platform';

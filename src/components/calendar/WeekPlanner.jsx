@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { Check } from 'lucide-react';
+import { Check } from '../icons';
 import Modal from '../Modal';
 import { fmtDuration, fmtRange } from '../../utils/calendarInsights';
 

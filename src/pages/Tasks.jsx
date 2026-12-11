@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
     Plus, Play, Pin, PinOff, CheckCircle2, Circle, CalendarPlus, CalendarClock, Trash2, FolderOpen,
-} from 'lucide-react';
+} from '../components/icons';
 import { useTasks } from '../context/TasksContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';

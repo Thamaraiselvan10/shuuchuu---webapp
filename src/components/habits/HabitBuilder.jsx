@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, Sprout, RefreshCcw, BookOpen, Minus, Plus } from 'lucide-react';
+import { Sparkles, Sprout, RefreshCcw, BookOpen, Minus, Plus } from '../icons';
 import Modal from '../Modal';
 import { useGoals } from '../../context/GoalsContext';
 import { goalStatus } from '../../utils/goalInsights';

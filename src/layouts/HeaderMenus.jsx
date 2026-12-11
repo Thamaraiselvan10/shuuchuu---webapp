@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import FaceAvatar from '../components/Avatar';
-import { Bell, BellOff, Check, ChevronRight, Clock, LogIn, Monitor, Moon, Settings as SettingsIcon, Sparkles, Sun, Trees, User, X } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronRight, Clock, LogIn, Monitor, Moon, Settings as SettingsIcon, Sparkles, Sun, Trees, User, X } from '../components/icons';
 import { useAccount } from '../context/AccountContext';
 import { differenceInMinutes, formatDistanceToNow } from 'date-fns';
 import { LEAF_WORDS } from '../utils/groveRules';

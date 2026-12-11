@@ -3,7 +3,7 @@
 // Canvas gestures never scroll the page: the stage is touch-action:none and overscroll is locked while a game is open.
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HelpCircle, Timer, X } from 'lucide-react';
+import { HelpCircle, Timer, X } from '../../../../components/icons';
 import { useRewards } from '../../../../context/RewardsContext';
 import { useTimerContext } from '../../../../context/TimerContext';
 import Screen from '../../components/Screen';

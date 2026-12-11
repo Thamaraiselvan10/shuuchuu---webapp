@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, Copy, Check, Lock } from 'lucide-react';
+import { ShieldCheck, Copy, Check, Lock } from '../icons';
 import Modal from '../Modal';
 
 /*

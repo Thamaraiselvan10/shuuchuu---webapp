@@ -2,7 +2,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFrameId } from '../goals/useFrameId';
-import { BookOpen, Plus } from 'lucide-react';
+import { BookOpen, Plus } from '../../../../components/icons';
 import HabitBuilder from '../../../../components/habits/HabitBuilder';
 import { HabitIdeaReader } from '../../../../components/habits/HabitIdeas';
 import '../../../../components/tasks/tasks.css';

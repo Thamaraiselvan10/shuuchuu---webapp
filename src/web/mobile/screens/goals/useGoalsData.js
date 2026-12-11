@@ -3,7 +3,7 @@
 // (goals_tab, goals_view, goals_wip_nudge_hidden) as the desktop page. Presentation lives in GoalsList.jsx.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { startOfWeek } from 'date-fns';
-import { Moon, Sun, Trophy, RotateCcw, Trash2 } from 'lucide-react';
+import { Moon, Sun, Trophy, RotateCcw, Trash2 } from '../../../../components/icons';
 import React from 'react';
 import { useGoals } from '../../../../context/GoalsContext';
 import { useToast } from '../../../../context/ToastContext';

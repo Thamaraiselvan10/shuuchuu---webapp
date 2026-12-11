@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Upload, Trash2, Music, Waves, KeyRound, Headphones } from 'lucide-react';
+import { Check, Upload, Trash2, Music, Waves, KeyRound, Headphones } from '../icons';
 import { ACCENTS, readable, isHex } from '../../data/themes';
 import { play as playSound } from '../../services/sound';
 import { trackGroups, isBuiltinId } from '../../utils/focusMusic';

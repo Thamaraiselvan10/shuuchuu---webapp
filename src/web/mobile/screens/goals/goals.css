@@ -88,7 +88,10 @@
 .mx-gl-banner { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: rgba(62, 207, 142, 0.13); border: 1px solid rgba(62, 207, 142, 0.35); font-size: 15px; line-height: 1.4; }
 
 .mx-gl-plan { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.mx-gl-detail .gl-jp { min-width: 0; margin: 0 calc(var(--mx-pad, 16px) * -1); border-radius: 0; border-left: 0; border-right: 0; }
+/* The milestone road is a normal rounded card (same edges as the cards around it), not a full-bleed band. */
+.mx-gl-detail .gl-jp { min-width: 0; margin: 0; padding: 4px 0; border-radius: 18px; border: 1px solid var(--gl-line); overflow: hidden; }
+.mx-gl-detail .gl-jp-list { scrollbar-width: none; }
+.mx-gl-detail .gl-jp-list::-webkit-scrollbar { display: none; }
 .mx-gl-pane .mx-gl-detail .gl-jp { margin: 0; border-radius: 18px; border: 1px solid var(--gl-line); }
 .mx-gl-detail .gl-jp-list { padding: 12px 12px 10px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
 .mx-gl-detail .gl-jp-item { scroll-snap-align: center; flex-basis: 140px; }
@@ -124,6 +127,9 @@
 .mx-gl-stepadd { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 0 4px 0 14px; border-radius: 14px; border: 1.5px dashed var(--border-color); }
 .mx-gl-stepadd:focus-within { border-style: solid; border-color: var(--gl-c); }
 .mx-gl-stepadd-input { flex: 1; min-width: 0; height: 50px; border: 0; background: none; outline: none; color: var(--text-color); font: inherit; font-size: 16px; }
+/* The global input style (border, radius, focus ring) must not draw a second box inside the dashed one. */
+.mx-gl-stepadd .mx-gl-stepadd-input, .mx-gl-stepadd .mx-gl-stepadd-input:focus, .mx-gl-stepadd .mx-gl-stepadd-input:focus-visible { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; outline: none !important; background: transparent !important; padding: 0 !important; }
+.mx-gl-stepadd:focus-within { box-shadow: 0 0 0 3px var(--gl-c-soft); }
 .mx-gl-stepadd-go { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--gl-c); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .mx-gl-stepadd-go:disabled { background: transparent; color: var(--text-muted); opacity: 0.5; }
 
@@ -212,3 +218,11 @@ body[data-device='phone'] .gl-cp-item { min-height: 44px; }
 body[data-device='phone'] .gl-cp-pos input { height: 44px; }
 body[data-device='phone'] .gl-cp-foot { flex-wrap: wrap; }
 body[data-device='phone'] .gl-cp-foot .tk-btn { min-height: 44px; }
+
+/* ---------- Goal cover card: centred on phones (icon, tags, title, why, then the meta row) ---------- */
+.mx-gl-hero { flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 20px 16px 16px; }
+.mx-gl-hero-main { flex: none; width: 100%; align-items: center; gap: 6px; }
+.mx-gl-hero-tags { justify-content: center; }
+.mx-gl-why { align-self: center; text-align: center; max-width: 92%; }
+.mx-gl-hero-meta { justify-content: center; gap: 10px 12px; width: 100%; }
+.mx-gl-hero-actions { position: absolute; top: 8px; right: 8px; flex-direction: row; align-items: center; }

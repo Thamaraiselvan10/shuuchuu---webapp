@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Check, WifiOff } from 'lucide-react';
+import { Check, WifiOff } from '../icons';
 import Modal from '../Modal';
 import { social } from '../../platform';
 import { normalizeCode, typingCode } from '../../utils/groveRules';

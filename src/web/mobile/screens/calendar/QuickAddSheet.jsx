@@ -1,6 +1,6 @@
 // WEB-ONLY. Quick add ("Call mom Fri 7:30pm") as a keyboard-friendly sheet: type, see the parsed preview, Add.
 import React from 'react';
-import { CornerDownLeft } from 'lucide-react';
+import { CornerDownLeft } from '../../../../components/icons';
 import { Sheet } from '../../components/Sheet';
 import Segmented from '../../components/Segmented';
 import { describeParsed } from '../../../../utils/calendarInsights';

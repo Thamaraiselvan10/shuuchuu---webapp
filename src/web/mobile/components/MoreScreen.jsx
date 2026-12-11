@@ -3,7 +3,7 @@
 import Avatar from '../../../components/Avatar';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, ChevronRight, Cloud, CloudOff, HelpCircle, Settings as SettingsIcon, Palette, User } from 'lucide-react';
+import { Bell, ChevronRight, Cloud, CloudOff, HelpCircle, Settings as SettingsIcon, Palette, User } from '../../../components/icons';
 import Screen from './Screen';
 import Segmented from './Segmented';
 import { ListRow, ListSection } from './ListRow';

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Check, ImagePlus, RotateCcw } from 'lucide-react';
+import { Check, ImagePlus, RotateCcw } from '../icons';
 import Modal from '../Modal';
 import { useToast } from '../../context/ToastContext';
 import { COVERS, resolveCover } from '../../data/goalCovers';

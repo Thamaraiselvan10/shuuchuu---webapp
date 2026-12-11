@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sprout, Waves, Mountain, Flag, ParkingCircle, Pause, Coffee, Sunrise } from 'lucide-react';
+import { Sprout, Waves, Mountain, Flag, ParkingCircle, Pause, Coffee, Sunrise } from '../icons';
 import { lineFor, momentFor } from '../../utils/focusLines';
 
 /*

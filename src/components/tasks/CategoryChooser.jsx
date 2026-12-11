@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search } from '../icons';
 import CategoryIcon from '../CategoryIcon';
 
 const FILTER_FROM = 8;

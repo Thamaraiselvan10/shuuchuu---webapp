@@ -1,7 +1,7 @@
 // WEB-ONLY. "Today's three" for phones: same content and rules as DashboardParts.TodayThree, as swipe rows
 // (swipe right = done, swipe left = not today, tap the check or the play button as well).
 import React, { useState } from 'react';
-import { Check, Play, Plus, X } from 'lucide-react';
+import { Check, Play, Plus, X } from '../../../../components/icons';
 import SwipeRow from '../../components/SwipeRow';
 import { fmtTime } from '../../../../utils/calendarInsights';
 import { fmtMins } from '../../../../utils/dashboardInsights';

@@ -1,8 +1,7 @@
 // WEB-ONLY. The habits list content shared by the phone screen and the tablet left pane.
 import React from 'react';
-import { Check, ChevronsUp, ChevronDown, Moon, Undo2, Pause, Play, RotateCcw, Pencil, X, Plus, BookOpen, ArrowUpRight, MoreHorizontal } from 'lucide-react';
+import { Check, ChevronsUp, ChevronDown, Moon, Undo2, Pause, Play, RotateCcw, Pencil, X, Plus, BookOpen, ArrowUpRight } from '../../../../components/icons';
 import { HabitIdeasRow } from '../../../../components/habits/HabitIdeas';
-import { StrengthMeter } from '../../../../components/habits/HabitRow';
 import SproutIcon, { HabitGlyph } from '../../../../components/SproutIcon';
 import { cueSentence, scheduleLabel, scheduleOf } from '../../../../utils/habitInsights';
 import { nextDueLabel } from './useHabitsData';
@@ -64,34 +63,31 @@ export function HabitCard({ habit, d, onOpen, selected }) {
             <SwipeRow leading={leading} trailing={trailing} fullSwipeCommits={leading.length ? 'leading' : 'none'}
                 onTap={(e) => { if (!noTap(e)) onOpen(habit); }} onLongPress={menu}>
                 <div className="mx-hb-row">
-                    <button type="button" data-mx-no-tap className={`mx-hb-check${done ? ' is-on' : ''}`} aria-pressed={done}
-                        aria-label={done ? `Undo ${habit.title}` : `Check in ${habit.title}`} onClick={toggleCheck} disabled={skipped}>
-                        <span>{done ? <Check size={22} strokeWidth={3} /> : <HabitGlyph emoji={habit.emoji} size={24} />}</span>
-                    </button>
+                    <span className="mx-hb-glyph" aria-hidden="true"><HabitGlyph emoji={habit.emoji} size={22} /></span>
                     <div className="mx-hb-main">
-                        <span className="mx-hb-title">
-                            {habit.title}
-                            {kind === 'more' && <span className="mx-hb-badge">Did more</span>}
-                            {skipped && <span className="mx-hb-badge is-rest">Rest day</span>}
-                        </span>
-                        <span className="mx-hb-cue">{sentence || habit.tiny_version}</span>
-                        {stats.missedLast && !done && !skipped && <span className="mx-hb-nudge">Missed last time. Don't miss twice, even 2 minutes counts.</span>}
-                        <span className="mx-hb-line">
+                        <span className="mx-hb-title">{habit.title}</span>
+                        <span className="mx-hb-meta">
+                            {skipped ? <span className="mx-hb-badge is-rest">Rest day</span>
+                                : kind === 'more' ? <span className="mx-hb-badge">Did more</span> : null}
                             {weekly ? (
                                 <span className="mx-hb-week" aria-label={`${stats.week.done} of ${stats.week.target} this week`}>
                                     {Array.from({ length: stats.week.target }).map((_, i) => <i key={i} className={i < stats.week.done ? 'is-on' : ''} />)}
                                 </span>
                             ) : stats.streak > 0 && <span className="mx-hb-streak">🔥 {stats.streak}</span>}
-                            <StrengthMeter strength={stats.strength} compact />
-                            {!skipped && (
-                                <button type="button" data-mx-no-tap className={`mx-hb-more${kind === 'more' ? ' is-on' : ''}`} aria-pressed={kind === 'more'}
-                                    onClick={() => (kind === 'more' ? d.less(habit) : d.more(habit))}>
-                                    <ChevronsUp size={15} /> Did more
-                                </button>
-                            )}
+                            <span className="mx-hb-cue">{sentence || habit.tiny_version}</span>
                         </span>
+                        {stats.missedLast && !done && !skipped && <span className="mx-hb-nudge">Missed last time. Even 2 minutes counts.</span>}
+                        {done && !skipped && (
+                            <button type="button" data-mx-no-tap className={`mx-hb-more${kind === 'more' ? ' is-on' : ''}`} aria-pressed={kind === 'more'}
+                                onClick={() => (kind === 'more' ? d.less(habit) : d.more(habit))}>
+                                <ChevronsUp size={15} /> {kind === 'more' ? 'Did more' : 'Did the full version?'}
+                            </button>
+                        )}
                     </div>
-                    <button type="button" data-mx-no-tap className="mx-hb-menu" aria-label={`More for ${habit.title}`} onClick={menu}><MoreHorizontal size={20} /></button>
+                    <button type="button" data-mx-no-tap className={`mx-hb-check${done ? ' is-on' : ''}`} aria-pressed={done}
+                        aria-label={done ? `Undo ${habit.title}` : `Check in ${habit.title}`} onClick={toggleCheck} disabled={skipped}>
+                        <span>{skipped ? <Moon size={20} /> : <Check size={26} strokeWidth={3} />}</span>
+                    </button>
                 </div>
             </SwipeRow>
         </li>

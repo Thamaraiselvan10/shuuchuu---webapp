@@ -4,7 +4,7 @@ import {
     addDays, addMonths, format, isSameDay, isSameMonth, isValid, startOfDay, startOfMonth, startOfWeek,
     getDay, setHours, setMinutes,
 } from 'date-fns';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock } from './icons';
 import { WEEK, PREFS, fmtTime } from '../utils/calendarInsights';
 import { defaultDueFor } from '../utils/taskInsights';
 import './dateTimePicker.css';

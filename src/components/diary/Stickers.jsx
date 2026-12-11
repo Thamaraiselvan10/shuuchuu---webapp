@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCw, X, Upload, ShoppingBag, Trash2, Search } from 'lucide-react';
+import { RotateCw, X, Upload, ShoppingBag, Trash2, Search } from '../icons';
 import Modal from '../Modal';
 import { STARTER_STICKERS } from '../../data/diaryData';
 import { deleteWithUndo } from '../../utils/undo';

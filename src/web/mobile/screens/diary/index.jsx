@@ -2,7 +2,7 @@
 // Logic: useDiaryData.js (mirrors src/pages/Diary.jsx). Leaf UI: components/diary/* (LockScreen, MoodBar, Stickers, VaultModal, DiaryPanels).
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { BarChart3, FileDown, Lock, Settings2, ShieldCheck, Sticker, Trash2, Plus, BookOpen } from 'lucide-react';
+import { BarChart3, FileDown, Lock, Settings2, ShieldCheck, Sticker, Trash2, Plus, BookOpen } from '../../../../components/icons';
 import { format, parseISO } from 'date-fns';
 import { Insights } from '../../../../components/diary/DiaryPanels';
 import { FORMATS } from '../../../../data/diaryData';

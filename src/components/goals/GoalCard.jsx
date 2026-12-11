@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, ArrowRight, Moon, Sun, Trash2, Trophy, RotateCcw, Users } from 'lucide-react';
+import { Check, ArrowRight, Moon, Sun, Trash2, Trophy, RotateCcw, Users } from '../icons';
 import MilestoneTrack from './MilestoneTrack';
 import GoalCover from './GoalCover';
 import Menu from './Menu';

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Cloud, CornerDownLeft, FileText, KeyRound, LogIn, LogOut, Play, Plus, RefreshCw, Settings as SettingsIcon, Sliders, UserPlus } from 'lucide-react';
+import { ArrowRight, BookOpen, Cloud, CornerDownLeft, FileText, KeyRound, LogIn, LogOut, Play, Plus, RefreshCw, Settings as SettingsIcon, Sliders, UserPlus } from '../components/icons';
 import { useSettings } from '../context/SettingsContext';
 import { useAccount } from '../context/AccountContext';
 import { useTheme } from '../context/ThemeContext';

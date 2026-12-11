@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Inbox, Check } from 'lucide-react';
+import { Inbox, Check } from '../icons';
 import { noteService, captureToNote } from '../../services/noteService';
 import { closeCaptureWindow, notifyNotesChanged, onCaptureOpen } from '../../platform';
 import { useSpellcheck } from '../../utils/spellcheck';

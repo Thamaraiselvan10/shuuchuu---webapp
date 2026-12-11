@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Pencil, Moon, Sun, Trophy, RotateCcw, Trash2, Plus, Image as ImageIcon, Users, Share2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Moon, Sun, Trophy, RotateCcw, Trash2, Plus, Image as ImageIcon, Users, Share2 } from '../components/icons';
 import { useGoals } from '../context/GoalsContext';
 import { useTasks } from '../context/TasksContext';
 import { useHabits } from '../context/HabitsContext';

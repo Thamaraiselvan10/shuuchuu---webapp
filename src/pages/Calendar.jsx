@@ -4,7 +4,7 @@ import {
     addDays, addMinutes, addMonths, addWeeks, differenceInCalendarDays, differenceInMinutes, eachDayOfInterval,
     endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, isValid, parseISO, startOfDay, startOfMonth, startOfWeek, subWeeks,
 } from 'date-fns';
-import { ChevronLeft, ChevronRight, Layers, CalendarCheck, Play, Check, RotateCcw, ExternalLink, Pencil, Trash2, Wand2, CalendarX, Moon, Plus, CornerDownLeft, FileText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Layers, CalendarCheck, Play, Check, RotateCcw, ExternalLink, Pencil, Trash2, Wand2, CalendarX, Moon, Plus, CornerDownLeft, FileText } from '../components/icons';
 import { useTasks } from '../context/TasksContext';
 import { useGoals } from '../context/GoalsContext';
 import { useHabits } from '../context/HabitsContext';

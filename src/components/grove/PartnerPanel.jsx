@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
-import { Leaf, LogOut, UserPlus } from 'lucide-react';
+import { Leaf, LogOut, UserPlus } from '../icons';
 import { GroveFace } from './GroveParts';
 import InviteSheet from './InviteSheet';
 import { LeafPicker } from './LeafButton';

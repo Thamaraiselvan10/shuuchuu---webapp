@@ -3,7 +3,7 @@ import React, { useRef, useState } from 'react';
 import { formatDistanceToNowStrict, parseISO } from 'date-fns';
 import {
     Archive, ArrowDownUp, FileText, Inbox, Mic, PenTool, Pin, PinOff, Plus, Search, Send, Sparkles, Tag, Trash2, X, RotateCcw, ArchiveRestore, Check,
-} from 'lucide-react';
+} from '../../../../components/icons';
 import ChipRow, { Chip } from '../../components/ChipRow';
 import EmptyHero from '../../components/EmptyHero';
 import SwipeRow from '../../components/SwipeRow';

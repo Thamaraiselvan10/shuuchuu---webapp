@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CalendarClock, BellOff } from 'lucide-react';
+import { CalendarClock, BellOff } from '../icons';
 import ActionMenu from '../ActionMenu';
 
 /*

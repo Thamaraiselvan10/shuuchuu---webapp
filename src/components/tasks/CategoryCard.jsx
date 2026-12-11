@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, MoreHorizontal } from 'lucide-react';
+import { Plus, MoreHorizontal } from '../icons';
 import { categoryHue } from '../../utils/taskInsights';
 import CategoryIcon, { hueOfCategory } from '../CategoryIcon';
 

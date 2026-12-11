@@ -2,7 +2,7 @@
 // wide enough to read and scrolled sideways inside its own box. Tap a day to see it, then open it in Calendar.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays } from '../../../../components/icons';
 import { level, monthMarks, fmtHours } from '../../../../utils/profileInsights';
 
 const ROWS = [['focus', 'Focus'], ['tasks', 'Tasks'], ['habits', 'Habits'], ['diary', 'Diary']];

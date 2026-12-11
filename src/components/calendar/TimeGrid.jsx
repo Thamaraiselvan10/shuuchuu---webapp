@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format, isToday, addMinutes, startOfDay, differenceInMinutes } from 'date-fns';
-import { Check, Repeat, Moon } from 'lucide-react';
+import { Check, Repeat, Moon } from '../icons';
 import ItemGlyph from './ItemGlyph';
 import MorePopover from './MorePopover';
 import { SNAP, atMinutes, dayKey, fmtDuration, fmtHour, fmtRange, fmtTime, hmToMinutes, layoutDay, minutesOfDay, snap } from '../../utils/calendarInsights';

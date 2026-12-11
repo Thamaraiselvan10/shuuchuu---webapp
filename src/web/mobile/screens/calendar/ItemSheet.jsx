@@ -2,7 +2,7 @@
 // (task: Focus / Done / Reopen / Unplan / Open Tasks; event: Edit / Take notes / Delete; due + step: Find a time, Open goal; ...).
 import React, { useRef } from 'react';
 import { format } from 'date-fns';
-import { Check, Clock, ExternalLink, FileText, Pencil, Play, RotateCcw, Trash2, Wand2, CalendarX } from 'lucide-react';
+import { Check, Clock, ExternalLink, FileText, Pencil, Play, RotateCcw, Trash2, Wand2, CalendarX } from '../../../../components/icons';
 import SproutIcon from '../../../../components/SproutIcon';
 import { Sheet } from '../../components/Sheet';
 import { REPEATS, fmtDuration, fmtRange, taskMinutes } from '../../../../utils/calendarInsights';

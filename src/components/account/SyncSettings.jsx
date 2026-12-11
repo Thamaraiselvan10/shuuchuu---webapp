@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Check, Eye, EyeOff, RefreshCw } from '../icons';
 import { useAccount } from '../../context/AccountContext';
 import { useConfirm } from '../../context/ConfirmContext';
 import { useToast } from '../../context/ToastContext';

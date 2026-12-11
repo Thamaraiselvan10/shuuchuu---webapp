@@ -2,7 +2,7 @@
 //   <FAB icon label extended onClick hidden longPressActions={[{ label, icon, onSelect }]} />
 // Hides itself when `hidden` (Screen passes scroll-down) and while the keyboard is open (CSS). Extended = label shown (empty lists only).
 import React from 'react';
-import { Plus } from 'lucide-react';
+import { Plus } from '../../../components/icons';
 import { useLongPress } from '../hooks/useLongPress';
 import { useActionSheet } from './ActionSheet';
 

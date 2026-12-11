@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Eye, EyeOff, FolderOpen, Plus, Search, SlidersHorizontal, Trash2, ListChecks } from 'lucide-react';
+import { Eye, EyeOff, FolderOpen, Plus, Search, SlidersHorizontal, Trash2, ListChecks } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import Segmented from '../../components/Segmented';
 import { ListRow, ListSection } from '../../components/ListRow';

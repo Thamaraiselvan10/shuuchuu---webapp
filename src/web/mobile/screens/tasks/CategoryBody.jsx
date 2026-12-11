@@ -2,7 +2,7 @@
 // Used by the pushed category screen on phones and by the right pane of the tablet two-pane view.
 // MIRRORS src/components/TaskWindow.jsx @ 0f89363  (filter + sort pipeline, board = three status groups, auto-delete hint)
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, Inbox, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { Eye, Inbox, Plus, Search, SlidersHorizontal, Trash2, X } from '../../../../components/icons';
 import { useSettings } from '../../../../context/SettingsContext';
 import { filterTasks, formatMinutes, isInTodayFocus, SORT_OPTIONS, sortTasks, totalEstimate } from '../../../../utils/taskInsights';
 import Segmented from '../../components/Segmented';

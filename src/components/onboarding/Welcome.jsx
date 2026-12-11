@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from '../icons';
 import Wordmark from '../brand/Wordmark';
 import { useTheme } from '../../context/ThemeContext';
 import { useAccount } from '../../context/AccountContext';

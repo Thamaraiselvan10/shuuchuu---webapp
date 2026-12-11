@@ -7,7 +7,7 @@ import Highlight from '@tiptap/extension-highlight';
 import {
     Undo2, Redo2, Bold, Italic, Underline, Strikethrough, Highlighter, List, ListOrdered, ListChecks, Quote, Code2,
     Minus, Link2, PenTool, ArrowRightCircle, Heading1, Heading2, Heading3, Type, FileText,
-} from 'lucide-react';
+} from '../icons';
 import { SketchNode } from './SketchNode';
 import SketchModal from './SketchModal';
 import { useSpellcheck } from '../../utils/spellcheck';

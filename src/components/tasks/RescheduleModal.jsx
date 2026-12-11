@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format } from 'date-fns';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from '../icons';
 import Modal from '../Modal';
 import DateTimePicker from '../DateTimePicker';
 import { rescheduleDueDate } from '../../utils/taskInsights';

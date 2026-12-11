@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Check, Clock, Menu, Search } from 'lucide-react';
+import { Check, Clock, Menu, Search } from '../components/icons';
 import AppreciationMessage from '../components/AppreciationMessage';
 import { useProfile } from '../context/ProfileContext';
 import { useSettings } from '../context/SettingsContext';

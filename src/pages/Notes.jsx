@@ -5,7 +5,7 @@ import {
     Inbox, FileText, PenTool, Archive, Trash2, Tag, Plus, Search, LayoutList, LayoutGrid, Pin, PinOff, Palette, Link2,
     Maximize2, Minimize2, ArchiveRestore, RotateCcw, ArrowLeft, X, Keyboard, Mic, Sparkles, ChevronDown, Pencil, Check,
     Target, CheckSquare, CalendarDays, FileDown,
-} from 'lucide-react';
+} from '../components/icons';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { deleteWithUndo } from '../utils/undo';

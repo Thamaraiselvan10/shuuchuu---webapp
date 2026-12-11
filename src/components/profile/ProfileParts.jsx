@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Pencil, SlidersHorizontal, Clock, Repeat, CalendarDays, Heart, Lock, Users, Trophy, User } from 'lucide-react';
+import { Pencil, SlidersHorizontal, Clock, Repeat, CalendarDays, Heart, Lock, Users, Trophy, User } from '../icons';
 import { level, monthMarks, fmtHours } from '../../utils/profileInsights';
 import FaceAvatar from '../Avatar';
 import { BadgeEmblem } from '../momentum/BadgeEmblem';

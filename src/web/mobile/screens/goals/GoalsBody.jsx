@@ -1,6 +1,6 @@
 // WEB-ONLY. The goals list content shared by the phone screen and the tablet left pane.
 import React from 'react';
-import { Check, MoreHorizontal, Moon, Sun, Trophy, RotateCcw, Trash2, ArrowRight, X, Sparkles, Plus } from 'lucide-react';
+import { Check, MoreHorizontal, Moon, Sun, Trophy, RotateCcw, Trash2, ArrowRight, X, Sparkles, Plus } from '../../../../components/icons';
 import MilestoneTrack from '../../../../components/goals/MilestoneTrack';
 import GoalTimeline from '../../../../components/goals/GoalTimeline';
 import GoalCover from '../../../../components/goals/GoalCover';

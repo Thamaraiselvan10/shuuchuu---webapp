@@ -1,6 +1,6 @@
 // WEB-ONLY. View, sort and filter for one category (same prefs as the desktop task window: task_window_prefs_v2).
 import React from 'react';
-import { ArrowDown, ArrowUp, Kanban, LayoutGrid, List } from 'lucide-react';
+import { ArrowDown, ArrowUp, Kanban, LayoutGrid, List } from '../../../../components/icons';
 import { SORT_OPTIONS } from '../../../../utils/taskInsights';
 import Segmented from '../../components/Segmented';
 import { Chip } from '../../components/ChipRow';

@@ -1,7 +1,7 @@
 // WEB-ONLY. The note editor body: title, chips, TipTap editor (toolbar docked above the keyboard) or sketch pad, backlinks, trash banner.
 // Used by the phone editor screen and the tablet right pane. The caller supplies the top bar (back button etc.) through `bar`.
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckSquare, Check, Inbox, MoreHorizontal, Pin, PinOff, Tag, Target, CalendarDays, X, Minimize2, RotateCcw, Trash2, FileText } from 'lucide-react';
+import { CheckSquare, Check, Inbox, MoreHorizontal, Pin, PinOff, Tag, Target, CalendarDays, X, Minimize2, RotateCcw, Trash2, FileText } from '../../../../components/icons';
 import NoteEditor from '../../../../components/notes/NoteEditor';
 import SketchPad, { strokesToPng } from '../../../../components/notes/SketchPad';
 import { useActionSheet } from '../../components/ActionSheet';

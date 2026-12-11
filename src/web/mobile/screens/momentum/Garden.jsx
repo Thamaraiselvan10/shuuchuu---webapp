@@ -5,7 +5,7 @@
 // GAME-3: a drag turns the camera, so watering is a tap (onTileClick), never a drag. GAME-6: Pick tool + Basket tab, vases go to /momentum/room?place=<rowId>.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Droplets, Flower2, Gift, Lock, Sprout, Sparkles, Sun, X, Check, Backpack, ShoppingBasket } from 'lucide-react';
+import { Droplets, Flower2, Gift, Lock, Sprout, Sparkles, Sun, X, Check, Backpack, ShoppingBasket } from '../../../../components/icons';
 import { useRewards } from '../../../../context/RewardsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useTimerContext } from '../../../../context/TimerContext';

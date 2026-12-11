@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { format, addMinutes, differenceInMinutes } from 'date-fns';
-import { CalendarDays, CheckSquare, Moon, Trash2 } from 'lucide-react';
+import { CalendarDays, CheckSquare, Moon, Trash2 } from '../icons';
 import DateTimePicker from '../DateTimePicker';
 import Modal from '../Modal';
 import { EVENT_COLORS, REPEATS, toDate } from '../../utils/calendarInsights';

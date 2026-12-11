@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Lock, Delete, KeyRound, ArrowLeft } from 'lucide-react';
+import { Lock, Delete, KeyRound, ArrowLeft } from '../icons';
 
 /*
  * Diary lock screen (DIARY-1). PIN pad, or recovery code + new PIN.

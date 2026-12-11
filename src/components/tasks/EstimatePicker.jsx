@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hourglass } from 'lucide-react';
+import { Hourglass } from '../icons';
 
 export const ESTIMATE_OPTIONS = [
     { label: '15m', value: 15 },

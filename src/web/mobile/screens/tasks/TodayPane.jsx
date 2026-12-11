@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import {
     ArrowUp, CalendarClock, Check, CheckCircle2, ChevronDown, Clock, Hourglass, Layers, LayoutGrid, Play, Plus, RotateCcw, Sunrise, Target,
     Timer, X, Zap, PartyPopper,
-} from 'lucide-react';
+} from '../../../../components/icons';
 import { formatClock, formatMinutes } from '../../../../utils/taskInsights';
 import CategoryIcon from '../../../../components/CategoryIcon';
 import EmptyHero from '../../components/EmptyHero';

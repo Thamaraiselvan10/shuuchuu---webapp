@@ -6,7 +6,7 @@ import {
 import {
     Plus, ChevronDown, ChevronLeft, ChevronRight, Lock, ShieldCheck, Search, BarChart3, BookOpen, Sticker, Trash2,
     FileDown, Shuffle, Check, X, Mic, Settings2, RefreshCw, Moon,
-} from 'lucide-react';
+} from '../components/icons';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { deleteWithUndo } from '../utils/undo';

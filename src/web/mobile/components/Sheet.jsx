@@ -15,7 +15,7 @@
 // On tablets sheets render as a centered card (max 560px), same API.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X } from '../../../components/icons';
 import { useLayers, useLayer } from '../hooks/useBackStack';
 import { useConfirm } from '../../../context/ConfirmContext';
 

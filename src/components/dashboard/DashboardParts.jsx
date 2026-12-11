@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
     ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Flame, Moon,
     PenLine, Play, Plus, RefreshCw, Sparkles, StickyNote, Sun, Sunrise, Target, Users, X,
-} from 'lucide-react';
+} from '../icons';
 import ArticleCover from '../wellness/ArticleCover';
 import { extrasFor } from '../../data/articleExtras';
 import { PRACTICES, suggestFor } from '../../data/practices';

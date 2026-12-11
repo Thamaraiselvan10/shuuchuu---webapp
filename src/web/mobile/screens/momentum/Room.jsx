@@ -4,7 +4,7 @@
 // Touch placement: tap a spot to move the ghost there (it never commits on tap), then "Place here". Drag orbits, pinch zooms.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Box, Flower2, Hand, Move, RotateCw, ShoppingBag, Sparkles, X, Armchair } from 'lucide-react';
+import { Box, Flower2, Hand, Move, RotateCw, ShoppingBag, Sparkles, X, Armchair } from '../../../../components/icons';
 import { useRewards } from '../../../../context/RewardsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useSettings } from '../../../../context/SettingsContext';

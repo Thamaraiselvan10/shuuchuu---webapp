@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreHorizontal, Check } from 'lucide-react';
+import { MoreHorizontal, Check } from './icons';
 import './actionMenu.css';
 
 /**

@@ -3,7 +3,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
-import { Trophy } from 'lucide-react';
+import { Trophy } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import EmptyHero from '../../components/EmptyHero';
 import { Sheet } from '../../components/Sheet';

@@ -2,7 +2,7 @@
 //   <PullToRefresh scrollRef contentRef onRefresh={async () => {}} />
 // Only when scrollTop is 0; 64px threshold; haptic tick when armed; spinner stays until the promise settles.
 import React, { useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '../../../components/icons';
 import { haptic } from '../lib/haptics';
 
 const THRESHOLD = 64;

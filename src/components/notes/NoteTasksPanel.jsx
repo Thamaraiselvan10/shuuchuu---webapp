@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Circle, Plus, X, Search, ArrowLeft, ListPlus } from 'lucide-react';
+import { CheckCircle2, Circle, Plus, X, Search, ArrowLeft, ListPlus } from '../icons';
 import DateTimePicker from '../DateTimePicker';
 import EstimatePicker, { resolveEstimate } from '../tasks/EstimatePicker';
 import CategoryChooser from '../tasks/CategoryChooser';

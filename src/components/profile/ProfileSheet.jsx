@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
-import { X, Upload, Plus } from 'lucide-react';
+import { X, Upload, Plus } from '../icons';
 import { GOAL_COLORS } from '../../utils/goalInsights';
 import { MASCOTS as DRAWN, mascotValue } from './mascots';
 

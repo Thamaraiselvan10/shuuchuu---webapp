@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '../icons';
 import Modal from '../Modal';
 
 /** Detail sheet: what the extension adds, a simple mock of how it would look, and the same toggle. */

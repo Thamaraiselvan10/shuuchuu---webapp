@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Inbox, ChevronDown } from 'lucide-react';
+import { Inbox, ChevronDown } from '../icons';
 import { setHours, setMinutes } from 'date-fns';
 import ActionMenu from '../ActionMenu';
 import CategoryIcon from '../CategoryIcon';

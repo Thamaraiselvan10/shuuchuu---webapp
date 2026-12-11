@@ -3,7 +3,7 @@ import {
     Folder, Gamepad2, Globe, GraduationCap, HeartPulse, Home, Landmark, Lightbulb, Mail, Music, Palette, PawPrint,
     PenLine, Phone, Plane, Rocket, ShoppingBag, ShoppingCart, Sprout, Star, StickyNote, Target, User, Users, Utensils,
     Wallet, Wrench,
-} from 'lucide-react';
+} from '../components/icons';
 
 /* UI-4: the curated category icon set (calm line icons, lucide).
    A category's icon is stored as "lucide:Name". Old emoji values still render. */

@@ -5,7 +5,7 @@ import { format, parseISO, isValid } from 'date-fns';
 import {
     Pencil, MoreHorizontal, Trophy, Plus, Check, Flag, RotateCcw, ArrowRight, Trash2, ChevronLeft, ChevronRight,
     Moon, Sun, UserPlus, CornerDownLeft, Image as ImageIcon,
-} from 'lucide-react';
+} from '../../../../components/icons';
 import GoalWizard from '../../../../components/goals/GoalWizard';
 import JourneyPath from '../../../../components/goals/JourneyPath';
 import MilestoneModal from '../../../../components/goals/MilestoneModal';

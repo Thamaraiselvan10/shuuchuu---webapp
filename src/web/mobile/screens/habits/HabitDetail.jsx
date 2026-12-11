@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Pencil, MoreHorizontal, Pause, Play, Archive, RotateCcw, Trash2, UserPlus, Target, Check, ChevronsUp, Moon, Eraser } from 'lucide-react';
+import { Pencil, MoreHorizontal, Pause, Play, Archive, RotateCcw, Trash2, UserPlus, Target, Check, ChevronsUp, Moon, Eraser } from '../../../../components/icons';
 import HabitBuilder from '../../../../components/habits/HabitBuilder';
 import { StrengthMeter } from '../../../../components/habits/HabitRow';
 import { HabitGlyph } from '../../../../components/SproutIcon';

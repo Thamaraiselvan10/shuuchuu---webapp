@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useFrameId } from './useFrameId';
-import { LayoutGrid, GanttChartSquare, Plus } from 'lucide-react';
+import { LayoutGrid, GanttChartSquare, Plus } from '../../../../components/icons';
 import GoalTimeline from '../../../../components/goals/GoalTimeline';
 import GoalWizard from '../../../../components/goals/GoalWizard';
 import '../../../../components/tasks/tasks.css';

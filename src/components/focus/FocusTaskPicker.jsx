@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Hourglass, Clock, Target, Check } from 'lucide-react';
+import { Search, Hourglass, Clock, Target, Check } from '../icons';
 import Modal from '../Modal';
 import { describeDue, formatMinutes, isCompleted, isInTodayFocus, sortFocusTasks } from '../../utils/taskInsights';
 

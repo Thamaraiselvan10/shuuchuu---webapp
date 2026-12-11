@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { startOfWeek } from 'date-fns';
-import { Plus, LayoutGrid, GanttChartSquare, Check, X, Sparkles } from 'lucide-react';
+import { Plus, LayoutGrid, GanttChartSquare, Check, X, Sparkles } from '../components/icons';
 import { useGoals } from '../context/GoalsContext';
 import { useToast } from '../context/ToastContext';
 import { useCelebration } from '../context/CelebrationContext';

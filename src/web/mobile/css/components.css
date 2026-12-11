@@ -29,6 +29,9 @@
 .mx-swipe-content { position: relative; z-index: 1; background: var(--card-bg); touch-action: pan-y; }
 .mx-swipe-content.is-anim { transition: transform 240ms var(--mx-ease); }
 .mx-swipe-actions { position: absolute; top: 0; bottom: 0; display: flex; z-index: 0; }
+/* Closed rows must not leak their action colours through the 1px row borders; they vanish after the snap-back animation. */
+.mx-swipe-actions { transition: visibility 0s linear 260ms; }
+.mx-swipe-actions[aria-hidden='true'] { visibility: hidden; }
 .mx-swipe-actions.is-lead { left: 0; flex-direction: row; }
 .mx-swipe-actions.is-trail { right: 0; flex-direction: row-reverse; }
 .mx-swipe-btn { flex: none; height: 100%; border: 0; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }

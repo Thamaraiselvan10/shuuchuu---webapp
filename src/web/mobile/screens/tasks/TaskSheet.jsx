@@ -1,6 +1,6 @@
 // WEB-ONLY. Task detail sheet: everything the desktop board card offers (status, priority, date, estimate, today's focus, focus, delete).
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, Pin, PinOff, Play, Trash2 } from 'lucide-react';
+import { CalendarClock, Pin, PinOff, Play, Trash2 } from '../../../../components/icons';
 import { useTasks } from '../../../../context/TasksContext';
 import { defaultDueFor, isInTodayFocus, toLocalInputValue, truncate } from '../../../../utils/taskInsights';
 import EstimatePicker, { ESTIMATE_OPTIONS } from '../../../../components/tasks/EstimatePicker';
@@ -72,11 +72,6 @@ export default function TaskSheet({ taskId, hub, onClose }) {
             </div>
 
             <div className="mx-tk-actions">
-                {!done && (
-                    <button type="button" className="mx-btn mx-btn-primary mx-btn-block" onClick={() => { onClose?.(); hub.startFocus(task); }}>
-                        <Play size={18} fill="currentColor" /> Start focus
-                    </button>
-                )}
                 {!done && (inFocus
                     ? <button type="button" className="mx-btn mx-btn-soft mx-btn-block" onClick={() => hub.removeFromFocus(task)}><PinOff size={18} /> Remove from today</button>
                     : <button type="button" className="mx-btn mx-btn-soft mx-btn-block" onClick={() => hub.addToFocus(task)}><Pin size={18} /> Add to Today's Focus</button>)}

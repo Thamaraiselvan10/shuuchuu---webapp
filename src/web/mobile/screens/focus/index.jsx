@@ -1,7 +1,7 @@
 // WEB-ONLY. Phone Focus (WP-2): setup (type, dial, presets, task, today, music, parked thoughts), running (full screen, tab bar hidden,
 // wake lock, park-a-thought) and the session-end card inline. All state lives in TimerContext; this file only renders it.
 import React, { useState } from 'react';
-import { Check, ChevronRight, Coffee, Hourglass, ListTodo, Music, Pause, Play, Plus, Repeat, Square, StickyNote, Target, Volume2, VolumeX, X, ArrowRight } from 'lucide-react';
+import { Check, ChevronRight, Coffee, Hourglass, ListTodo, Music, Pause, Play, Plus, Repeat, Square, StickyNote, Target, Volume2, VolumeX, X, ArrowRight } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import Segmented from '../../components/Segmented';
 import { IconButton } from '../../components/AppBar';

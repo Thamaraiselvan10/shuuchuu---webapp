@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Trophy } from 'lucide-react';
+import { Trophy } from '../components/icons';
 import { useRewards } from '../context/RewardsContext';
 import { useToast } from '../context/ToastContext';
 import { rewardService } from '../services/rewardService';

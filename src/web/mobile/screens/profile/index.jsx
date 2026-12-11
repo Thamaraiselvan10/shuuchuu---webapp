@@ -1,7 +1,7 @@
 // WEB-ONLY. Profile for phones (pushed from More). Logic: useProfileData.js (mirror of the desktop page).
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, SlidersHorizontal } from 'lucide-react';
+import { Pencil, SlidersHorizontal } from '../../../../components/icons';
 import { Avatar, StoryStats, WhyCard, WorksForYou, WithFriends } from '../../../../components/profile/ProfileParts';
 import ProfileSheet from '../../../../components/profile/ProfileSheet';
 import { BADGES } from '../../../../utils/rewardRules';

@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import {
     Kanban, LayoutGrid, List, Search, SlidersHorizontal, ArrowUp, ArrowDown, Plus, Check, Clock,
     Hourglass, Trash2, Eye, EyeOff, MoreHorizontal, X, Inbox,
-} from 'lucide-react';
+} from './icons';
 import { useSettings } from '../context/SettingsContext';
 import {
     sortTasks, filterTasks, totalEstimate, describeDue, formatMinutes, SORT_OPTIONS, PRIORITY_LABEL,

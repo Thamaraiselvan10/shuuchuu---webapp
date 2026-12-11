@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Check, Eye, EyeOff } from 'lucide-react';
+import { Check, Eye, EyeOff } from '../icons';
 import Modal from '../Modal';
 import { auth } from '../../platform';
 import { CODE_LENGTH, MIN_PASSWORD, STRENGTH_TEXT, clock, digitsOnly, isEmail, passwordStrength } from './accountRules';

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Play, Pause, Check, ChevronRight } from 'lucide-react';
+import { X, Play, Pause, Check, ChevronRight } from '../icons';
 import { practiceSeconds } from '../../data/practices';
 import { play as playSound } from '../../services/sound';
 

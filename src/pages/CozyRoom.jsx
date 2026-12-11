@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Box, Flower2, Hand, Move, RotateCw, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { Box, Flower2, Hand, Move, RotateCw, ShoppingBag, Sparkles, X } from '../components/icons';
 import { useRewards } from '../context/RewardsContext';
 import { useToast } from '../context/ToastContext';
 import { useSettings } from '../context/SettingsContext';

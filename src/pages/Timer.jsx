@@ -4,7 +4,7 @@ import { startOfDay } from 'date-fns';
 import {
     Play, Pause, Square, Pin, Plus, X, Music, VolumeX, Volume2, Target, Hourglass, StickyNote,
     ArrowRight, Coffee, ListTodo,
-} from 'lucide-react';
+} from '../components/icons';
 import { useSettings } from '../context/SettingsContext';
 import { useTimerContext, SESSION_TYPES } from '../context/TimerContext';
 import useMusicState from '../hooks/useMusicState';

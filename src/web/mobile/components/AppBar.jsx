@@ -6,7 +6,7 @@
 // back: true -> pop (or the parent URL when this page was reached directly) | '/tasks' -> pop, fall back to that URL | fn -> your handler.
 // actions: the first 2 inline, the rest in an overflow action sheet. Every action needs `label` (aria-label).
 import React, { forwardRef } from 'react';
-import { ChevronLeft, MoreHorizontal } from 'lucide-react';
+import { ChevronLeft, MoreHorizontal } from '../../../components/icons';
 import { useMobileNav } from '../hooks/useMobileNav';
 import { useActionSheet } from './ActionSheet';
 import { useScrollCollapse } from '../hooks/useScrollCollapse';

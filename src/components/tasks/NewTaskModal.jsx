@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Flag, AlignLeft, Target } from 'lucide-react';
+import { CalendarDays, Flag, AlignLeft, Target } from '../icons';
 import DateTimePicker from '../DateTimePicker';
 import Modal from '../Modal';
 import EstimatePicker, { resolveEstimate } from './EstimatePicker';

@@ -160,9 +160,12 @@ body:has(.mx-mo-game) .toast-container { top: calc(var(--sa-t) + 72px) !importan
 
 @media (prefers-reduced-motion: reduce) { .mx-mo-snap { scroll-behavior: auto; } }
 
-/* Compact hero on phones */
-.mx-mo .mo-level { flex-direction: row; text-align: left; align-items: center; gap: 16px; padding: 16px; }
-.mx-mo .mo-emblem { width: 92px; height: 92px; }
+/* Compact hero on phones: badge + title side by side, the two chips on their own row underneath. */
+.mx-mo .mo-level { flex-direction: column; text-align: left; align-items: stretch; gap: 14px; padding: 16px; overflow: hidden; }
+.mx-mo .mo-level-main { flex-direction: row; text-align: left; align-items: center; gap: 16px; }
+.mx-mo .mo-level .mo-chips { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
+.mx-mo .mo-level-text p { font-size: 13px; line-height: 1.4; }
+.mx-mo .mo-emblem { width: 92px; height: 92px; flex: none; }
 .mx-mo .mo-level-text { flex: 1 1 auto; }
 .mx-mo .mo-level-text h1 { font-size: 24px; }
 .mx-mo .mo-card { padding: 16px; }
@@ -186,3 +189,12 @@ body[data-device='phone'] .mo-reveal button { min-height: 44px; }
 .mx-mo-rare-mark { margin-left: 6px; color: #d99a1c; vertical-align: -1px; }
 .mx-mo-vase { min-width: 104px; max-width: 128px; height: auto; padding: 8px 10px; white-space: normal; text-align: center; line-height: 1.25; font-size: 13px; }
 .mx-mo-section svg { vertical-align: -1px; margin-right: 4px; }
+
+/* Camera controls in the games: a slim vertical pill under the top bar, on the right. At the bottom they sat under the
+   hint and the tool dock; up here nothing covers them and the dock keeps the whole bottom edge. */
+body[data-device] .mx-mo-game .gm-cam {
+  top: calc(var(--sa-t) + 68px); bottom: auto; right: calc(10px + var(--sa-r)); flex-direction: column; gap: 2px; padding: 4px; border-radius: 24px;
+}
+body[data-device] .mx-mo-game .gm-cam-btn { width: 40px; height: 40px; }
+/* The hint is a single quiet line: it never wraps over more than two lines or grows past the dock. */
+.mx-mo-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

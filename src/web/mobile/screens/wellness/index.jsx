@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { Bookmark, BookmarkCheck, Check, ChevronRight, Coffee, Moon, Play, Search, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Check, ChevronRight, Coffee, Moon, Play, Search, X } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import Segmented from '../../components/Segmented';
 import ChipRow, { Chip } from '../../components/ChipRow';

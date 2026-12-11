@@ -3,7 +3,7 @@
 // wired through lib/tabletRoutes.js). Screens are lazy, so each area's code and CSS are split out and never reach desktop.
 import React, { lazy } from 'react';
 import { Navigate, useLocation, useRoutes } from 'react-router-dom';
-import { CheckSquare, Clock, Calendar, Menu, Sun } from 'lucide-react';
+import { CheckSquare, Clock, Calendar, Menu, Sun } from '../../../components/icons';
 
 const Today = lazy(() => import('../screens/today/index.jsx'));
 const Tasks = lazy(() => import('../screens/tasks/index.jsx'));

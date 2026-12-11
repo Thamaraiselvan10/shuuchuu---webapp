@@ -2,7 +2,7 @@
 //   <ListSection title footer> <ListRow icon title subtitle meta trailing chevron onClick selected minHeight dense /> ... </ListSection>
 // icon: node shown in a 32px tinted tile (iconTint = css color); leading: any node instead of the tile. Without onClick the row is a plain div.
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '../../../components/icons';
 
 export function ListRow({
     icon, iconTint, leading, title, subtitle, meta, trailing, chevron = false, onClick, selected, minHeight = 56, dense = false,

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import { CheckSquare, Clock, Repeat, Target, CalendarDays, Plus, X, Heart, FileDown } from 'lucide-react';
+import { CheckSquare, Clock, Repeat, Target, CalendarDays, Plus, X, Heart, FileDown } from '../icons';
 import Modal from '../Modal';
 import { MOODS, moodOf } from '../../data/diaryData';
 import { yearPixels, moodTrend, weekCompare, betterDays, daysWrittenThisMonth, onThisDay } from '../../utils/diaryInsights';

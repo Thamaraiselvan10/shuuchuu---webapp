@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Moon, Undo2, Pause, ChevronUp, Check } from 'lucide-react';
+import { Flame, Moon, Undo2, Pause, ChevronUp, Check } from '../icons';
 import Menu from '../goals/Menu';
 import { strengthLabel, scheduleOf, cueSentence } from '../../utils/habitInsights';
 import { HabitGlyph } from '../SproutIcon';

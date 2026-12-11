@@ -3,7 +3,7 @@
 import Avatar from '../../../../components/Avatar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MoreHorizontal, RotateCcw, Search, User, X } from 'lucide-react';
+import { MoreHorizontal, RotateCcw, Search, User, X } from '../../../../components/icons';
 import { SavedTick, Switch } from '../../../../components/settings/controls';
 import { useProfile } from '../../../../context/ProfileContext';
 import { useAccount } from '../../../../context/AccountContext';

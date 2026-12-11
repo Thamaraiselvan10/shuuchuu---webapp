@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CheckSquare, Archive, Trash2, SkipForward, Tag, Plus } from 'lucide-react';
+import { Check, CheckSquare, Archive, Trash2, SkipForward, Tag, Plus } from '../icons';
 import Modal from '../Modal';
 import { useSpellcheck } from '../../utils/spellcheck';
 

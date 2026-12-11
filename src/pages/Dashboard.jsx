@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, endOfDay, format, getDayOfYear, startOfDay } from 'date-fns';
-import { CheckCircle, Repeat, Settings2, StickyNote, Target, Timer, Leaf, Check } from 'lucide-react';
+import { CheckCircle, Repeat, Settings2, StickyNote, Target, Timer, Leaf, Check } from '../components/icons';
 import { useTasks } from '../context/TasksContext';
 import { useGoals } from '../context/GoalsContext';
 import { useTimerContext } from '../context/TimerContext';

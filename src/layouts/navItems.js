@@ -1,6 +1,6 @@
 import {
     CheckSquare, Clock, Calendar, Target, Repeat, FileText, BookOpen, Heart, Trophy, Puzzle, Sun, Sunrise, Sunset, Moon, Settings, User, Trees,
-} from 'lucide-react';
+} from '../components/icons';
 
 /*
  * Sidebar structure (NAV-1): the single source for groups, items, icons, routes and

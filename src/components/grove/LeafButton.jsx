@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Leaf } from 'lucide-react';
+import { Check, Leaf } from '../icons';
 import Modal from '../Modal';
 import { useGrove } from '../../context/GroveContext';
 import { groveService, profileLeafTarget } from '../../services/groveService';

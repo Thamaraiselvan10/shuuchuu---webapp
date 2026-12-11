@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Check, Moon, Play, Sparkles, Sun, Sunrise } from 'lucide-react';
+import { Check, Moon, Play, Sparkles, Sun, Sunrise } from '../icons';
 import { formatMinutes } from '../../utils/taskInsights';
 
 /*

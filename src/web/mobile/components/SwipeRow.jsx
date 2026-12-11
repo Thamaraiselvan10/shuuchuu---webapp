@@ -9,7 +9,7 @@
 // Only one row stays open; tapping elsewhere closes it. Assistive tech / keyboard: a visually hidden "Actions" button
 // opens an action sheet with every action.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal } from '../../../components/icons';
 import { haptic as buzz } from '../lib/haptics';
 import { useLongPress } from '../hooks/useLongPress';
 import { useActionSheet } from './ActionSheet';

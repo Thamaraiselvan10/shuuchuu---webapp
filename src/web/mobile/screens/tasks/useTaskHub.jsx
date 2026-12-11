@@ -4,7 +4,7 @@
 // tasks_nudges_dismissed, tasks_carryover_dismissed_day, tasks_done_today_open): a phone and a desktop share their data.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, CalendarPlus, CheckCircle2, Circle, Flag, FolderOpen, Loader, Pin, PinOff, Play, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, CalendarPlus, CheckCircle2, Circle, Flag, FolderOpen, Loader, Pin, PinOff, Play, Plus, Trash2 } from '../../../../components/icons';
 import { useTasks } from '../../../../context/TasksContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useConfirm } from '../../../../context/ConfirmContext';
@@ -405,6 +405,12 @@ export function useTaskHub() {
     const hubRef = useRef(null);
     const openTask = useCallback((task) => sheet.open({
         title: 'Task', detents: ['large'],
+        // Start focus is the main action: pinned to the bottom so it never hides below the fields.
+        footer: task.status === 'completed' ? undefined : ({ close }) => (
+            <button type="button" className="mx-btn mx-btn-primary mx-btn-block" onClick={() => { close(); hubRef.current.startFocus(task); }}>
+                <Play size={18} fill="currentColor" /> Start focus
+            </button>
+        ),
         content: ({ close }) => <TaskSheet taskId={task.id} hub={hubRef.current} onClose={close} />,
     }), [sheet]);
     const openFilters = useCallback((prefsId, onClearQuery) => sheet.open({

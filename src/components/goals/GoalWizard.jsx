@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, format, parseISO, isValid, differenceInCalendarDays } from 'date-fns';
-import { Sparkles, Users, User, X, Plus } from 'lucide-react';
+import { Sparkles, Users, User, X, Plus } from '../icons';
 import Modal from '../Modal';
 import DateTimePicker from '../DateTimePicker';
 import { GOAL_COLORS, GOAL_EMOJIS, HORIZONS } from '../../utils/goalInsights';

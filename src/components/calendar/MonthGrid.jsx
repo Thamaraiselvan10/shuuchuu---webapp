@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format, isSameMonth, isToday } from 'date-fns';
-import { Moon, PartyPopper, Sparkles } from 'lucide-react';
+import { Moon, PartyPopper, Sparkles } from '../icons';
 import { WEEK, dayKey, fmtTime } from '../../utils/calendarInsights';
 import ItemGlyph from './ItemGlyph';
 import MorePopover from './MorePopover';

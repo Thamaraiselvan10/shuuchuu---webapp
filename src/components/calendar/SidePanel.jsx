@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format, differenceInCalendarDays } from 'date-fns';
-import { Wand2, GripVertical, CalendarCheck, X, ChevronDown, Target } from 'lucide-react';
+import { Wand2, GripVertical, CalendarCheck, X, ChevronDown, Target } from '../icons';
 import { fmtDuration, fmtRange, taskMinutes } from '../../utils/calendarInsights';
 
 const DRAG_TYPE = 'application/x-shuuchuu';

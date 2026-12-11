@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { ArrowLeft, Pencil, Pause, Play, Archive, RotateCcw, Trash2, Target } from 'lucide-react';
+import { ArrowLeft, Pencil, Pause, Play, Archive, RotateCcw, Trash2, Target } from '../components/icons';
 import { useHabits } from '../context/HabitsContext';
 import { useGoals } from '../context/GoalsContext';
 import { useToast } from '../context/ToastContext';

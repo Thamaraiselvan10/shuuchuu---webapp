@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { startOfDay } from 'date-fns';
-import { Check, Coffee, Coins, Eye, Sun } from 'lucide-react';
+import { Check, Coffee, Coins, Eye, Sun } from '../icons';
 import { useTimerContext } from '../../context/TimerContext';
 import { useTasks } from '../../context/TasksContext';
 import { useToast } from '../../context/ToastContext';

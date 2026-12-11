@@ -379,8 +379,32 @@
     .db-now { padding: 18px 16px 0; grid-template-rows: 70px 186px auto; }
     .db-strip { margin: 0 -16px; padding: 14px 16px; }
     .db-sunpath { display: none; }
-    .db-sum { grid-template-columns: 1fr; }
+    .db-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .db-sum span { padding: 10px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .db-task, .db-ring-fg, .db-sheet, .db-sheet-back { transition: none; animation: none; }
 }
+
+/* Close your day: tidy alignment inside the card (tiles centred, rows aligned, buttons that never overflow). */
+.db-sum span { align-items: center; justify-content: center; text-align: center; line-height: 1.25; min-width: 0; }
+.db-sum strong { line-height: 1.1; }
+.db-wins li { align-items: flex-start; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.db-wins svg { margin-top: 3px; }
+.db-carry { align-items: center; }
+.db-carry input { flex: 0 0 auto; margin: 0; }
+.db-carry span { overflow-wrap: anywhere; line-height: 1.35; }
+.db-carry em { flex: 0 0 auto; text-align: right; max-width: 38%; line-height: 1.25; }
+.db-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.db-sheet-head { min-height: 44px; }
+@media (max-width: 560px) {
+    .db-sheet-body { padding: 8px 18px 20px; }
+    .db-sheet-body h2 { font-size: 21px; line-height: 1.25; }
+    .db-sheet-foot { flex-direction: column-reverse; align-items: stretch; }
+    .db-sheet-foot .tk-btn { width: 100%; justify-content: center; }
+}
+
+/* Week row: seven evenly spaced days that share the card width (the today ring has room, nothing is clipped). */
+.db-week-days { justify-content: space-between; gap: 4px; padding: 3px 2px; }
+.db-wd { flex: 0 0 auto; width: clamp(30px, 11vw, 38px); height: clamp(30px, 11vw, 38px); }
+.db-wd.is-today { box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--primary-color); }

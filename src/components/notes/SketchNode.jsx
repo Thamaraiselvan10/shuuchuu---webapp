@@ -1,7 +1,7 @@
 import React from 'react';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from '../icons';
 
 /*
  * A drawing block inside a note (NOTE-2). Saved in the note's HTML as

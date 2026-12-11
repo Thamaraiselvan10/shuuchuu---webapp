@@ -1,6 +1,6 @@
 import React from 'react';
 import { format, isToday, isTomorrow } from 'date-fns';
-import { PartyPopper, CalendarDays as CalIcon } from 'lucide-react';
+import { PartyPopper, CalendarDays as CalIcon } from '../icons';
 import { dayKey, fmtRange } from '../../utils/calendarInsights';
 import ItemGlyph from './ItemGlyph';
 

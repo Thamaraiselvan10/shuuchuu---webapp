@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bookmark, BookmarkCheck, Play, Pause, Square, Volume2, CheckSquare, Repeat, Check } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkCheck, Play, Pause, Square, Volume2, CheckSquare, Repeat, Check } from '../icons';
 import { extrasFor, readMinutes } from '../../data/articleExtras';
 import ArticleCover from './ArticleCover';
 import { useSettings } from '../../context/SettingsContext';

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { format, parseISO, isValid } from 'date-fns';
-import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Plus } from '../icons';
 
 /**
  * Horizontal milestone track with "You are here" on the current milestone.

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, BookOpen, Wind, Pencil, Moon } from 'lucide-react';
+import { Check, BookOpen, Wind, Pencil, Moon } from '../icons';
 import Modal from '../Modal';
 import { useToast } from '../../context/ToastContext';
 import { eveningRoutine } from '../../services/eveningRoutine';

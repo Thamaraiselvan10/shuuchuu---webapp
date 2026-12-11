@@ -1,6 +1,6 @@
 import React from 'react';
 import { format } from 'date-fns';
-import { LogOut, Share2, UserMinus, UserPlus } from 'lucide-react';
+import { LogOut, Share2, UserMinus, UserPlus } from '../icons';
 import { Avatar, memberById } from './people';
 import { describeActivity, gradientCopy, timeAgo } from '../../utils/goalInsights';
 import { HabitGlyph } from '../SproutIcon';

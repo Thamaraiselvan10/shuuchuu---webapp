@@ -2,7 +2,7 @@
 //   const { notifications, count, openNotifications } = useShell();
 //   const bell = useBellAction();     // ready-made AppBar action for Today: icon, badge, opens the notifications sheet
 import React, { createContext, useContext } from 'react';
-import { Bell, BellOff } from 'lucide-react';
+import { Bell, BellOff } from '../../../components/icons';
 
 export const ShellCtx = createContext({
     layout: {}, notifications: null, count: 0, openNotifications: () => {},

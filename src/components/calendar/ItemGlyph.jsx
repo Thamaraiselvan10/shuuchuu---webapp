@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarClock, CalendarDays, Flag, ListChecks, Moon, Target } from 'lucide-react';
+import { CalendarClock, CalendarDays, Flag, ListChecks, Moon, Target } from '../icons';
 import SproutIcon from '../SproutIcon';
 
 /**

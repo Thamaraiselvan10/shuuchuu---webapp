@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
     Plus, Play, X, Check, Clock, Hourglass, ChevronDown, Maximize2, Zap, CalendarClock,
     Sunrise, Layers, Target, PartyPopper, RotateCcw,
-} from 'lucide-react';
+} from '../icons';
 import CategoryIcon from '../CategoryIcon';
 import TaskNoteBadge from './TaskNoteBadge';
 import {

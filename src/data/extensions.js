@@ -1,4 +1,4 @@
-import { BookOpen, Dumbbell, GraduationCap, HeartPulse, Home, Plane, Utensils, Wallet } from 'lucide-react';
+import { BookOpen, Dumbbell, GraduationCap, HeartPulse, Home, Plane, Utensils, Wallet } from '../components/icons';
 
 /*
  * Extensions catalog (EXT-1). Static: nothing here installs or runs anything.

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { format, parseISO, isValid } from 'date-fns';
-import { Check, GripVertical, ArrowRight, Trash2, Pencil, ChevronLeft, ChevronRight, Flag, RotateCcw, CornerDownLeft } from 'lucide-react';
+import { Check, GripVertical, ArrowRight, Trash2, Pencil, ChevronLeft, ChevronRight, Flag, RotateCcw, CornerDownLeft } from '../icons';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';

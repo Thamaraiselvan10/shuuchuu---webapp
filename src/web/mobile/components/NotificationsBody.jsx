@@ -1,6 +1,6 @@
 // WEB-ONLY. Content of the notifications sheet: same data as the desktop bell (Layout's `notifications` prop).
 import React from 'react';
-import { Check, Clock, Settings as SettingsIcon, Sparkles, X } from 'lucide-react';
+import { Check, Clock, Settings as SettingsIcon, Sparkles, X } from '../../../components/icons';
 import { differenceInMinutes, formatDistanceToNow } from 'date-fns';
 import { useShell } from '../hooks/useShell';
 import { ListRow, ListSection } from './ListRow';

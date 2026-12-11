@@ -5,7 +5,7 @@
 import React from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { GripVertical } from 'lucide-react';
+import { GripVertical } from '../../../components/icons';
 import { haptic } from '../lib/haptics';
 
 function Item({ id, item, handle, renderItem }) {

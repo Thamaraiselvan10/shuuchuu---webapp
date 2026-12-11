@@ -1,6 +1,6 @@
 // WEB-ONLY. "Categories" pane: a two-column grid of category tiles (the desktop CategoryCard), plus "New category".
 import React from 'react';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { MoreHorizontal, Plus } from '../../../../components/icons';
 import CategoryIcon, { hueOfCategory } from '../../../../components/CategoryIcon';
 import EmptyHero from '../../components/EmptyHero';
 import { useLongPress } from '../../hooks/useLongPress';

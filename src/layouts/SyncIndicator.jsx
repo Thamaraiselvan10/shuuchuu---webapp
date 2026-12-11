@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Check, Cloud, CloudOff, RefreshCw, Settings as SettingsIcon } from 'lucide-react';
+import { AlertCircle, Check, Cloud, CloudOff, RefreshCw, Settings as SettingsIcon } from '../components/icons';
 import { useAccount } from '../context/AccountContext';
 import { describeSync, diaryLine, relativeTime } from '../utils/syncRules';
 import './header.css';

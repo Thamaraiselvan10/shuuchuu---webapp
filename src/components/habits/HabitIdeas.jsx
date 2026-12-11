@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '../icons';
 import Modal from '../Modal';
 import HabitIdeaArt from './HabitIdeaArt';
 import { HABIT_IDEAS } from '../../data/habitIdeas';

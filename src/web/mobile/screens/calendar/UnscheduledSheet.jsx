@@ -2,7 +2,7 @@
 // Find a time (first free slot) and Pick a time (a date + time you choose). Also next up, nearest goal target, week-plan prompt.
 import React, { useState } from 'react';
 import { addMinutes, format, setHours, setMinutes, startOfDay } from 'date-fns';
-import { CalendarCheck, Clock, Target, Wand2, X } from 'lucide-react';
+import { CalendarCheck, Clock, Target, Wand2, X } from '../../../../components/icons';
 import { Sheet } from '../../components/Sheet';
 import { describeDue } from '../../../../utils/taskInsights';
 import { dayKey, fmtDuration, fmtRange, taskMinutes, toDate } from '../../../../utils/calendarInsights';

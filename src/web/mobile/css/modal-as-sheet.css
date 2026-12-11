@@ -26,3 +26,30 @@ body[data-device="phone"] .modal-overlay .modal-content.mx-full::before { displa
 body[data-device="phone"] .modal-overlay .cf-actions { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
 body[data-device="phone"] .modal-overlay .cf-actions .tk-btn { min-height: 48px; justify-content: center; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { body[data-device="phone"] .modal-overlay .modal-content { animation: none; } }
+
+/* ---------- Form dialogs on phones: one calm, near-full-height sheet; the buttons never scroll away ----------
+   New task / event / goal / habit / milestone used to open as a short sheet whose lower fields and Save button sat
+   below the fold. Now the sheet fills the screen (below the status bar), only its body scrolls, and the action bar
+   is pinned to the bottom edge, above the keyboard. */
+body[data-device="phone"] .modal-overlay .modal-content:has(.tk-form, .cl-form, .gl-wiz-foot, .gl-confirm-actions) {
+  height: calc(100dvh - var(--mx-kb, 0px) - var(--sa-t) - 10px); max-height: none;
+}
+body[data-device="phone"] .modal-overlay .modal-content:has(.tk-form, .cl-form, .gl-wiz-foot, .gl-confirm-actions) .modal-body {
+  padding-bottom: 0; display: flex; flex-direction: column;
+}
+body[data-device="phone"] .modal-overlay .modal-body > .tk-form,
+body[data-device="phone"] .modal-overlay .modal-body > .cl-form { flex: 1 1 auto; min-height: 0; }
+/* Pinned action bars (they stick to the bottom of the scrolling body). */
+body[data-device="phone"] .modal-overlay .tk-form-foot,
+body[data-device="phone"] .modal-overlay .cl-form-actions,
+body[data-device="phone"] .modal-overlay .gl-wiz-foot,
+body[data-device="phone"] .modal-overlay .modal-body .gl-confirm-actions {
+  position: sticky; bottom: 0; z-index: 3; margin: auto -20px 0; padding: 12px 20px calc(12px + var(--sa-b)) !important;
+  background: var(--card-elevated); border-top: 1px solid var(--border-color);
+}
+/* Tighter, simpler form: smaller gaps, 2-column priority/due where it fits, no desktop-only hints. */
+body[data-device="phone"] .modal-overlay .tk-form { gap: 14px; margin-bottom: 0; }
+body[data-device="phone"] .modal-overlay .tk-form .tk-estimate { padding: 10px 12px; }
+body[data-device="phone"] .modal-overlay .tk-cat-grid { max-height: none; overflow: visible; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-device="phone"] .modal-overlay .tk-form-foot .tk-btn { flex: 1 1 0; justify-content: center; min-height: 48px; }
+body[data-device="phone"] .modal-overlay .tk-form-foot .tk-btn-primary { flex: 2 1 0; }

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Trash2, HelpCircle } from 'lucide-react';
+import { Trash2, HelpCircle } from './icons';
 import Modal from './Modal';
 import './tasks/tasks.css';
 import './goals/goals.css';

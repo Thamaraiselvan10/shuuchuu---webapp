@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Timer } from 'lucide-react';
+import { ArrowLeft, Timer } from '../icons';
 import { useRewards } from '../../context/RewardsContext';
 import { useTimerContext } from '../../context/TimerContext';
 import '../tasks/tasks.css';

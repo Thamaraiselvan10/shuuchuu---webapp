@@ -4,7 +4,7 @@ import { useTabVisible } from '../game/GameShell';
 import {
     BookOpen, CalendarPlus, Check, CheckCircle, ChevronDown, Coffee, Flag, Flame, Flower2, Gift, Hourglass, Leaf, ListChecks, ListTodo,
     Moon, Mountain, Repeat, RotateCcw, ShieldCheck, ShieldAlert, Snowflake, Sparkles, Sprout, Star, StickyNote, Sunrise, Target, Timer, Trophy, Undo2, X,
-} from 'lucide-react';
+} from '../icons';
 import { BADGES, BADGE_GROUPS, CATALOG, ECONOMY, RARITY, badgeProgress, dayKey, daysToAfford, nextUp } from '../../utils/rewardRules';
 import { BadgeEmblem } from './BadgeEmblem';
 

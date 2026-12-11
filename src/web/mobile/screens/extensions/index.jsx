@@ -1,7 +1,7 @@
 // WEB-ONLY. Extensions (coming soon) on phones: hero, shelves of cards, detail sheet, idea box with swipe-to-delete + Undo.
 // Logic: useExtensionsData.js (mirrors src/pages/Extensions.jsx). Leaf UI: ExtensionCard, ExtensionSheet.
 import React, { useState } from 'react';
-import { Lightbulb, Puzzle, ShieldCheck, Trash2 } from 'lucide-react';
+import { Lightbulb, Puzzle, ShieldCheck, Trash2 } from '../../../../components/icons';
 import { EXTENSIONS, EXTENSIONS_BY_ID, SHELVES } from '../../../../data/extensions';
 import ExtensionCard from '../../../../components/extensions/ExtensionCard';
 import ExtensionSheet from '../../../../components/extensions/ExtensionSheet';

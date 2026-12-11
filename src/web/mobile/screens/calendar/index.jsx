@@ -2,7 +2,7 @@
 // quick add, plan week, rest day, find a time. Logic lives in useCalendarModel (mirrors pages/Calendar.jsx).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, addMinutes, format, isSameDay, startOfDay } from 'date-fns';
-import { CalendarCheck, CalendarClock, ChevronDown, Layers, Moon, Plus, Zap } from 'lucide-react';
+import { CalendarCheck, CalendarClock, ChevronDown, Layers, Moon, Plus, Zap } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import Segmented from '../../components/Segmented';
 import ChipRow, { Chip } from '../../components/ChipRow';

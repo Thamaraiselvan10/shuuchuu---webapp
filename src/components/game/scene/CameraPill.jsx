@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, RotateCw, LocateFixed, ZoomIn, ZoomOut } from 'lucide-react';
+import { RotateCcw, RotateCw, LocateFixed, ZoomIn, ZoomOut } from '../../icons';
 
 /*
  * On-screen camera controls (GAME-3), bottom right of a game stage. Plain DOM, outside the canvas;

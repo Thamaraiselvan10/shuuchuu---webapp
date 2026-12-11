@@ -5,7 +5,7 @@ import {
 } from 'date-fns';
 import {
     CalendarDays, Check, ChevronLeft, ChevronRight, Lock, Mic, RefreshCw, Search, ShieldCheck, Shuffle, Trash2, X, ChevronDown, Moon,
-} from 'lucide-react';
+} from '../../../../components/icons';
 import LockScreen from '../../../../components/diary/LockScreen';
 import { VaultSetup, VaultSettings, SyncedPinForm } from '../../../../components/diary/VaultModal';
 import MoodBar from '../../../../components/diary/MoodBar';

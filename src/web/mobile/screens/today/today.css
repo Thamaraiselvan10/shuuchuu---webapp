@@ -60,7 +60,8 @@
 .mx-today .db-ring-row { gap: 14px; }
 .mx-today .db-focus-text { gap: 4px; }
 .mx-today .db-goal-edit input { min-height: 44px; width: 84px; font-size: 16px; }
-.mx-today .db-wd { width: auto; flex: 1 1 0; min-height: 32px; font-size: 12px; }
+.mx-today .db-week-days { gap: 6px; }
+.mx-today .db-wd { flex: 1 1 0; min-width: 0; max-width: 40px; width: auto; height: auto; min-height: 0; aspect-ratio: 1 / 1; border-radius: 50%; font-size: 12px; } /* always a perfect circle */
 
 .mx-today .db-goal-head { position: relative; min-height: 44px; }
 .mx-today .db-goal-step { flex-wrap: wrap; gap: 8px; }

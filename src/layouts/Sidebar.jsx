@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import FaceAvatar from '../components/Avatar';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Pin, X } from 'lucide-react';
+import { Pin, X } from '../components/icons';
 import { useSettings } from '../context/SettingsContext';
 import { useProfile } from '../context/ProfileContext';
 import { useRewards } from '../context/RewardsContext';

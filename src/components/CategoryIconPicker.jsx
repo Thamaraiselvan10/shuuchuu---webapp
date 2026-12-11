@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from './icons';
 import { CATEGORY_ICONS, lucideValue } from '../data/categoryIcons';
 import './categoryIcon.css';
 

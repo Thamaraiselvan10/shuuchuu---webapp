@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Droplets, Flower2, Gift, Lock, Sprout, Sun, ShoppingBag, ShoppingBasket, BookOpen, Sparkles, X, Check } from 'lucide-react';
+import { Droplets, Flower2, Gift, Lock, Sprout, Sun, ShoppingBag, ShoppingBasket, BookOpen, Sparkles, X, Check } from '../components/icons';
 import { useRewards } from '../context/RewardsContext';
 import { useToast } from '../context/ToastContext';
 import { useTimerContext } from '../context/TimerContext';

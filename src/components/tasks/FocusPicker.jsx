@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Search, Check, Hourglass, Clock, Layers, Plus } from 'lucide-react';
+import { Search, Check, Hourglass, Clock, Layers, Plus } from '../icons';
 import Modal from '../Modal';
 import CategoryIcon from '../CategoryIcon';
 import {

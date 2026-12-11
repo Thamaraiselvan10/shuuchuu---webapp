@@ -2,7 +2,7 @@
 // swipe or use the arrows to change month. Shows holiday / rest / day-load marks like MonthGrid.
 import React, { useMemo, useRef } from 'react';
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, startOfMonth, startOfWeek } from 'date-fns';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from '../../../../components/icons';
 import { Sheet } from '../../components/Sheet';
 import { WEEK, dayKey } from '../../../../utils/calendarInsights';
 import { dotsFor } from './WeekStrip';

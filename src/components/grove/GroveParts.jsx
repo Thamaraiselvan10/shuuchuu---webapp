@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, RefreshCw, Trees, WifiOff } from 'lucide-react';
+import { Copy, RefreshCw, Trees, WifiOff } from '../icons';
 import FaceAvatar from '../Avatar';
 import ActionMenu from '../ActionMenu';
 import { mascotFor } from '../profile/mascots';

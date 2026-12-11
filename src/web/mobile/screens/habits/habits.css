@@ -46,8 +46,11 @@
 .mx-hb-now { padding: 2px 8px; border-radius: 999px; background: var(--primary-color); color: #fff; font-size: 11px; letter-spacing: 0.04em; }
 .mx-hb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .mx-hb-card { position: relative; border-radius: 18px; overflow: hidden; background: var(--card-bg); border: var(--glass-border); transition: background 0.25s ease; }
-.mx-hb-card .mx-swipe, .mx-hb-card .mx-swipe-content { background: transparent; }
-.mx-hb-card.is-done { background: linear-gradient(90deg, var(--gl-c-soft), var(--card-bg) 60%); }
+.mx-hb-card .mx-swipe { background: var(--card-bg); }
+.mx-hb-card .mx-swipe-content { background: var(--card-bg); }
+/* The swipe buttons live behind the card: never show them until a swipe reveals them. */
+.mx-hb-card .mx-swipe-actions[aria-hidden='true'] { visibility: hidden; }
+.mx-hb-card.is-done .mx-swipe-content { background: linear-gradient(90deg, var(--gl-c-soft), var(--card-bg) 70%), var(--card-bg); }
 .mx-hb-card.is-skipped { opacity: 0.72; }
 .mx-hb-card.is-selected { box-shadow: 0 0 0 2px var(--gl-c); }
 .mx-hb-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 4px 12px 12px; }
@@ -155,3 +158,25 @@ body[data-device] .hb-idea-dots button::after { content: ''; position: absolute;
 
 /* "How habits work" link inside the builder sheet: full-size touch target */
 body[data-device] .modal-content .hb-link { min-height: 44px; padding: 0 8px; }
+
+/* ---------- Habit check-in card (redesign): glyph, name + one quiet line, one big check on the right ---------- */
+.mx-hb-row { align-items: center; gap: 12px; padding: 12px 10px 12px 14px; min-height: 76px; }
+.mx-hb-glyph { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--gl-c-soft); }
+.mx-hb-main { padding-top: 0; gap: 4px; }
+.mx-hb-title { font-size: 16.5px; }
+.mx-hb-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-muted); }
+.mx-hb-meta .mx-hb-cue { flex: 1; min-width: 0; display: block; -webkit-line-clamp: unset; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.mx-hb-meta .mx-hb-streak, .mx-hb-meta .mx-hb-week, .mx-hb-meta .mx-hb-badge { flex: none; }
+.mx-hb-check { width: 60px; height: 60px; margin-left: auto; }
+.mx-hb-check > span { width: 48px; height: 48px; border: 2px solid color-mix(in srgb, var(--gl-c) 55%, transparent); background: transparent; color: transparent; }
+.mx-hb-check.is-on > span { color: #fff; }
+.mx-hb-check:disabled > span { color: var(--text-muted); border-style: dashed; border-color: var(--border-color); }
+.mx-hb-more { align-self: flex-start; margin-top: 4px; }
+.mx-hb-card.is-done .mx-hb-title { color: var(--text-muted); }
+.mx-hb-today { position: relative; }
+
+/* Swipe buttons: calmer colours that match the app, rounded to the card, with 12.5px labels. */
+.mx-hb-card .mx-swipe-btn { font-size: 12.5px; letter-spacing: 0.01em; }
+.mx-hb-card .mx-swipe-actions.is-lead .mx-swipe-btn { background: var(--gl-c) !important; }
+.mx-hb-card .mx-swipe-actions.is-trail .mx-swipe-btn { background: color-mix(in srgb, var(--text-color) 16%, var(--card-bg)) !important; color: var(--text-color); }
+.mx-hb-card .mx-swipe-actions.is-trail .mx-swipe-btn + .mx-swipe-btn { border-right: 1px solid var(--border-color); }

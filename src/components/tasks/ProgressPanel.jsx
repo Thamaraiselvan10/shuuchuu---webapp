@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUp, CalendarClock, CheckCircle2, ChevronDown, Timer } from 'lucide-react';
+import { ArrowUp, CalendarClock, CheckCircle2, ChevronDown, Timer } from '../icons';
 import { formatMinutes } from '../../utils/taskInsights';
 import { useAttention } from '../../hooks/useAttention';
 import AttentionBadge from './AttentionBadge';

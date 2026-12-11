@@ -1,7 +1,7 @@
 // WEB-ONLY. One task as a touch row: check, title, meta chips. Swipe right = done / reopen, swipe left = delete (Undo) + tomorrow,
 // long-press = the same menu as the desktop "..." menu, tap = task sheet. Nothing is swipe-only: the task sheet and the menu have it all.
 import React from 'react';
-import { Check, CalendarPlus, Clock, Hourglass, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, CalendarPlus, Clock, Hourglass, RotateCcw, Trash2 } from '../../../../components/icons';
 import SwipeRow from '../../components/SwipeRow';
 import CategoryIcon from '../../../../components/CategoryIcon';
 import { describeDue, formatMinutes, PRIORITY_LABEL } from '../../../../utils/taskInsights';

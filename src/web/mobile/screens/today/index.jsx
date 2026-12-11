@@ -1,7 +1,7 @@
 // WEB-ONLY. Today (the Dashboard) for phones: a vertical card stack built from the desktop DashboardParts.
 // State and handlers: useTodayData.js (mirror of src/pages/Dashboard.jsx). Customize replaces the desktop edit mode.
 import React, { useMemo } from 'react';
-import { CheckCircle, Leaf, Repeat, Settings2, StickyNote, Target, Timer } from 'lucide-react';
+import { CheckCircle, Leaf, Repeat, Settings2, StickyNote, Target, Timer } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import CoinChip from '../../components/CoinChip';
 import { useBellAction } from '../../hooks/useShell';
