@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://shuuchuu.online/sitemap.xml
+Sitemap: https://www.shuuchuu.online/sitemap.xml
