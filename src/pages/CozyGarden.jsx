@@ -123,7 +123,7 @@ const CozyGarden = () => {
     const nextN = nextPatchNumber(land);
     const nextPatch = LAND[nextN - 1] || null;
     const sites = useMemo(() => (nextPatch?.available ? saleSites(blocks) : []), [blocks, nextPatch]);
-    const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd, windDown: settings.wellness?.windDown });
+    const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd });
     const plantAtTile = (x, z) => views.find(({ row }) => row.x === x && row.z === z);
     const readyToPick = views.filter(({ row, v }) => canPick(row, v.bloomed));
     const basketGroups = useMemo(() => {

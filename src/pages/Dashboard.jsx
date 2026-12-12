@@ -105,7 +105,7 @@ const Dashboard = () => {
 
     /* ---------- Derived ---------- */
 
-    const phase = dayPhase({ now, workEnd: cal.workEnd, windDown: settings.wellness?.windDown });
+    const phase = dayPhase({ now, workEnd: cal.workEnd });
     const closedToday = closedDay === today;
     const focus = useMemo(() => getFocusProgress({ tasks, completions, now }), [tasks, completions, now]);
     const suggestions = useMemo(() => focusSuggestions(tasks, now), [tasks, now]);

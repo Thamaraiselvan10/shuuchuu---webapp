@@ -65,16 +65,12 @@ export const moveCard = (order, id, dir) => {
 
 /**
  * Part of the day: 'morning' (before noon), 'day', or 'evening'.
- * Evening starts at the wind-down start when wind-down is on, otherwise at 18:00,
+ * Evening starts at 18:00,
  * or at the end of working hours if that is later than 18:00.
  */
-export const dayPhase = ({ now = new Date(), workEnd = '18:00', windDown } = {}) => {
+export const dayPhase = ({ now = new Date(), workEnd = '18:00' } = {}) => {
     const t = minutesOf(now);
     let evening = Math.max(18 * 60, hm(workEnd, 18 * 60));
-    if (windDown?.enabled) {
-        const start = (hm(windDown.bedtime, 23 * 60) - (Number(windDown.leadMin) || 45) + 1440) % 1440;
-        if (start >= 12 * 60) evening = Math.min(evening, start);
-    }
     if (t < 4 * 60) return 'evening'; // after midnight still counts as the end of the day
     if (t < 12 * 60) return 'morning';
     if (t >= evening) return 'evening';

@@ -14,7 +14,6 @@ import { moodOf } from '../data/diaryData';
 import { wellnessService } from '../services/wellnessService';
 import { diaryService } from '../services/diaryService';
 import { isUnlocked } from '../services/diaryVault';
-import { windDownState, windDownStart } from '../utils/wellnessRules';
 import PracticePlayer from '../components/wellness/PracticePlayer';
 import PracticeArt from '../components/wellness/PracticeArt';
 import ArticleReader from '../components/wellness/ArticleReader';
@@ -96,7 +95,6 @@ const Wellness = () => {
         if (p || a || params.get('winddown')) setParams({}, { replace: true });
     }, [params, setParams]);
 
-    const wind = windDownState(cfg.windDown);
     const baseSuggestion = checkin.energy && checkin.stress
         ? suggestWithContext(checkin.energy, checkin.stress, { focusMinutes: today.focusMinutes, breaks: today.breaks, by: today.by, hour: new Date().getHours() })
         : null;
@@ -110,7 +108,6 @@ const Wellness = () => {
     const canSaveGratitude = !diaryLocked || isUnlocked();
 
     const setBreaks = (patch) => updateSettings({ wellness: { ...cfg, breaks: { ...cfg.breaks, ...patch } } });
-    const setWind = (patch) => updateSettings({ wellness: { ...cfg, windDown: { ...cfg.windDown, ...patch } } });
 
     /* ---------- Practices ---------- */
 
@@ -212,14 +209,6 @@ const Wellness = () => {
                         </div>
                     </header>
 
-                    {wind !== 'off' && (
-                        <div className="wl-wind-banner">
-                            <Moon size={18} />
-                            <span>{wind === 'bedtime' ? 'It\'s past your bedtime. The screen can wait until tomorrow.' : 'Wind-down time. The app is quiet now.'}</span>
-                            {wind === 'winding' && <button type="button" className="tk-btn tk-btn-primary" onClick={() => setRoutineOpen(true)}>Evening routine</button>}
-                        </div>
-                    )}
-
                     <section className="wl-checkin">
                         <div className="wl-checkin-q">
                             <span className="tk-eyebrow">Energy</span>
@@ -311,20 +300,8 @@ const Wellness = () => {
                         <section className="gl-panel">
                             <div className="wl-set-head">
                                 <span className="wl-set-icon is-night"><Moon size={16} /></span>
-                                <div><strong>Wind-down</strong><span>Before bed the app turns warm and quiet, and offers a short evening routine.</span></div>
-                                <label className="wl-switch"><input type="checkbox" checked={cfg.windDown.enabled} onChange={(e) => setWind({ enabled: e.target.checked })} /><span /></label>
+                                <div><strong>Evening routine</strong><span>A short way to close your day: tidy loose ends, then calm down.</span></div>
                             </div>
-                            {cfg.windDown.enabled ? (
-                                <div className="wl-wind-fields">
-                                    <label className="gl-field"><span className="gl-label">Bedtime</span>
-                                        <input type="time" className="gl-input" value={cfg.windDown.bedtime} onChange={(e) => setWind({ bedtime: e.target.value })} /></label>
-                                    <label className="gl-field"><span className="gl-label">Start</span>
-                                        <select className="gl-input" value={cfg.windDown.leadMin} onChange={(e) => setWind({ leadMin: Number(e.target.value) })}>
-                                            {[30, 45, 60, 90].map(m => <option key={m} value={m}>{m} min before</option>)}
-                                        </select></label>
-                                    <p className="gl-hint">Starts at {windDownStart(cfg.windDown)}, ends at 06:00.</p>
-                                </div>
-                            ) : <p className="gl-hint">Off. Turn it on when you want help ending the day.</p>}
                             <button type="button" className="tk-btn tk-btn-ghost" onClick={() => setRoutineOpen(true)}><Moon size={14} /> Evening routine now</button>
                         </section>
                     </div>

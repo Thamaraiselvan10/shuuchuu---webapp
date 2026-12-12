@@ -14,7 +14,6 @@ import { moodOf } from '../../../../data/diaryData';
 import { wellnessService } from '../../../../services/wellnessService';
 import { diaryService } from '../../../../services/diaryService';
 import { isUnlocked } from '../../../../services/diaryVault';
-import { windDownState } from '../../../../utils/wellnessRules';
 import { readPref, writePref } from '../../../../services/syncedStore';
 import { useFrame } from '../../hooks/useStack';
 import { useMobileNav } from '../../hooks/useMobileNav';
@@ -74,13 +73,11 @@ export function useWellnessData() {
     useEffect(() => write('wellness_checkin', checkin), [checkin]);
     useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
 
-    const wind = windDownState(cfg.windDown);
     const suggestion = checkin.energy && checkin.stress ? suggestFor(checkin.energy, checkin.stress) : null;
     // Never write plain text into a protected diary: only when there's no lock, or it's unlocked right now.
     const canSaveGratitude = !diaryLocked || isUnlocked();
 
     const setBreaks = (patch) => updateSettings({ wellness: { ...cfg, breaks: { ...cfg.breaks, ...patch } } });
-    const setWind = (patch) => updateSettings({ wellness: { ...cfg, windDown: { ...cfg.windDown, ...patch } } });
 
     /* ---------- Practices ---------- */
 
@@ -154,8 +151,8 @@ export function useWellnessData() {
     };
 
     return {
-        ready, cfg, settings, checkin, setCheckin, today, diaryMood, wind, suggestion, canSaveGratitude, player, setPlayer, routineOpen, setRoutineOpen,
-        states, shelf, setShelf, cat, setCat, q, setQ, tried, categories, list, continueCount, savedCount, setBreaks, setWind,
+        ready, cfg, settings, checkin, setCheckin, today, diaryMood, suggestion, canSaveGratitude, player, setPlayer, routineOpen, setRoutineOpen,
+        states, shelf, setShelf, cat, setCat, q, setQ, tried, categories, list, continueCount, savedCount, setBreaks,
         finishPractice, bookmark, saveProgress, tryAction, load, tasks, addTask, updateTask, closePlayer, breatheFromRoutine,
     };
 }

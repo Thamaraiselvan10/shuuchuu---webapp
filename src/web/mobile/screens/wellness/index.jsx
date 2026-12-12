@@ -17,7 +17,6 @@ import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { articles } from '../../../../data/articles';
 import { extrasFor, readMinutes } from '../../../../data/articleExtras';
 import { PRACTICES, TOOLKIT, } from '../../../../data/practices';
-import { windDownStart } from '../../../../utils/wellnessRules';
 import ArticleCover from '../../../../components/wellness/ArticleCover';
 import ArticleReader from '../../../../components/wellness/ArticleReader';
 import PracticeArt from '../../../../components/wellness/PracticeArt';
@@ -141,7 +140,7 @@ function Practices({ data }) {
                 })}
             </div>
 
-            <ListSection title="Reminders and wind-down" className="mx-wl-settings">
+            <ListSection title="Reminders" className="mx-wl-settings">
                 <ListRow icon={<Coffee size={18} />} iconTint="#2bb3a8" title="Break reminders" subtitle="Eyes, stretch, water or a short walk. Never during a focus session."
                     trailing={<Switch checked={cfg.breaks.enabled} onChange={(v) => data.setBreaks({ enabled: v })} label="Break reminders" />} />
                 {cfg.breaks.enabled && (
@@ -152,19 +151,6 @@ function Practices({ data }) {
                         <p className="mx-wl-hint">Counts time you&apos;re active in Shuuchuu. Five minutes away counts as a break.</p>
                     </div>
                 )}
-                <ListRow icon={<Moon size={18} />} iconTint="#8b72e8" title="Wind-down" subtitle="Before bed the app turns warm and quiet, and offers a short evening routine."
-                    trailing={<Switch checked={cfg.windDown.enabled} onChange={(v) => data.setWind({ enabled: v })} label="Wind-down" />} />
-                {cfg.windDown.enabled ? (
-                    <div className="mx-wl-subrow">
-                        <div className="mx-wl-two">
-                            <Field label="Bedtime" type="time" value={cfg.windDown.bedtime} onChange={(e) => data.setWind({ bedtime: e.target.value })} />
-                            <Field label="Start" as="select" value={cfg.windDown.leadMin} onChange={(e) => data.setWind({ leadMin: Number(e.target.value) })}>
-                                {[30, 45, 60, 90].map((m) => <option key={m} value={m}>{m} min before</option>)}
-                            </Field>
-                        </div>
-                        <p className="mx-wl-hint">Starts at {windDownStart(cfg.windDown)}, ends at 06:00.</p>
-                    </div>
-                ) : <p className="mx-wl-subrow mx-wl-hint">Off. Turn it on when you want help ending the day.</p>}
                 <ListRow icon={<Moon size={18} />} iconTint="#8b72e8" title="Evening routine now" subtitle="Plan tomorrow, review the day, breathe" chevron onClick={() => data.setRoutineOpen(true)} />
             </ListSection>
         </>
@@ -250,16 +236,8 @@ function WellnessList() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [search]);
 
-    const { wind } = data;
     return (
         <Screen title="Wellness" subtitle={`${greeting()} How are you right now?`} className="mx-wl-screen">
-            {wind !== 'off' && (
-                <div className="mx-wl-wind">
-                    <Moon size={20} />
-                    <span>{wind === 'bedtime' ? 'It\'s past your bedtime. The screen can wait until tomorrow.' : 'Wind-down time. The app is quiet now.'}</span>
-                    {wind === 'winding' && <button type="button" className="mx-btn mx-btn-primary" onClick={() => data.setRoutineOpen(true)}>Evening routine</button>}
-                </div>
-            )}
             <Checkin data={data} />
             <TodayStats data={data} />
             <Segmented sticky value={tab} onChange={setTab} aria-label="Wellness sections" className="mx-wl-tabs"

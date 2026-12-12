@@ -86,7 +86,6 @@ export const DEFAULT_SETTINGS = {
     // Wellness (brief: docs/phase-one/briefs/wellness.md)
     wellness: {
         breaks: { enabled: true, everyMin: 50 },
-        windDown: { enabled: false, bedtime: '23:00', leadMin: 45 },
         voice: 'natural', // WELL-6: 'natural' = pre-rendered narration, 'system' = the Windows voice
     },
     // Notes quick capture (NOTE-5): Electron accelerator for the global hotkey
@@ -148,7 +147,6 @@ const load = () => {
             wellness: {
                 voice: p.wellness?.voice === 'system' ? 'system' : d.wellness.voice,
                 breaks: { ...d.wellness.breaks, ...p.wellness?.breaks },
-                windDown: { ...d.wellness.windDown, ...p.wellness?.windDown },
             },
             calendar: { ...d.calendar, ...p.calendar, layers: { ...d.calendar.layers, ...p.calendar?.layers } },
         };

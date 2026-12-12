@@ -142,8 +142,7 @@ export const stopNotificationService = () => {
 
 // Send one gentle nudge per call, rotating habit -> focus task -> goal.
 export const sendMotivationalNotification = (settings, data, onNotification = null) => {
-    // Quiet during wind-down (WELL-4), quiet hours and while a focus session is running.
-    if (document.documentElement.dataset.winddown === 'on') return false;
+    // Quiet hours and while a focus session is running.
     if (localStorage.getItem('focus_mode') === 'running') return false;
     if (isQuietNow(settings.notifications?.quiet)) return false;
     const { habits = [], tasks = [], goals = [] } = data;

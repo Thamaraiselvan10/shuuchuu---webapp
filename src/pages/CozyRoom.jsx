@@ -57,7 +57,7 @@ const CozyRoom = () => {
     const shopGroups = storedGroups.filter(([id]) => !roomItem(id).fromGarden);
     const gardenGroups = storedGroups.filter(([id]) => roomItem(id).fromGarden);
     const ownedCount = (id) => rows.filter(r => r.item_id === id).length;
-    const phase = dayPhase({ now: new Date(), workEnd: settings.calendar?.workEnd, windDown: settings.wellness?.windDown });
+    const phase = dayPhase({ now: new Date(), workEnd: settings.calendar?.workEnd });
     const selected = rows.find(r => r.id === selectedId);
 
     const ghost = placing ? {
