@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { format, addMinutes, differenceInMinutes } from 'date-fns';
-import { CalendarDays, CheckSquare, Moon, Trash2 } from '../icons';
+import { CalendarDays, CheckSquare, ChevronDown, Moon, Trash2 } from '../icons';
+import ActionMenu from '../ActionMenu';
 import DateTimePicker from '../DateTimePicker';
 import Modal from '../Modal';
 import { EVENT_COLORS, REPEATS, toDate } from '../../utils/calendarInsights';
@@ -31,6 +32,7 @@ const ItemModal = ({ isOpen, onClose, initial, onSave, onDelete }) => {
     const [place, setPlace] = useState('');
     const [color, setColor] = useState('violet');
     const [repeat, setRepeat] = useState('');
+    const [repeatMenu, setRepeatMenu] = useState(null);
     const [notes, setNotes] = useState('');
 
     useEffect(() => {
@@ -103,7 +105,7 @@ const ItemModal = ({ isOpen, onClose, initial, onSave, onDelete }) => {
                 )}
 
                 <input
-                    className="gl-wiz-title"
+                    className="gl-wiz-title cl-title-box"
                     value={title}
                     onChange={(ev) => setTitle(ev.target.value)}
                     onKeyDown={(ev) => { if (ev.key === 'Enter' && !ev.ctrlKey) save(); }}
@@ -139,13 +141,22 @@ const ItemModal = ({ isOpen, onClose, initial, onSave, onDelete }) => {
                         <div className="gl-form-row">
                             <div className="gl-field">
                                 <label className="gl-label" htmlFor="cl-repeat">Repeat</label>
-                                <select id="cl-repeat" className="gl-input" value={repeat} onChange={(ev) => setRepeat(ev.target.value)}>
-                                    {REPEATS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
-                                </select>
+                                <button
+                                    id="cl-repeat" type="button" className="gl-input cl-select-btn" aria-haspopup="menu" aria-expanded={Boolean(repeatMenu)}
+                                    onClick={(ev) => setRepeatMenu({ rect: ev.currentTarget.getBoundingClientRect() })}
+                                >
+                                    <span>{(REPEATS.find(r => r.id === repeat) || REPEATS[0]).label}</span> <ChevronDown size={14} aria-hidden="true" />
+                                </button>
+                                {repeatMenu && (
+                                    <ActionMenu
+                                        anchor={{ rect: repeatMenu.rect }} onClose={() => setRepeatMenu(null)} caption="Repeat"
+                                        items={REPEATS.map(r => ({ label: r.label, checked: r.id === repeat, onSelect: () => setRepeat(r.id) }))}
+                                    />
+                                )}
                             </div>
                             <div className="gl-field">
-                                <label className="gl-label" htmlFor="cl-place">Where <em>(optional)</em></label>
-                                <input id="cl-place" className="gl-input" value={place} onChange={(ev) => setPlace(ev.target.value)} maxLength={80} />
+                                <label className="gl-label" htmlFor="cl-place">Location <em>(optional)</em></label>
+                                <input id="cl-place" className="gl-input" placeholder="Room, address or meeting link" value={place} onChange={(ev) => setPlace(ev.target.value)} maxLength={80} />
                             </div>
                         </div>
                         <div className="gl-field">

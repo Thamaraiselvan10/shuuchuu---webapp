@@ -1,13 +1,12 @@
-/* Toasts (UI-1). Bottom-centre, one soft shadow, a 6 s line on Undo toasts. */
+/* Toasts (UI-1). Bottom-left over the sidebar, one soft shadow, a 6 s line on Undo toasts. */
 
 .toast-container {
     position: fixed;
-    left: 50%;
-    bottom: 24px;
-    transform: translateX(-50%);
+    left: 14px;
+    bottom: 16px;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     width: max-content;
     max-width: min(520px, calc(100vw - 32px));

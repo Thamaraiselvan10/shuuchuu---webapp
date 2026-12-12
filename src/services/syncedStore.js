@@ -29,6 +29,7 @@ export const SYNCED_KEYS = [
     'habits_intro_seen', 'habits_ideas_collapsed', 'habits_cards_hidden',
     'wellness_checkin', 'wellness_tried', 'evening_routine',
     'garden_album', // GAME-5: pressed-flower album
+    'goal_vehicles', // GOAL-6: { [goalId]: vehicle id } the little vehicle that rides a goal's milestone road
 ];
 
 export const ROW_PREFIX = 'state:';

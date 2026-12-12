@@ -22,7 +22,6 @@ import AgendaList from '../components/calendar/AgendaList';
 import SidePanel from '../components/calendar/SidePanel';
 import ItemModal from '../components/calendar/ItemModal';
 import ItemPopover from '../components/calendar/ItemPopover';
-import WeekPlanner from '../components/calendar/WeekPlanner';
 import { indianHolidays } from '../data/indianHolidays';
 import { NOTE_TEMPLATES } from '../data/noteTemplates';
 import { noteService } from '../services/noteService';
@@ -101,11 +100,8 @@ const Calendar = () => {
     const [pop, setPop] = useState(null);           // { item, rect, focused }
     const [dayMenu, setDayMenu] = useState(null);   // { day, rect }
     const [layersOpen, setLayersOpen] = useState(false);
-    const [plannerOpen, setPlannerOpen] = useState(false);
-    const [lookBack, setLookBack] = useState({ tasksDone: 0, focusMinutes: 0, stepsDone: 0 });
     const [quick, setQuick] = useState('');
     const [quickKind, setQuickKind] = useState(() => read('calendar_quick_kind', 'event'));
-    const [planDismissed, setPlanDismissed] = useState(() => read('calendar_plan_dismissed', null));
     const quickRef = useRef(null);
 
     useEffect(() => write('calendar_view', view), [view]);
@@ -248,13 +244,12 @@ const Calendar = () => {
                 }
                 if (dots.length) {
                     habitDotsByDay.set(k, dots);
-                    const done = dots.filter(x => x.done).length;
-                    const past = d <= today0;
+                    // Only how many there are to check in; whether they are done lives on the Habits page.
                     pushTo(allDayByDay, k, {
-                        id: `h-${k}`, kind: 'habits', title: 'Habits', short: `${done}/${dots.length}`,
-                        label: past ? `${done} of ${plural(dots.length, 'habit')}` : plural(dots.length, 'habit'),
-                        tooltip: past ? `Habits: ${done} of ${dots.length} done` : `${plural(dots.length, 'habit')} scheduled`,
-                        color: 'teal', allDay: true, done: past && done === dots.length, start: d, end: d, ref: { dots, day: d },
+                        id: `h-${k}`, kind: 'habits', title: 'Habits', short: String(dots.length),
+                        label: `${plural(dots.length, 'habit')} to check in`,
+                        tooltip: `${plural(dots.length, 'habit')} to check in`,
+                        color: 'teal', allDay: true, done: false, start: d, end: d, ref: { dots, day: d },
                     });
                 }
             }
@@ -307,8 +302,6 @@ const Calendar = () => {
         .filter(g => goalStatus(g) === 'active' && toDate(g.deadline) && toDate(g.deadline) >= today0)
         .sort((a, b) => toDate(a.deadline) - toDate(b.deadline))[0] || null, [goals, today0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const weekKey = dayKey(startOfWeek(now, WEEK));
-    const showPlanPrompt = [0, 1].includes(now.getDay()) && planDismissed !== weekKey;
 
     /* ---------- Scheduling ---------- */
 
@@ -427,7 +420,7 @@ const Calendar = () => {
         } else {
             await calendarService.addRest({ start_at: data.start.toISOString(), end_at: data.end.toISOString(), all_day: data.allDay, label: data.title || 'Rest' });
             await loadStatic();
-            showToast('Rest protected. Find a time will leave it free.', 'success');
+            showToast('Rest protected. Nothing will be planned there.', 'success');
         }
     };
 
@@ -481,66 +474,6 @@ const Calendar = () => {
             showToast(`${format(day, 'EEEE')} is a rest day. Nothing will be suggested there.`, 'success');
         }
         await loadStatic();
-    };
-
-    /* ---------- Week planner ---------- */
-
-    const openPlanner = async () => {
-        const thisWeek = startOfWeek(now, WEEK);
-        const lastWeek = subWeeks(thisWeek, 1);
-        const [comp, sess, steps] = await Promise.all([
-            calendarService.getCompletionsBetween(lastWeek.toISOString(), thisWeek.toISOString()),
-            calendarService.getFocusSessions(lastWeek.toISOString(), thisWeek.toISOString()),
-            getStepsDoneSince(lastWeek.toISOString()),
-        ]);
-        setLookBack({
-            tasksDone: (comp || []).length,
-            focusMinutes: (sess || []).reduce((s, r) => s + (Number(r.duration_minutes) || 0), 0),
-            stepsDone: (steps || []).filter(s => s.done_at < thisWeek.toISOString()).length,
-        });
-        setPlannerOpen(true);
-    };
-
-    const plannerCandidates = useMemo(() => {
-        const seen = new Set();
-        const stepRocks = [];
-        for (const s of openSteps) {
-            if (seen.has(s.goal_id)) continue;
-            seen.add(s.goal_id);
-            stepRocks.push({ key: `step-${s.id}`, type: 'step', id: s.id, title: s.title, emoji: s.goal_emoji, color: s.goal_color, meta: `Next step of ${s.goal_title}`, minutes: s.estimate_minutes || 60 });
-        }
-        const taskRocks = [...lateTasks, ...openTasks]
-            .sort((a, b) => (b.priority || 0) - (a.priority || 0))
-            .slice(0, 6)
-            .map(t => ({ key: `task-${t.id}`, type: 'task', id: t.id, title: t.title, color: 'blue', meta: t.due_at ? `Task · due ${format(new Date(t.due_at), 'EEE MMM d')}` : `Task · ${t.category || 'Inbox'}`, minutes: taskMinutes(t) }));
-        return [...stepRocks.slice(0, 5), ...taskRocks];
-    }, [openSteps, lateTasks, openTasks]);
-
-    const placeAll = (rocks) => {
-        const placed = [];
-        const busy = busyAhead(14);
-        for (const rock of rocks) {
-            const slot = findSlot({ minutes: Math.max(30, rock.minutes || 60), busy, rest, workStart: cal.workStart, workEnd: cal.workEnd, from: now });
-            if (slot) busy.push(slot);
-            placed.push({ rock, slot });
-        }
-        return placed;
-    };
-
-    const applyPlacements = async (placements) => {
-        for (const { rock, slot } of placements) {
-            const minutes = differenceInMinutes(slot.end, slot.start);
-            if (rock.type === 'task') {
-                const t = tasks.find(x => x.id === rock.id);
-                if (t) await scheduleTask(t, slot.start, minutes, { quiet: true });
-            } else {
-                const s = openSteps.find(x => x.id === rock.id);
-                if (s) await scheduleStep(s, slot.start, minutes, { quiet: true });
-            }
-        }
-        write('calendar_plan_dismissed', weekKey);
-        setPlanDismissed(weekKey);
-        showToast(`${placements.length} big rock${placements.length === 1 ? '' : 's'} on your calendar. The rest fits around them.`, 'success');
     };
 
     /* ---------- Deleting events (UI-1) ---------- */
@@ -655,9 +588,8 @@ const Calendar = () => {
                 const t = it.ref;
                 return {
                     title: t.title, color: it.late ? 'amber' : 'coral',
-                    lines: [it.late ? `Was due ${format(it.start, 'EEE MMM d')}. Needs a new date.` : `Due ${format(it.start, 'EEEE, MMM d')}`, 'Drag it onto a time, or let Find a time pick one.'],
+                    lines: [it.late ? `Was due ${format(it.start, 'EEE MMM d')}. Needs a new date.` : `Due ${format(it.start, 'EEEE, MMM d')}`, 'Drag it onto a free time in the calendar.'],
                     actions: [
-                        { label: 'Find a time', icon: <Wand2 size={13} />, primary: true, onClick: () => findTime({ type: 'task', id: t.id }) },
                         { label: 'Open Tasks', icon: <ExternalLink size={13} />, onClick: () => navigate('/tasks') },
                     ],
                 };
@@ -674,20 +606,19 @@ const Calendar = () => {
                     title: it.title, color: it.color, emoji: it.emoji,
                     lines: [`Due ${format(it.start, 'EEEE, MMM d')}`, `Step of ${it.ref.goal_title}`],
                     actions: [
-                        { label: 'Find a time', icon: <Wand2 size={13} />, primary: true, onClick: () => findTime({ type: 'step', id: it.ref.id }), hidden: !openSteps.some(s => s.id === it.ref.id) },
                         { label: 'Open goal', icon: <ExternalLink size={13} />, onClick: () => navigate(`/goals/${it.ref.goal_id}`) },
                     ],
                 };
             case 'habits':
                 return {
                     title: `Habits · ${format(it.start, 'EEE MMM d')}`, color: 'teal', glyph: 'sprout',
-                    lines: it.ref.dots.map(d => `${d.done ? '✓' : '○'} ${d.title}`),
+                    lines: it.ref.dots.map(d => d.title),
                     actions: [{ label: 'Open Habits', icon: <ExternalLink size={13} />, primary: true, onClick: () => navigate('/habits') }],
                 };
             case 'rest':
                 return {
                     title: it.title, color: 'slate', emoji: '🌙',
-                    lines: [it.ref.all_day ? `${format(it.start, 'EEEE')} is a rest day.` : fmtRange(it.start, it.end), 'Find a time never plans anything here.'],
+                    lines: [it.ref.all_day ? `${format(it.start, 'EEEE')} is a rest day.` : fmtRange(it.start, it.end), 'Nothing gets planned here.'],
                     actions: [{ label: 'Remove rest', icon: <Trash2 size={13} />, onClick: () => removeRest([it.ref.id], it.ref.all_day ? `${format(it.start, 'EEEE')} is a normal day again.` : 'Rest block removed.') }],
                 };
             default:
@@ -704,7 +635,7 @@ const Calendar = () => {
 
     useEffect(() => {
         const onKey = (e) => {
-            if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey || modal || plannerOpen) return;
+            if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey || modal) return;
             const k = e.key.toLowerCase();
             if (k === 't') setAnchor(new Date());
             else if (e.key === 'ArrowLeft') step(-1);
@@ -782,11 +713,10 @@ const Calendar = () => {
                                         <span>to</span>
                                         <input type="time" className="gl-input" step={900} value={cal.workEnd} onChange={(e) => updateSettings({ calendar: { ...cal, workEnd: e.target.value } })} aria-label="Work ends" />
                                     </div>
-                                    <p className="gl-hint">Load bars and Find a time use these hours.</p>
+                                    <p className="gl-hint">Load bars use these hours.</p>
                                 </div>
                             )}
                         </div>
-                        <button type="button" className="tk-btn tk-btn-ghost" onClick={openPlanner}><CalendarCheck size={15} /> Plan week</button>
                         <button type="button" className="tk-btn tk-btn-primary" onClick={() => openCreate(addMinutes(startOfDay(anchor), Math.max(9 * 60, Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30)), null)}>
                             <Plus size={16} /> New
                         </button>
@@ -824,9 +754,6 @@ const Calendar = () => {
                         openSteps={layers.goals ? sideSteps : []}
                         nextUp={nextUp}
                         nearestGoal={nearestGoal}
-                        showPlanPrompt={showPlanPrompt}
-                        onPlanWeek={openPlanner}
-                        onDismissPrompt={() => { write('calendar_plan_dismissed', weekKey); setPlanDismissed(weekKey); }}
                         onFindTime={(payload) => findTime(payload)}
                         onItemClick={onItemClick}
                     />
@@ -841,12 +768,10 @@ const Calendar = () => {
                     color="slate"
                     lines={[]}
                     actions={[
-                        { label: 'New here', icon: <Plus size={13} />, primary: true, onClick: () => openCreate(addMinutes(startOfDay(dayMenu.day), 9 * 60), addMinutes(startOfDay(dayMenu.day), 10 * 60)) },
                         {
                             label: (model.restByDay.get(dayKey(dayMenu.day)) || []).some(r => r.all_day) ? 'Make it a normal day' : 'Mark as rest day',
-                            icon: <Moon size={13} />, onClick: () => toggleRestDay(dayMenu.day),
+                            icon: <Moon size={13} />, primary: true, onClick: () => toggleRestDay(dayMenu.day),
                         },
-                        { label: 'Open day', icon: <ExternalLink size={13} />, onClick: () => openDay(dayMenu.day), hidden: view === 'day' },
                     ]}
                     onClose={() => setDayMenu(null)}
                 />
@@ -858,14 +783,6 @@ const Calendar = () => {
                 onClose={() => setModal(null)}
                 onSave={saveItem}
                 onDelete={() => deleteEvent(modal.initial.event, modal.initial.occurrence)}
-            />
-            <WeekPlanner
-                isOpen={plannerOpen}
-                onClose={() => setPlannerOpen(false)}
-                lookBack={lookBack}
-                candidates={plannerCandidates}
-                placeAll={placeAll}
-                onApply={applyPlacements}
             />
         </div>
     );

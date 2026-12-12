@@ -132,6 +132,7 @@
     user-select: none;
 }
 .cl-tg-head, .cl-tg-allday { display: grid; grid-template-columns: 56px repeat(var(--cl-days), minmax(0, 1fr)); }
+.cl-tg-head, .cl-tg-allday { padding-right: 10px; } /* same width as the body scrollbar so columns line up */
 .cl-tg-head { border-bottom: 1px solid var(--gl-line); }
 .cl-tg-day {
     position: relative;
@@ -193,8 +194,8 @@
 .cl-load { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 600; color: var(--text-muted); white-space: nowrap; cursor: help; }
 .cl-load-bar { width: 34px; height: 4px; border-radius: 2px; background: var(--gl-track); overflow: hidden; }
 .cl-load-bar span { display: block; height: 100%; background: var(--primary-color); border-radius: 2px; }
-.cl-load.is-over { color: var(--gl-amber); }
-.cl-load.is-over .cl-load-bar span { background: var(--gl-amber); }
+.cl-load.is-over { color: var(--warn); }
+.cl-load.is-over .cl-load-bar span { background: var(--warn); }
 .cl-load-rest { color: var(--text-muted); }
 .cl-fresh { max-width: 100%; font-size: 10.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -245,10 +246,10 @@
 .cl-chip.cl-k-habits, .cl-mitem.cl-k-habits.is-allday { color: color-mix(in srgb, var(--gl-c) 80%, var(--text-color)); }
 .cl-chip.is-done .cl-chip-text { text-decoration: line-through; opacity: 0.7; }
 .cl-chip.cl-k-due { cursor: grab; }
-.cl-chip.is-late { background: var(--gl-amber-soft); color: var(--gl-amber); }
+.cl-chip.is-late { background: var(--warn-soft); color: var(--warn); }
 .cl-chip.cl-k-target { box-shadow: inset 0 0 0 1.5px var(--gl-c); }
 
-.cl-tg-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.cl-tg-scroll { flex: 1; min-height: 0; overflow-y: scroll; }
 .cl-tg-body { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); }
 .cl-tg-hours { position: relative; }
 .cl-tg-hours span {
@@ -291,15 +292,15 @@
 }
 .cl-session {
     position: absolute;
-    right: 3px;
-    width: 7px;
-    border-radius: 4px;
-    background: linear-gradient(180deg, var(--gl-good), color-mix(in srgb, var(--gl-good) 70%, #000));
-    box-shadow: 0 0 0 1.5px var(--card-bg);
-    z-index: 3;
+    left: 2px;
+    right: 2px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--gl-good) 13%, transparent);
+    z-index: 1;
+    pointer-events: auto;
 }
 .cl-tg-legend { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-top: 1px solid var(--gl-line); font-size: 11.5px; color: var(--text-muted); }
-.cl-session-key { width: 7px; height: 14px; border-radius: 4px; background: var(--gl-good); }
+.cl-session-key { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--gl-good) 22%, transparent); }
 .cl-now { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--primary-color); z-index: 1; pointer-events: none; box-shadow: 0 0 0 1px rgba(var(--primary-rgb), 0.18); }
 .cl-now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary-color); box-shadow: 0 0 0 3px var(--card-bg); }
 
@@ -448,7 +449,7 @@
 .cl-mitem::before { content: ''; flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--gl-c); }
 .cl-mitem.is-allday { background: var(--gl-c-soft); }
 .cl-mitem.is-allday::before { display: none; }
-.cl-mitem.is-late { background: var(--gl-amber-soft); color: var(--gl-amber); }
+.cl-mitem.is-late { background: var(--warn-soft); color: var(--warn); }
 .cl-mitem.is-done { opacity: 0.6; text-decoration: line-through; }
 .cl-mitem:hover { filter: brightness(1.15); }
 .cl-mitem-time { flex-shrink: 0; color: var(--text-muted); font-size: 10.5px; }
@@ -472,21 +473,21 @@
 .cl-more-head .tk-icon-btn { width: 24px; height: 24px; }
 .cl-mload { flex: 1; max-width: 50%; height: 3px; border-radius: 2px; background: var(--gl-track); overflow: hidden; margin-left: auto; }
 .cl-mload span { display: block; height: 100%; background: var(--primary-color); }
-.cl-mload.is-over span { background: var(--gl-amber); }
+.cl-mload.is-over span { background: var(--warn); }
 
 /* ---------- Agenda ---------- */
 
-.cl-agenda { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.cl-agenda { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0; padding-right: 4px; }
 .cl-ag-day {
     display: grid;
     grid-template-columns: 150px minmax(0, 1fr);
     gap: 12px;
-    padding: 12px 14px;
-    border-radius: 14px;
-    background: var(--card-bg);
-    border: 1px solid var(--gl-line);
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--gl-line);
 }
-.cl-ag-day.is-today { border-color: rgba(var(--primary-rgb), 0.45); }
+.cl-ag-day:last-child { border-bottom: none; }
+.cl-ag-day.is-today .cl-ag-date strong { color: var(--primary-color); }
+.cl-ag-habits { color: var(--text-muted); }
 .cl-ag-date { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: none; background: none; color: var(--text-color); font: inherit; text-align: left; cursor: pointer; padding: 0; }
 .cl-ag-date strong { font-family: var(--font-heading); font-size: 16px; }
 .cl-ag-date span { font-size: 12px; color: var(--text-muted); }
@@ -509,7 +510,7 @@
 }
 .cl-ag-item:hover { background: var(--gl-hover); }
 .cl-ag-item.is-done .cl-ag-title { text-decoration: line-through; opacity: 0.6; }
-.cl-ag-item.is-late .cl-ag-title { color: var(--gl-amber); }
+.cl-ag-item.is-late .cl-ag-title { color: var(--warn); }
 .cl-ag-time { width: 120px; flex-shrink: 0; font-size: 12px; color: var(--text-muted); }
 .cl-ag-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--gl-c); }
 .cl-ag-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -539,7 +540,7 @@
 .cl-side-sub svg.is-open { transform: rotate(0); }
 .cl-side-sub:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .cl-countdown-ic { vertical-align: -2px; color: var(--primary-color); }
-.cl-side-sub.is-late { color: var(--gl-amber); }
+.cl-side-sub.is-late { color: var(--warn); }
 
 .cl-prompt {
     display: flex;
@@ -567,7 +568,7 @@
     cursor: grab;
 }
 .cl-plan-item:active { cursor: grabbing; }
-.cl-plan-item.is-late { background: var(--gl-amber-soft); }
+.cl-plan-item.is-late { background: var(--warn-soft); }
 .cl-plan-grip { flex-shrink: 0; color: var(--text-muted); opacity: 0.15; transition: opacity 0.12s ease; }
 .cl-plan-item:hover .cl-plan-grip, .cl-plan-item:focus-within .cl-plan-grip { opacity: 0.85; }
 .cl-plan-item { transition: transform 0.12s ease, background 0.12s ease; }
@@ -737,3 +738,50 @@
 }
 .cl-block.cl-k-more:hover { background: rgba(var(--primary-rgb), 0.14); border-color: var(--primary-color); }
 .cl-block.cl-k-more:focus-visible { outline: 2px solid var(--primary-color); }
+
+/* CAL: habits as a small sprout + done/total badge in the day's top right corner */
+.cl-mhabit { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border: none; border-radius: 999px; background: var(--gl-c-soft, rgba(95, 208, 196, 0.16)); color: color-mix(in srgb, var(--gl-c, #5fd0c4) 80%, var(--text-color)); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.cl-mhabit:hover { filter: brightness(1.15); }
+.cl-mhabit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.cl-slot-ghost { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 28px; }
+.cl-slot-hint { font-weight: 600; opacity: 0.75; }
+/* Day/Week header: habits badge in the top-right corner; date and load bar stay centred; the ... menu moves to the top-left. */
+.cl-tg-day .cl-mhabit { position: absolute; top: 6px; right: 6px; margin: 0; }
+.cl-tg-day .cl-tg-daymenu { right: auto; left: 4px; }
+/* Event form: the title is a full box like the other fields, not an underline. */
+.gl-wiz-title.cl-title-box, .gl-wiz-title.cl-title-box:focus, .gl-wiz-title.cl-title-box:focus-visible {
+    box-sizing: border-box; width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 10px;
+    background: var(--card-elevated); font-size: 20px; box-shadow: none; outline: none;
+}
+.gl-wiz-title.cl-title-box:hover { border-color: rgba(var(--primary-rgb), 0.4); }
+.gl-wiz-title.cl-title-box:focus, .gl-wiz-title.cl-title-box:focus-visible { border-color: var(--primary-color); }
+
+/* Grid blocks: soft tint, rounded, no coloured left bar. Tasks start with a small check circle. */
+.cl-block {
+    padding: 5px 9px 4px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--gl-c) 14%, var(--card-bg));
+    border: 1px solid color-mix(in srgb, var(--gl-c) 22%, transparent);
+    box-shadow: none;
+}
+.cl-block:hover { box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.4); background: color-mix(in srgb, var(--gl-c) 20%, var(--card-bg)); }
+.cl-block.cl-k-task { background: color-mix(in srgb, var(--gl-c) 14%, var(--card-bg)); }
+.cl-block.is-tiny { padding: 0 7px; border-radius: 7px; }
+.cl-block.is-narrow { padding-left: 6px; padding-right: 3px; }
+.cl-block-title { font-weight: 600; }
+.cl-block-time { font-size: 11px; color: color-mix(in srgb, var(--gl-c) 55%, var(--text-muted)); }
+.cl-block-check { flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--gl-c) 70%, transparent); display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.cl-block-check.is-on { background: var(--gl-c); border-color: var(--gl-c); }
+.cl-block.is-narrow .cl-block-check { display: none; }
+/* Month cell: task count and habit count side by side in the top-right corner. */
+.cl-mbadges { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.cl-mbadges .cl-mhabit { margin-left: 0; }
+.cl-mtask { --gl-c: var(--primary-color); --gl-c-soft: rgba(var(--primary-rgb), 0.14); }
+
+/* Habit count: a lighter, quieter pill (it is secondary information). */
+.cl-mhabit { height: 18px; padding: 0 6px; gap: 3px; font-size: 10px; font-weight: 600; background: color-mix(in srgb, var(--gl-c, #5fd0c4) 8%, transparent); color: color-mix(in srgb, var(--gl-c, #5fd0c4) 55%, var(--text-muted)); opacity: 0.85; }
+.cl-mhabit:hover { opacity: 1; filter: none; background: color-mix(in srgb, var(--gl-c, #5fd0c4) 14%, transparent); }
+.cl-mhabit svg { opacity: 0.8; }
+.cl-mtask { background: rgba(var(--primary-rgb), 0.08); color: color-mix(in srgb, var(--primary-color) 55%, var(--text-muted)); }
+.cl-select-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; cursor: pointer; font: inherit; }
+.cl-select-btn svg { color: var(--text-muted); flex-shrink: 0; }

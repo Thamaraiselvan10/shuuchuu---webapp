@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { format, parseISO, isValid } from 'date-fns';
-import { Check, GripVertical, ArrowRight, Trash2, Pencil, ChevronLeft, ChevronRight, Flag, RotateCcw, CornerDownLeft } from '../icons';
+import { Check, Plus, GripVertical, ArrowRight, Trash2, Pencil, ChevronLeft, ChevronRight, Flag, RotateCcw, CornerDownLeft } from '../icons';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -8,6 +8,7 @@ import Menu from './Menu';
 import EstimateChip from './EstimateChip';
 import DateTimePicker from '../DateTimePicker';
 import { Avatar, memberById } from './people';
+import StepDetail from './StepDetail';
 
 const TASK_STATUS = { pending: 'To do', progress: 'In progress', completed: 'Done' };
 
@@ -24,7 +25,7 @@ const toInput = (iso) => {
 
 /* ---------- One step ---------- */
 
-const StepRow = ({ step, members, shared, linkedTask, onToggle, onUpdate, onDelete, onSend }) => {
+const StepRow = ({ step, members, shared, linkedTask, onToggle, onUpdate, onDelete, onSend, onOpen }) => {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(step.title);
@@ -48,6 +49,7 @@ const StepRow = ({ step, members, shared, linkedTask, onToggle, onUpdate, onDele
             ref={setNodeRef}
             style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 5 : undefined }}
             className={`gl-step ${done ? 'is-done' : ''} ${isDragging ? 'is-dragging' : ''}`}
+            onClick={(e) => { if (!e.target.closest('button, a, input, select, textarea, .gl-step-grip')) onOpen(step); }}
         >
             <span className="gl-step-grip" {...attributes} {...listeners} title="Drag to reorder" aria-label="Drag to reorder">
                 <GripVertical size={14} />
@@ -61,71 +63,78 @@ const StepRow = ({ step, members, shared, linkedTask, onToggle, onUpdate, onDele
                 <Check size={12} strokeWidth={3} />
             </button>
 
-            {editing ? (
-                <input
-                    className="gl-step-edit"
-                    value={draft}
-                    autoFocus
-                    onChange={(e) => setDraft(e.target.value)}
-                    onBlur={commit}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') commit();
-                        if (e.key === 'Escape') { setDraft(step.title); setEditing(false); }
-                    }}
-                    maxLength={140}
-                    aria-label="Step title"
-                />
-            ) : (
-                <button type="button" className="gl-step-title" onClick={() => setEditing(true)} title="Click to rename">
-                    {step.title}
-                </button>
-            )}
-            {doneBy && <span className="gl-doneby" data-testid="done-by">Done by {doneBy.isMe ? 'you' : doneBy.name}</span>}
-
-            <div className="gl-step-meta">
-                {!done && (
-                    <>
-                        <EstimateChip
-                            value={step.estimate_minutes || 0}
-                            onChange={(m) => onUpdate(step, { estimate_minutes: m })}
+            <div className="gl-step-main">
+                {editing ? (
+                    <div className="tk-comp gl-step-comp">
+                        <input
+                            className="tk-comp-title"
+                            value={draft}
+                            autoFocus
+                            onChange={(e) => setDraft(e.target.value)}
+                            onBlur={commit}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') commit();
+                                if (e.key === 'Escape') { setDraft(step.title); setEditing(false); }
+                            }}
+                            maxLength={140}
+                            aria-label="Step title"
                         />
-                        {/* Date-only value: picked day is stored as that local day at 17:00, read back with parseISO (local). */}
-                        <DateTimePicker
-                            mode="date"
-                            className="gl-mini-date"
-                            value={toInput(step.due_at)}
-                            onChange={(v) => onUpdate(step, { due_at: v ? new Date(`${v}T17:00:00`).toISOString() : null })}
-                            ariaLabel="Due date"
-                            title="Due date"
-                            placeholder="Due"
-                        />
-                    </>
-                )}
-
-                {/* Assignee: on a shared goal a picker over the people in it (NULL = you, '' = nobody); otherwise just you. */}
-                {shared ? (
-                    <select className="gl-assign" aria-label={`Assign "${step.title}"`} value={assignValue} onChange={(e) => assignTo(e.target.value)}>
-                        <option value="__none">Nobody</option>
-                        <option value="__me">{members[0]?.name && members[0].name !== 'You' ? `${members[0].name} (you)` : 'You'}</option>
-                        {partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        {assignee?.left && <option value={assignee.id}>{assignee.name}</option>}
-                    </select>
+                    </div>
                 ) : (
-                    <span className="gl-step-assignee" title={assignee ? `Assigned to ${assignee.isMe ? 'you' : assignee.name}.` : 'Unassigned'}>
-                        <Avatar person={assignee} size={22} title="" />
-                    </span>
+                    <button type="button" className="gl-step-title" onClick={() => onOpen(step)} title="Open step details">
+                        {step.title}
+                    </button>
                 )}
 
-                {step.task_id ? (
-                    <span className={`gl-in-tasks ${linkedTask?.status === 'completed' ? 'is-done' : ''}`} title="This step is in Tasks">
-                        In Tasks{linkedTask ? ` · ${TASK_STATUS[linkedTask.status] || 'To do'}` : ''}
-                    </span>
-                ) : !done ? (
+                <div className="gl-step-meta">
+                    {doneBy && <span className="gl-doneby" data-testid="done-by">Done by {doneBy.isMe ? 'you' : doneBy.name}</span>}
+                    {!done && (
+                        <>
+                            <EstimateChip
+                                value={step.estimate_minutes || 0}
+                                onChange={(m) => onUpdate(step, { estimate_minutes: m })}
+                            />
+                            {/* Date-only value: picked day is stored as that local day at 17:00, read back with parseISO (local). */}
+                            <DateTimePicker
+                                mode="date"
+                                className="gl-mini-date"
+                                value={toInput(step.due_at)}
+                                onChange={(v) => onUpdate(step, { due_at: v ? new Date(`${v}T17:00:00`).toISOString() : null })}
+                                ariaLabel="Due date"
+                                title="Due date"
+                                placeholder="Due"
+                            />
+                        </>
+                    )}
+
+                    {/* Assignee: on a shared goal a picker over the people in it (NULL = you, '' = nobody); otherwise just you. */}
+                    {shared ? (
+                        <select className="gl-assign" aria-label={`Assign "${step.title}"`} value={assignValue} onChange={(e) => assignTo(e.target.value)}>
+                            <option value="__none">Nobody</option>
+                            <option value="__me">{members[0]?.name && members[0].name !== 'You' ? `${members[0].name} (you)` : 'You'}</option>
+                            {partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            {assignee?.left && <option value={assignee.id}>{assignee.name}</option>}
+                        </select>
+                    ) : (
+                        <span className="gl-step-assignee" title={assignee ? `Assigned to ${assignee.isMe ? 'you' : assignee.name}.` : 'Unassigned'}>
+                            <Avatar person={assignee} size={20} title="" />
+                        </span>
+                    )}
+
+                    {step.task_id && (
+                        <span className={`gl-in-tasks ${linkedTask?.status === 'completed' ? 'is-done' : ''}`} title="This step is in Tasks">
+                            In Tasks{linkedTask ? ` · ${TASK_STATUS[linkedTask.status] || 'To do'}` : ''}
+                        </span>
+                    )}
+                </div>
+            </div>
+
+            <div className="gl-step-actions">
+                {!step.task_id && !done && (
                     <button type="button" className="gl-send" onClick={() => onSend(step)} title="Send to Tasks, where you do the work">
                         <ArrowRight size={13} /> Tasks
                     </button>
-                ) : null}
-
+                )}
                 <button type="button" className="tk-icon-btn gl-step-del" onClick={() => onDelete(step)} aria-label={`Delete "${step.title}"`}>
                     <Trash2 size={14} />
                 </button>
@@ -143,6 +152,8 @@ const MilestonePanel = ({
 }) => {
     const [draft, setDraft] = useState('');
     const [mineOnly, setMineOnly] = useState(false);
+    const [adding, setAdding] = useState(false);
+    const [openId, setOpenId] = useState(null);
     const inputRef = useRef(null);
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -243,6 +254,34 @@ const MilestonePanel = ({
                 </p>
             )}
 
+            {/* Same template as the Tasks list: a quiet "+ Add" row on top that opens a box; Enter adds and keeps it open. */}
+            {adding ? (
+                <form className="tk-comp" onSubmit={(e) => { e.preventDefault(); add(); }} aria-label="Add a step">
+                    <input
+                        ref={inputRef}
+                        className="tk-comp-title"
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDraft(''); setAdding(false); } }}
+                        placeholder="Step name. What's the next small action?"
+                        maxLength={140}
+                        aria-label="Step name"
+                        autoFocus
+                    />
+                    <div className="tk-comp-row">
+                        <span className="tk-comp-spacer" />
+                        <button type="button" className="tk-btn tk-btn-ghost" onClick={() => { setDraft(''); setAdding(false); }}>Cancel</button>
+                        <button type="submit" className="tk-comp-add" disabled={!draft.trim()} aria-label="Add step (Enter)" title="Add step (Enter)">
+                            <CornerDownLeft size={15} strokeWidth={2.6} /> Enter
+                        </button>
+                    </div>
+                </form>
+            ) : (
+                <button type="button" className="gl-add-step" onClick={() => setAdding(true)}>
+                    <span className="gl-add-step-plus"><Plus size={14} strokeWidth={3} /></span> Add step
+                </button>
+            )}
+
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={shownSteps.map(s => s.id)} strategy={verticalListSortingStrategy}>
                     <ul className="gl-steps">
@@ -257,25 +296,26 @@ const MilestonePanel = ({
                                 onUpdate={onUpdateStep}
                                 onDelete={onDeleteStep}
                                 onSend={onSendStep}
+                                onOpen={(st) => setOpenId(st.id)}
                             />
                         ))}
                     </ul>
                 </SortableContext>
             </DndContext>
 
-            <div className="gl-step-add">
-                <span className="gl-step-add-plus">+</span>
-                <input
-                    ref={inputRef}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
-                    placeholder="Add a step, press Enter"
-                    maxLength={140}
-                    aria-label="New step"
+            {openId && (
+                <StepDetail
+                    step={steps.find(s => s.id === openId)}
+                    members={members}
+                    shared={shared}
+                    linkedTask={(() => { const st = steps.find(s => s.id === openId); return st?.task_id ? tasksById[st.task_id] : null; })()}
+                    onClose={() => setOpenId(null)}
+                    onUpdate={onUpdateStep}
+                    onToggle={onToggleStep}
+                    onDelete={onDeleteStep}
+                    onSend={onSendStep}
                 />
-                {draft.trim() && <CornerDownLeft size={14} className="gl-step-add-enter" aria-hidden="true" />}
-            </div>
+            )}
         </section>
     );
 };

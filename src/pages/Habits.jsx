@@ -11,7 +11,7 @@ import { useBuddies, partnersOf } from '../components/grove/useBuddies';
 import { social } from '../platform';
 import HabitRow from '../components/habits/HabitRow';
 import HabitBuilder from '../components/habits/HabitBuilder';
-import { HabitIdeasRow, HabitIdeaReader } from '../components/habits/HabitIdeas';
+import { HabitIdeaReader } from '../components/habits/HabitIdeas';
 import { TIME_OF_DAY, dayKey, milestoneFor, scheduleLabel, scheduleOf, strugglingHabits } from '../utils/habitInsights';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
@@ -59,7 +59,7 @@ const Ring = ({ done, total }) => {
     const c = 2 * Math.PI * r;
     const p = total ? done / total : 0;
     return (
-        <svg className="hb-ring" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+        <svg className="hb-ring" width="22" height="22" viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r={r} className="hb-ring-track" />
             <circle cx="32" cy="32" r={r} className="hb-ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - p)} />
         </svg>
@@ -230,10 +230,18 @@ const Habits = () => {
 
     return (
         <div className="gl-page hb-page">
-            <div className="gl-scroll">
+            <div className="gl-scroll hb-frame">
                 <header className="tk-header">
                     <div>
-                        <h1 className="tk-title">Habits</h1>
+                        <div className="hb-titlerow">
+                            <h1 className="tk-title">Habits</h1>
+                            {!loading && countable.length > 0 && (
+                                <span className={`hb-pill ${doneCount === countable.length ? 'is-all' : ''}`} title="Today">
+                                    <Ring done={doneCount} total={countable.length} />
+                                    {doneCount === countable.length ? `All ${countable.length} done` : `${doneCount} of ${countable.length} done today`}
+                                </span>
+                            )}
+                        </div>
                         <p className="tk-date">{freshStartLine()}</p>
                     </div>
                     <div className="hb-head-actions">
@@ -243,14 +251,6 @@ const Habits = () => {
                         </button>
                     </div>
                 </header>
-
-                {!loading && (
-                    <HabitIdeasRow
-                        collapsed={ideasPref ?? habits.length >= 3}
-                        onToggle={() => setIdeasPref(!(ideasPref ?? habits.length >= 3))}
-                        onOpen={openIntro}
-                    />
-                )}
 
                 {!loading && habits.length === 0 && paused.length === 0 ? (
                     <div className="gl-empty">
@@ -264,21 +264,6 @@ const Habits = () => {
                     </div>
                 ) : (
                     <>
-                        <section className="hb-today-card">
-                            <Ring done={doneCount} total={countable.length} />
-                            <div className="hb-today-text">
-                                <span className="tk-eyebrow">Today</span>
-                                <strong>
-                                    {countable.length === 0 ? 'Nothing due today. Enjoy the rest.'
-                                        : doneCount === countable.length ? `All ${countable.length} done. That's who you are now.`
-                                            : `${doneCount} of ${countable.length} done`}
-                                </strong>
-                                {countable.length > 0 && doneCount < countable.length && (
-                                    <span className="hb-today-sub">{countable.length - doneCount === 1 ? 'One to go. Even the two-minute version counts.' : 'Start with the easiest one.'}</span>
-                                )}
-                            </div>
-                        </section>
-
                         {showWelcome && (
                             <div className="hb-card hb-welcome" role="status">
                                 <div>

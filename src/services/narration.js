@@ -11,6 +11,9 @@ import { narration } from '../data/narration';
 const base = () => (import.meta.env?.BASE_URL || './');
 const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 
+/** URL of a rendered file in public/narration/ (also used by the habit stories). */
+export const clipUrl = (file) => `${base()}narration/${file}`;
+
 let audio = null;
 let token = 0;
 

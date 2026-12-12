@@ -90,10 +90,10 @@ const CrateBeat = ({ beat, opened }) => {
             <div className={`mo-crate is-back ${opened ? 'is-open' : ''}`} aria-hidden="true">
                 <i className="mo-crate-glow" />
                 <i className="mo-crate-inner" />
+                <i className="mo-crate-lid"><b /></i>
             </div>
             <div className={`mo-crate is-fore ${opened ? 'is-open' : ''}`} aria-hidden="true">
                 <i className="mo-crate-front"><b /><b /><b className="mo-crate-latch" /></i>
-                <i className="mo-crate-lid"><b /></i>
             </div>
         </div>
     );

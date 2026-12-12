@@ -14,17 +14,40 @@ const minutesOf = (d) => d.getHours() * 60 + d.getMinutes();
 
 /** Card ids, in their default order. The keys match settings.dashboardWidgets. */
 export const CARDS = [
-    { id: 'tasks', label: "Today's three" },
+    { id: 'tasks', label: "What matters today" },
     { id: 'habits', label: 'Habits due today' },
     { id: 'dailyProgress', label: 'Focus progress' },
     { id: 'goals', label: 'Goal next steps' },
     { id: 'dailyArticle', label: 'Wellness' },
     { id: 'notes', label: 'Quick capture and notes' },
 ];
-export const DEFAULT_ORDER = CARDS.map(c => c.id);
+export const DEFAULT_ORDER = ['tasks', 'habits', 'goals', 'dailyArticle', 'notes', 'dailyProgress'];
+/** DASH-3: two independent columns. Right = what you do (and Wellness); left = the Now card, then capture and progress. */
+export const SIDE_CARDS = ['tasks', 'habits', 'goals', 'dailyArticle'];
+const OLD_DEFAULT_ORDERS = [
+    ['tasks', 'habits', 'dailyProgress', 'goals', 'dailyArticle', 'notes'],
+    ['tasks', 'habits', 'goals', 'notes', 'dailyProgress', 'dailyArticle'],
+].map(o => o.join());
+
+/**
+ * DASH-2: layouts in one click. `show` = cards on the page; `open` = cards that start unfolded.
+ * Everything not in `show` is hidden. Order is always the default order (what matters first).
+ */
+export const PRESETS = [
+    { id: 'essentials', label: 'Essentials', hint: 'Today\'s three and habits only', show: ['tasks', 'habits'], open: ['tasks', 'habits'] },
+    { id: 'balanced', label: 'Balanced', hint: 'Plus focus progress and goals, folded', show: ['tasks', 'habits', 'dailyProgress', 'goals'], open: ['tasks', 'habits', 'dailyProgress'] },
+    { id: 'everything', label: 'Everything', hint: 'All cards', show: DEFAULT_ORDER, open: ['tasks', 'habits', 'dailyProgress', 'notes'] },
+];
+export const presetSettings = (preset) => ({
+    dashboardOrder: [...DEFAULT_ORDER],
+    dashboardWidgets: Object.fromEntries(DEFAULT_ORDER.map(id => [id, preset.show.includes(id)])),
+    dashboardCollapsed: Object.fromEntries(DEFAULT_ORDER.map(id => [id, !preset.open.includes(id)])),
+});
 
 /** Saved order, with unknown ids dropped and new cards appended. */
 export const normalizeOrder = (saved) => {
+    // Someone who never reordered gets the new default (what matters first).
+    if (Array.isArray(saved) && OLD_DEFAULT_ORDERS.includes(saved.join())) return [...DEFAULT_ORDER];
     const known = new Set(DEFAULT_ORDER);
     const list = (Array.isArray(saved) ? saved : []).filter((id, i, a) => known.has(id) && a.indexOf(id) === i);
     return [...list, ...DEFAULT_ORDER.filter(id => !list.includes(id))];

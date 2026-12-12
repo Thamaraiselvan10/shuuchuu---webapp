@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Play, Pause, Check, ChevronRight } from '../icons';
+import { X, Play, Pause, Check, ChevronRight, Volume2, VolumeX } from '../icons';
 import { practiceSeconds } from '../../data/practices';
 import { play as playSound } from '../../services/sound';
 import { Emoji } from '../icons/Emoji';
+import { playClip, clipUrl, pause as pauseClip, resume as resumeClip, stop as stopClip } from '../../services/narration';
+import { practiceNarration } from '../../data/practiceNarration';
+
+// WELL-9: the human voice (pre-rendered Kokoro, same as the Wellness articles) says what to do, step by step.
+const VOICE_KEY = 'wellness_practice_voice';
+const readVoice = () => { try { return localStorage.getItem(VOICE_KEY) !== '0'; } catch { return true; } };
+const urlOf = (entry, text) => (entry && text != null && entry[1] === String(text).length ? clipUrl(entry[0]) : null);
+const GRATITUDE_PROMPT = "What's one good thing from today? Take a moment, then write it down.";
 
 /*
  * Full-screen guided practice. Breath: animated circle through timed phases.
@@ -20,6 +28,10 @@ const PracticePlayer = ({ practice: p, onClose, onDone, sound = true, canSaveGra
     const [line, setLine] = useState('');
     const [saveToDiary, setSaveToDiary] = useState(true);
     const startedAt = useRef(Date.now());
+    const clips = practiceNarration.clips?.[p.id] || null;
+    const [voiceOn, setVoiceOn] = useState(readVoice);
+    const introUrl = clips ? urlOf(clips.intro, `${p.say || p.title}. ${p.why} Let's begin.`) : null;
+    const [intro, setIntro] = useState(() => Boolean(introUrl) && readVoice());
 
     // Timeline of timed segments.
     const segments = p.type === 'breath'
@@ -29,7 +41,7 @@ const PracticePlayer = ({ practice: p, onClose, onDone, sound = true, canSaveGra
     useEffect(() => { if (segments.length) setLeft(segments[0].s); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        if (!running || done || !segments.length) return undefined;
+        if (!running || done || intro || !segments.length) return undefined;
         const t = setInterval(() => {
             setLeft(l => {
                 if (l > 1) return l - 1;
@@ -41,7 +53,39 @@ const PracticePlayer = ({ practice: p, onClose, onDone, sound = true, canSaveGra
             });
         }, 1000);
         return () => clearInterval(t);
-    }, [running, done, idx]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [running, done, idx, intro]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Voice: the intro first, then one line (or short cue) as each step or breath phase begins, then a closing line.
+    useEffect(() => {
+        if (!intro) return;
+        if (!voiceOn || !introUrl) { setIntro(false); return; }
+        playClip(introUrl, { onEnd: () => setIntro(false), onError: () => setIntro(false) });
+    }, [intro, voiceOn]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (intro || done || !voiceOn || !clips) return;
+        let url = null;
+        if (p.type === 'breath') {
+            const k = idx % p.phases.length;
+            const seg0 = segments[idx];
+            url = seg0?.cycle === 1 ? urlOf(clips.seg?.[k], p.phases[k].label) : urlOf(clips.cue?.[k], p.phases[k].cue);
+        } else if (p.type === 'steps' || p.type === 'paced') url = urlOf(clips.seg?.[idx], p.steps[idx]?.text);
+        else if (p.type === 'gratitude') url = urlOf(clips.seg?.[0], GRATITUDE_PROMPT);
+        if (url) playClip(url, {});
+    }, [idx, intro, done, voiceOn]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => {
+        if (!done || !voiceOn) return;
+        const end = practiceNarration.end;
+        const url = end ? urlOf(end, 'Nicely done. Notice how you feel now, even if it is only a little different.') : null;
+        if (url) playClip(url, {});
+    }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { if (running) resumeClip(); else pauseClip(); }, [running]);
+    useEffect(() => () => stopClip(), []);
+    const toggleVoice = () => {
+        const next = !voiceOn;
+        setVoiceOn(next);
+        try { localStorage.setItem(VOICE_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+        if (!next) stopClip();
+    };
 
     useEffect(() => {
         const onKey = (e) => { if (e.key === 'Escape') onClose(); if (e.key === ' ' && segments.length && !done) { e.preventDefault(); setRunning(r => !r); } };
@@ -57,10 +101,22 @@ const PracticePlayer = ({ practice: p, onClose, onDone, sound = true, canSaveGra
     return (
         <div className={`wl-player gl-c-${p.color}`} role="dialog" aria-label={p.title}>
             <button type="button" className="wl-player-close tk-icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+            {clips && (
+                <button type="button" className="wl-player-voice tk-icon-btn" onClick={toggleVoice} aria-pressed={voiceOn} title={voiceOn ? 'Turn the voice off' : 'Turn the voice on'} aria-label={voiceOn ? 'Turn the voice off' : 'Turn the voice on'}>
+                    {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+                </button>
+            )}
             <div className="wl-player-body">
                 <span className="wl-player-kicker"><Emoji e={p.emoji} /> {p.title}</span>
 
-                {done ? (
+                {intro && !done ? (
+                    <div className="wl-intro">
+                        <span className="wl-intro-pulse" aria-hidden="true" />
+                        <p className="wl-phase">Get comfortable.</p>
+                        <p className="wl-sub">Listen for a moment, then we begin.</p>
+                        <button type="button" className="tk-btn tk-btn-ghost" onClick={() => { stopClip(); setIntro(false); }}>Skip</button>
+                    </div>
+                ) : done ? (
                     <div className="wl-done">
                         <span className="wl-done-icon"><Check size={30} strokeWidth={3} /></span>
                         <h2>Nicely done.</h2>

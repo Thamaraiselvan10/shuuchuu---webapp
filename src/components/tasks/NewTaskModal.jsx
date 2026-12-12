@@ -54,8 +54,10 @@ const NewTaskModal = ({ isOpen, onClose, categories, initialCategory, initialToT
     useEffect(() => {
         if (!isOpen) return;
         const names = categories.map((c) => c.name);
+        // TASK-12: no category is fine, the task goes to the Inbox.
         if (initialCategory && names.includes(initialCategory)) setCategory(initialCategory);
-        else if (!names.includes(category)) setCategory(names[0] || '');
+        else if (!initialCategory) setCategory('');
+        else if (category && !names.includes(category)) setCategory('');
     }, [isOpen, initialCategory, categories]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const chooseDue = (key) => {
@@ -65,7 +67,7 @@ const NewTaskModal = ({ isOpen, onClose, categories, initialCategory, initialToT
         else setDueValue(toLocalInputValue(defaultDueFor(key)));
     };
 
-    const canSave = title.trim().length > 0 && category && !saving;
+    const canSave = title.trim().length > 0 && !saving;
 
     const save = async () => {
         if (!canSave) {
@@ -132,7 +134,7 @@ const NewTaskModal = ({ isOpen, onClose, categories, initialCategory, initialToT
 
                 <div className="tk-field">
                     <div className="tk-field-label">Category</div>
-                    <CategoryChooser categories={categories} value={category} onChange={setCategory} onNew={onNewCategory} />
+                    <CategoryChooser categories={categories} value={category} onChange={setCategory} onNew={onNewCategory} allowInbox />
 
                 </div>
 

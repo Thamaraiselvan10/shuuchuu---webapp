@@ -14,7 +14,7 @@
     --gl-amber: #f0b44c;
     --gl-amber-soft: rgba(240, 180, 76, 0.13);
     --gl-danger: var(--danger);
-    --gl-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 34px -20px rgba(0, 0, 0, 0.7);
+    --gl-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 28px -20px rgba(0, 0, 0, 0.4);
     --gl-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -28,7 +28,7 @@
     --gl-amber: #a4680f;
     --gl-amber-soft: rgba(217, 150, 40, 0.14);
     --gl-danger: var(--danger);
-    --gl-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 14px 34px -22px rgba(16, 24, 40, 0.22);
+    --gl-shadow: 0 1px 2px rgba(16, 24, 40, 0.025), 0 10px 28px -20px rgba(16, 24, 40, 0.10);
 }
 
 /* Goal colors: identity at a glance. */
@@ -217,7 +217,7 @@
 }
 button.gl-horizon { cursor: pointer; }
 .gl-horizon.tone-soon { background: var(--gl-c-soft); color: var(--gl-c); }
-.gl-horizon.tone-late { background: var(--gl-amber-soft); color: var(--gl-amber); }
+.gl-horizon.tone-late { background: var(--warn-soft); color: var(--warn); }
 .gl-horizon.tone-done { background: var(--gl-good-soft); color: var(--gl-good); }
 
 /* Segmented milestone track */
@@ -405,7 +405,7 @@ button.gl-horizon { cursor: pointer; }
 .gl-next-title { font-size: 13px; font-weight: 600; color: var(--text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gl-next.is-empty { color: var(--text-muted); font-size: 12.5px; border-style: dashed; background: transparent; }
 
-.gl-quiet { font-size: 12px; color: var(--gl-amber); }
+.gl-quiet { font-size: 12px; color: var(--warn); }
 
 .gl-card-foot {
     display: flex;
@@ -502,7 +502,7 @@ button.gl-horizon { cursor: pointer; }
     min-width: 8px;
 }
 .gl-tl-bar.is-open { background: linear-gradient(90deg, var(--gl-c), transparent); opacity: 0.7; }
-.gl-tl-bar.is-late { box-shadow: 0 0 0 2px var(--gl-amber-soft); }
+.gl-tl-bar.is-late { box-shadow: 0 0 0 2px var(--warn-soft); }
 .gl-tl-ms {
     position: absolute;
     top: 50%;
@@ -1111,7 +1111,7 @@ button.dtp-trigger.gl-date { min-height: 30px; height: 30px; }
 .gl-prog-list dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; color: var(--text-color); }
 .gl-pace { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
 .gl-pace.tone-good strong { color: var(--gl-good); }
-.gl-pace.tone-warn strong { color: var(--gl-amber); }
+.gl-pace.tone-warn strong { color: var(--warn); }
 
 /* Side: supporting habits */
 .gl-habits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1310,7 +1310,7 @@ button.dtp-trigger.gl-date { min-height: 30px; height: 30px; }
 }
 .gl-share-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .gl-banner-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
-.gl-banner.gl-ended { background: var(--gl-amber-soft); }
+.gl-banner.gl-ended { background: var(--warn-soft); }
 .gl-assign {
     max-width: 130px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--gl-line-strong);
     background: var(--card-bg); color: var(--text-color); font: inherit; font-size: 12px; font-weight: 600;
@@ -1318,3 +1318,307 @@ button.dtp-trigger.gl-date { min-height: 30px; height: 30px; }
 .gl-doneby { font-size: 11.5px; font-weight: 700; color: var(--gl-good); white-space: nowrap; }
 .gl-mine { margin-left: auto; }
 .gl-log-who { font-weight: 700; }
+
+/* Minimal tabs, same look as Tasks: plain words, a quiet count, a thin underline on the open one. */
+.gl-toolbar { align-items: flex-end; border-bottom: 1px solid var(--gl-line-strong, var(--gl-line)); gap: 14px; }
+.gl-toolbar-right { padding-bottom: 6px; }
+.gl-tabs { gap: 22px; }
+.gl-tab { position: relative; height: 38px; padding: 0 2px; gap: 7px; border-radius: 0; font-size: 14px; font-weight: 600; background: none; }
+.gl-tab:hover { background: none; color: var(--text-color); }
+.gl-tab.is-on { background: none; box-shadow: none; color: var(--text-color); }
+.gl-tab.is-on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--primary-color); }
+.gl-tab:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.gl-tab .tk-pill { min-width: 0; height: auto; padding: 0; background: none; border: none; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.gl-tab.is-on .tk-pill { color: var(--primary-color); }
+
+/* ---------- Milestone map: a winding road with pins ---------- */
+.gl-jp {
+    background-color: var(--card-bg);
+    background-image:
+        radial-gradient(70% 120% at 12% 0%, var(--gl-c-soft), transparent 70%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='220' viewBox='0 0 520 220' fill='none' stroke='%238a93a6' stroke-opacity='0.16' stroke-width='1.2'%3E%3Cpath d='M-10 150 C80 100 160 190 260 140 S430 70 540 120'/%3E%3Cpath d='M-10 176 C90 130 170 214 262 168 S432 100 540 148'/%3E%3Cpath d='M-10 124 C70 74 150 164 258 112 S428 44 540 94'/%3E%3Cpath d='M40 -10 C70 40 130 30 160 70 S230 110 250 -10'/%3E%3Cpath d='M330 230 C350 190 400 200 430 170 S500 150 530 210'/%3E%3C/svg%3E");
+    background-size: auto, 520px 220px;
+}
+.gl-jp-list { padding: 22px 12px 18px; }
+.gl-jp-item { flex: 1 0 170px; max-width: 240px; }
+.gl-jp-item::after { display: none; }
+.gl-jp-item.is-low .gl-jp-node { margin-top: 44px; }
+
+/* the road to the next pin */
+.gl-jp-road { position: absolute; z-index: 0; left: 50%; top: 32px; width: 100%; height: 44px; overflow: visible; pointer-events: none; }
+.gl-jp-item.is-low .gl-jp-road { top: 32px; }
+.gl-jp-item:last-child .gl-jp-road { display: none; }
+.gl-jp-road path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.gl-jp-road-bed { stroke: color-mix(in srgb, var(--text-muted) 22%, transparent); stroke-width: 9; }
+.gl-jp-road-line { stroke: var(--card-bg); stroke-width: 2; stroke-dasharray: 2 7; }
+.gl-jp-item.is-done .gl-jp-road-bed { stroke: color-mix(in srgb, var(--gl-c) 55%, transparent); }
+.gl-jp-item.is-done .gl-jp-road-line { stroke: #fff; stroke-opacity: 0.85; }
+
+/* pins instead of circles */
+.gl-jp-node { z-index: 1; }
+.gl-jp-dot {
+    width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    border-width: 2.5px; margin-bottom: 6px; position: relative;
+    box-shadow: 0 6px 12px -6px rgba(0, 0, 0, 0.35);
+}
+.gl-jp-dot::after { /* shadow on the ground under the tip */
+    content: ''; position: absolute; left: -9px; bottom: -9px; width: 12px; height: 4px; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.18); filter: blur(1.5px); transform: rotate(45deg);
+}
+.gl-jp-pin-in { display: inline-flex; align-items: center; justify-content: center; transform: rotate(45deg); }
+.gl-jp-item.is-current .gl-jp-dot { box-shadow: 0 0 0 6px var(--gl-c-soft), 0 6px 12px -6px rgba(0, 0, 0, 0.35); animation: gl-here-pin 2.4s ease-in-out infinite; }
+@keyframes gl-here-pin { 50% { box-shadow: 0 0 0 11px transparent, 0 6px 12px -6px rgba(0, 0, 0, 0.35); } }
+.gl-jp-add .gl-jp-dot { border-radius: 50%; transform: none; box-shadow: none; }
+.gl-jp-add .gl-jp-dot::after { display: none; }
+.gl-jp-add .gl-jp-pin-in { transform: none; }
+.gl-jp-node:hover, .gl-jp-node.is-selected { background: color-mix(in srgb, var(--gl-c) 10%, transparent); }
+@media (prefers-reduced-motion: reduce) { .gl-jp-item.is-current .gl-jp-dot { animation: none; } }
+.gl-jp-list { position: relative; }
+.gl-jp-start-item { flex: 0 0 96px; max-width: 96px; }
+.gl-jp-start { cursor: default; padding-top: 4px; }
+.gl-jp-start:hover { background: transparent; }
+.gl-jp-flag { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-top: 3px; background: var(--gl-c); color: #fff; z-index: 1; }
+.gl-jp-start .gl-jp-title { color: var(--text-muted); font-weight: 600; }
+
+/* the vehicle: rides the road to wherever your milestones and steps have got you */
+.gl-jp-veh {
+    position: absolute; z-index: 3; list-style: none; width: 56px; margin: -34px 0 0 -28px; display: block; pointer-events: none;
+    filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.25));
+    transition: left 0.9s var(--gl-ease, ease), top 0.9s var(--gl-ease, ease);
+}
+.gl-jp-vehbtn {
+    position: absolute; z-index: 4; top: 8px; right: 10px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+    border: 1px solid var(--gl-line); border-radius: 999px; background: color-mix(in srgb, var(--card-bg) 80%, transparent);
+    color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.gl-jp-vehbtn:hover { color: var(--gl-c); border-color: var(--gl-c); }
+@media (prefers-reduced-motion: reduce) { .gl-jp-veh { transition: none; } }
+
+/* ---------- Goal header: progress inside the cover card; calmer scrim so the cover shows ---------- */
+.gl-hero-scrim {
+    background:
+        linear-gradient(90deg, color-mix(in srgb, var(--card-bg) 80%, transparent) 0%, color-mix(in srgb, var(--card-bg) 46%, transparent) 48%, color-mix(in srgb, var(--card-bg) 6%, transparent) 100%),
+        linear-gradient(0deg, color-mix(in srgb, var(--card-bg) 55%, transparent), transparent 60%);
+}
+.gl-hero.has-cover > .gl-cover-art > svg, .gl-hero.has-cover > .gl-cover-art > img { filter: saturate(1.35) contrast(1.05); }
+.gl-hero.has-cover { min-height: 0; flex-wrap: wrap; }
+.gl-hero-prog { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; max-width: 520px; }
+.gl-hero-prog-top { display: flex; align-items: baseline; gap: 10px; }
+.gl-hero-prog-top strong { font-family: var(--font-heading); font-size: 30px; font-weight: 700; line-height: 1; color: var(--text-color); }
+.gl-hero-prog-top span { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.gl-hero-prog-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-hero-tag { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--card-bg) 70%, transparent); border: 1px solid var(--gl-line); font-size: 12px; font-weight: 600; color: var(--text-muted); backdrop-filter: blur(6px); }
+
+/* Boxed fields instead of underlines */
+.gl-wiz-title, .gl-wiz-title:focus, .gl-wiz-title:focus-visible {
+    padding: 9px 14px; border: 1px solid var(--gl-line-strong); border-radius: 12px; background: var(--card-elevated, var(--card-bg)); box-shadow: none; outline: none;
+}
+.gl-wiz-title:focus, .gl-wiz-title:focus-visible { border-color: var(--gl-c, var(--primary-color)); }
+.gl-hero-why-edit, .gl-hero-why-edit:focus, .gl-hero-why-edit:focus-visible {
+    padding: 7px 12px; border: 1px solid var(--gl-c); border-radius: 10px; background: color-mix(in srgb, var(--card-bg) 85%, transparent); font-style: normal; box-shadow: none; outline: none;
+}
+.gl-step-add { border-style: solid; border-color: var(--gl-line-strong); border-radius: 12px; background: var(--card-elevated, var(--card-bg)); }
+
+/* Progress sits in the cover card's bottom-right corner: glanceable, secondary to the title. */
+.gl-hero.has-cover { min-height: 190px; }
+.gl-hero.has-cover .gl-hero-prog {
+    position: absolute; right: 22px; bottom: 18px; margin: 0; width: 250px; max-width: calc(100% - 44px);
+    align-items: flex-end; text-align: right; gap: 6px;
+}
+.gl-hero-prog-top { justify-content: flex-end; flex-wrap: wrap; row-gap: 2px; }
+.gl-hero-prog-top strong { font-size: 26px; }
+.gl-hero-prog-top span { font-size: 12px; }
+.gl-hero-prog .gl-bar { width: 100%; height: 6px; background: color-mix(in srgb, var(--card-bg) 55%, transparent); }
+.gl-hero-prog-tags { justify-content: flex-end; }
+.gl-hero-tag { font-size: 11.5px; padding: 2px 9px; }
+@media (max-width: 760px) {
+    .gl-hero.has-cover .gl-hero-prog { position: static; width: 100%; max-width: none; align-items: stretch; text-align: left; flex-basis: 100%; }
+    .gl-hero-prog-top, .gl-hero-prog-tags { justify-content: flex-start; }
+}
+
+/* ---------- Vehicle animation (CSS only, off for reduced motion) ---------- */
+.gl-vehicle { display: inline-block; line-height: 0; vertical-align: middle; }
+.gl-vehicle svg { width: 100%; height: auto; display: block; overflow: visible; }
+.gl-vehicle .gl-veh-spin { animation: gl-spin 1.1s linear infinite; }
+.gl-vehicle.is-bike .gl-veh-spin { animation-duration: 1.4s; }
+.gl-vehicle .gl-veh-pedal { animation: gl-spin 1.4s linear infinite; }
+.gl-vehicle .gl-veh-bob { animation: gl-bob 0.7s ease-in-out infinite; }
+.gl-vehicle.is-rocket .gl-veh-bob, .gl-vehicle.is-plane .gl-veh-pitch { animation-duration: 2.6s; }
+.gl-vehicle .gl-veh-pitch { animation: gl-pitch 2.8s ease-in-out infinite; }
+.gl-vehicle .gl-veh-prop { animation: gl-prop 0.12s linear infinite; }
+.gl-vehicle .gl-veh-flame { animation: gl-flame 0.16s ease-in-out infinite alternate; }
+.gl-vehicle .gl-veh-leg-a, .gl-vehicle .gl-veh-arm-b { animation: gl-swing 0.8s ease-in-out infinite alternate; }
+.gl-vehicle .gl-veh-leg-b, .gl-vehicle .gl-veh-arm-a { animation: gl-swing 0.8s ease-in-out infinite alternate-reverse; }
+@keyframes gl-spin { to { transform: rotate(360deg); } }
+@keyframes gl-bob { 50% { transform: translateY(-1.2px); } }
+@keyframes gl-pitch { 0%, 100% { transform: rotate(-3deg) translateY(0); } 50% { transform: rotate(2deg) translateY(-2px); } }
+@keyframes gl-prop { 50% { transform: scaleY(0.55); } }
+@keyframes gl-flame { from { transform: scale(0.8, 0.9); } to { transform: scale(1.15, 1.05); } }
+@keyframes gl-swing { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+@media (prefers-reduced-motion: reduce) { .gl-vehicle * { animation: none !important; } }
+.gl-jp-vehbtn { padding: 0 10px 0 6px; height: 34px; }
+
+/* ---------- Compact goal screen: header and map stay small so the milestone steps have room ---------- */
+.gl-jp-item.is-low .gl-jp-node { margin-top: 30px; }
+.gl-jp-road { height: 30px; }
+.gl-jp-list { padding: 12px 12px 8px; }
+.gl-jp-node { padding: 2px 8px 6px; gap: 3px; }
+.gl-jp-meta { font-size: 11px; }
+.gl-jp-here { margin-top: 0; padding: 1px 7px; }
+.gl-hero.has-cover { min-height: 140px; padding: 16px 20px 14px; gap: 14px; }
+.gl-hero-emoji { width: 52px; height: 52px; font-size: 28px; border-radius: 15px; }
+.gl-hero-title { font-size: 24px; }
+.gl-hero-meta { margin-top: 2px; }
+.gl-hero.has-cover .gl-hero-prog { bottom: 14px; right: 20px; }
+.gl-hero-prog-top strong { font-size: 22px; }
+.gl-scroll { gap: 14px; }
+.gl-jp-vehbtn { top: 4px; height: 30px; }
+
+/* ---------- Steps look like task rows: round check, bold title, soft tags underneath, actions on the right ---------- */
+.gl-steps { gap: 2px; }
+.gl-step { align-items: flex-start; gap: 12px; min-height: 0; padding: 9px 8px; border-bottom: none; border-radius: 10px; background: transparent; }
+.gl-step:hover { background: var(--gl-hover); }
+.gl-step .gl-check { width: 22px; height: 22px; margin-top: 1px; border-width: 2px; border-color: var(--gl-line-strong); }
+.gl-step-grip { margin-top: 3px; }
+.gl-step-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.gl-step-title { flex: none; padding: 0; font-size: 14px; font-weight: 600; width: 100%; }
+.gl-step-edit, .gl-step-edit:focus, .gl-step-edit:focus-visible {
+    flex: none; width: 100%; padding: 5px 10px; border: 1px solid var(--gl-c); border-bottom-width: 1px; border-radius: 8px; background: var(--card-elevated, var(--card-bg)); box-shadow: none; outline: none;
+}
+.gl-step-meta { flex-wrap: wrap; flex-shrink: 1; gap: 6px; min-height: 20px; }
+.gl-step-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; opacity: 0; transition: opacity 0.15s ease; }
+.gl-step:hover .gl-step-actions, .gl-step:focus-within .gl-step-actions { opacity: 1; }
+.gl-step .gl-send { height: 28px; padding: 0 11px; border-radius: 999px; }
+.gl-step-del { opacity: 1; }
+.gl-step.is-done .gl-check { background: var(--gl-good); border-color: var(--gl-good); color: #fff; }
+.gl-step .gl-mini-select, .gl-step button.dtp-trigger.gl-mini-date { height: 22px; min-height: 22px; border-radius: 999px; padding: 0 9px; font-size: 11.5px; }
+.gl-step .gl-in-tasks { height: 22px; border-radius: 999px; }
+
+/* ---------- Same template as the Tasks list ---------- */
+.gl-add-step { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; height: 36px; padding: 0 10px 0 6px; border: none; border-radius: 10px; background: none; color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.gl-add-step-plus { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--primary-color); color: #fff; }
+.gl-add-step:hover { color: var(--primary-color); background: var(--gl-hover); }
+.gl-add-step:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.gl-step-add, .gl-step-add:focus-within { margin-bottom: 4px; padding: 4px 6px 4px 12px; gap: 8px; border-style: solid; border-color: var(--primary-color); }
+.gl-step-add input { font-size: 14px; }
+
+.gl-steps { gap: 0; }
+.gl-step { border-radius: 10px; padding: 10px 6px; }
+.gl-step + .gl-step { border-top: 1px solid color-mix(in srgb, var(--border-color) 60%, transparent); }
+.gl-step .gl-check { width: 24px; height: 24px; margin-top: 0; border-color: var(--gl-line-strong); }
+.gl-step-title { font-size: 15px; font-weight: 600; }
+.gl-step-meta { gap: 6px; margin-top: 2px; }
+/* the tags are grey pills like the task tags */
+.gl-step .gl-mini-select, .gl-step button.dtp-trigger.gl-mini-date, .gl-step .gl-in-tasks, .gl-step .gl-doneby {
+    height: 20px; min-height: 20px; padding: 0 8px; border: none; border-radius: 6px; background: var(--gl-track); color: var(--text-muted);
+    font-size: 11.5px; font-weight: 500;
+}
+.gl-step .gl-mini-select.has-value, .gl-step button.dtp-trigger.gl-mini-date.has-value { background: var(--gl-track); color: var(--text-muted); }
+.gl-step .gl-in-tasks.is-done { background: var(--gl-good-soft); color: var(--gl-good); }
+.gl-step:not(:hover) .gl-mini-select:not(.has-value):not([aria-expanded="true"]):not(:focus-visible),
+.gl-step:not(:hover) button.dtp-trigger.gl-mini-date:not(.has-value):not([aria-expanded="true"]):not(:focus-visible) { display: none; }
+.gl-step .gl-send { background: var(--gl-c-soft); }
+
+/* ---------- Map fixes: one continuous measured road, no grey boxes behind pins ---------- */
+.gl-jp-road { display: none; }
+.gl-jp-roadli { position: absolute; left: 0; top: 0; z-index: 0; list-style: none; pointer-events: none; }
+.gl-jp-roadli svg { display: block; overflow: visible; }
+.gl-jp-roadli path { fill: none; stroke-linecap: round; }
+.gl-jp-roadli .gl-jp-road-bed { stroke: color-mix(in srgb, var(--text-muted) 24%, transparent); stroke-width: 12; }
+.gl-jp-roadli .gl-jp-road-bed.is-done { stroke: color-mix(in srgb, var(--gl-c) 55%, transparent); }
+.gl-jp-roadli .gl-jp-road-line { stroke: var(--card-bg); stroke-width: 2; stroke-dasharray: 2 8; }
+.gl-jp-roadli .gl-jp-road-line.is-done { stroke: #fff; stroke-opacity: 0.85; }
+.gl-jp-node, .gl-jp-node:hover, .gl-jp-node.is-selected, .gl-jp-start:hover { background: transparent; }
+.gl-jp-node { border-radius: 10px; }
+.gl-jp-node:hover .gl-jp-title, .gl-jp-node.is-selected .gl-jp-title { color: var(--gl-c); }
+.gl-jp-node.is-selected .gl-jp-title { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.gl-jp-node.is-selected .gl-jp-dot { box-shadow: 0 0 0 4px var(--gl-c-soft), 0 6px 12px -6px rgba(0, 0, 0, 0.35); }
+.gl-jp-node:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+/* Step inputs reuse the Tasks composer card (tk-comp); renaming a step is the same card with only the field. */
+.gl-step-comp { padding: 6px 12px; gap: 0; box-shadow: none; }
+.gl-step-comp .tk-comp-title { font-size: 15px; }
+.gl-step-add { display: none; }
+.gl-step { cursor: pointer; }
+.gl-scroll.gl-detail { padding-top: 8px; padding-bottom: 40px; }
+
+/* Add-step box: one compact line (field, Cancel, Enter) instead of a tall card. */
+.gl-ms .tk-comp:not(.gl-step-comp) { flex-direction: row; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 12px; box-shadow: none; margin-bottom: 4px; }
+.gl-ms .tk-comp:not(.gl-step-comp) .tk-comp-title { flex: 1; min-width: 0; width: auto; padding: 6px 0; font-size: 14px; }
+.gl-ms .tk-comp:not(.gl-step-comp) .tk-comp-row { flex-wrap: nowrap; gap: 4px; flex-shrink: 0; }
+.gl-ms .tk-comp:not(.gl-step-comp) .tk-comp-spacer { display: none; }
+.gl-ms .tk-comp:not(.gl-step-comp) .tk-btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.gl-ms .tk-comp:not(.gl-step-comp) .tk-comp-add { height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+
+/* ---------- Minimal "This week" strip: no card, one quiet line, then plain rows ---------- */
+.gl-momentum { display: flex; flex-direction: column; gap: 10px; padding: 0; border: none; background: none; box-shadow: none; border-radius: 0; }
+.gl-momentum-stat { flex-direction: row; align-items: baseline; gap: 10px; }
+.gl-momentum-stat .tk-eyebrow { display: none; }
+.gl-momentum-stat strong { font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--text-muted); }
+.gl-momentum-next .tk-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-muted); }
+.gl-momentum-next { gap: 2px; }
+.gl-next-chips { display: flex; flex-direction: column; gap: 0; }
+.gl-next-chip { gap: 12px; padding: 7px 4px; border-radius: 8px; background: none; }
+.gl-next-chip + .gl-next-chip { border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent); }
+.gl-next-chip:hover { background: var(--gl-hover); }
+.gl-next-chip .gl-check { width: 20px; height: 20px; }
+.gl-next-chip-text { flex-direction: row; align-items: baseline; gap: 10px; flex: 1; }
+.gl-next-chip-title { font-size: 14px; font-weight: 600; }
+.gl-next-chip-goal { font-size: 12px; flex-shrink: 0; }
+
+/* Goal cards: flat (no shadow). On hover the border takes the goal's colour, the cover slowly zooms and the icon tile pops. */
+.gl-card, .gl-card:hover, .gl-card:focus-visible { box-shadow: none; }
+.gl-card:hover { transform: none; border-color: var(--gl-c); }
+.gl-card:focus-visible { outline: 2px solid var(--gl-c); outline-offset: 2px; }
+.gl-card-band .gl-cover-art > svg, .gl-card-band .gl-cover-art > img { transition: transform 0.7s var(--gl-ease, ease); transform-origin: 50% 60%; }
+.gl-card:hover .gl-card-band .gl-cover-art > svg, .gl-card:hover .gl-card-band .gl-cover-art > img { transform: scale(1.08); }
+.gl-card-emoji { transition: transform 0.3s var(--gl-ease, ease); }
+.gl-card:hover .gl-card-emoji { transform: translateY(-2px) scale(1.08); }
+@media (prefers-reduced-motion: reduce) {
+    .gl-card-band .gl-cover-art > svg, .gl-card-band .gl-cover-art > img, .gl-card-emoji { transition: none; }
+    .gl-card:hover .gl-card-band .gl-cover-art > svg, .gl-card:hover .gl-card-band .gl-cover-art > img, .gl-card:hover .gl-card-emoji { transform: none; }
+}
+
+/* What the vehicle says when it reaches a milestone */
+.gl-jp-list { padding-top: 40px; }
+.gl-jp-bubble {
+    position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); z-index: 5;
+    width: max-content; max-width: 220px; padding: 6px 11px; border-radius: 12px; white-space: normal; text-align: center;
+    background: var(--card-elevated, var(--card-bg)); color: var(--text-color); border: 1px solid var(--gl-line-strong);
+    box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.4); font-size: 12px; font-weight: 600; line-height: 1.35;
+    animation: gl-bubble 0.35s var(--gl-ease, ease) both;
+}
+.gl-jp-bubble::after {
+    content: ''; position: absolute; left: 50%; top: 100%; width: 9px; height: 9px; margin: -5px 0 0 -4.5px; transform: rotate(45deg);
+    background: inherit; border-right: 1px solid var(--gl-line-strong); border-bottom: 1px solid var(--gl-line-strong);
+}
+@keyframes gl-bubble { from { opacity: 0; transform: translate(-50%, 6px) scale(0.92); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .gl-jp-bubble { animation: none; } }
+
+/* Goal card (minimal): slim cover strip, then icon + title, one clear progress line, the next step, a quiet footer */
+.gl-card-band { height: 44px; padding: 0; }
+.gl-card-band .gl-cover-art { border-radius: 17px 17px 0 0; }
+.gl-card-body { gap: 12px; padding: 16px 20px 14px; }
+.gl-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.gl-card-head .gl-card-emoji { flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; font-size: 21px; transform: none; box-shadow: none; }
+.gl-card:hover .gl-card-head .gl-card-emoji { transform: scale(1.06); }
+.gl-card-head .gl-card-title { margin: 0; font-size: 17px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gl-card-why { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; font-size: 13px; line-height: 1.5; }
+.gl-gp { display: flex; flex-direction: column; gap: 6px; }
+.gl-gp-bar { height: 8px; border-radius: 4px; background: var(--gl-track); overflow: hidden; }
+.gl-gp-bar > span { display: block; height: 100%; min-width: 0; border-radius: 4px; background: var(--gl-c); transition: width 0.5s var(--gl-ease, ease); }
+.gl-gp-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.gl-gp-row strong { color: var(--text-color); font-size: 13px; font-weight: 800; }
+.gl-nx { display: flex; align-items: center; gap: 10px; min-height: 34px; padding-top: 12px; border-top: 1px solid var(--gl-line); }
+.gl-nx-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.gl-nx-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gl-c); }
+.gl-nx-title { font-size: 13.5px; font-weight: 600; color: var(--text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-nx.is-empty { color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.gl-card-foot { border-top: none; padding: 0 20px 16px; }
+.gl-card-foot .gl-horizon { padding: 0; background: none; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.gl-card-foot .gl-horizon.tone-warn, .gl-card-foot .gl-horizon.tone-soon { color: var(--warn); }
+
+/* This-week strip: left-aligned, as tall as its content and no taller */
+.gl-momentum { flex: 0 0 auto; align-self: stretch; min-height: 0; height: auto; align-items: stretch; }
+.gl-momentum-stat { justify-content: flex-start; align-items: baseline; text-align: left; }
+.gl-momentum-next { align-items: stretch; }

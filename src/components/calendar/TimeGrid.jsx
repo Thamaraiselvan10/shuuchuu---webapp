@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format, isToday, addMinutes, startOfDay, differenceInMinutes } from 'date-fns';
 import { Check, Repeat, Moon } from '../icons';
 import ItemGlyph from './ItemGlyph';
+import SproutIcon from '../SproutIcon';
 import MorePopover from './MorePopover';
 import { SNAP, atMinutes, dayKey, fmtDuration, fmtHour, fmtRange, fmtTime, hmToMinutes, layoutDay, minutesOfDay, snap } from '../../utils/calendarInsights';
 import { Emoji } from '../icons/Emoji';
@@ -257,6 +258,10 @@ const TimeGrid = ({
     const nowMin = minutesOfDay(now);
     const hours = Array.from({ length: 24 }, (_, h) => h);
 
+    // Real all-day things only: events, goal targets and milestone dates. Due tasks and habits are not in this lane.
+    const LANE_KINDS = ['event', 'target', 'milestone'];
+    const laneItems = (d) => (allDayByDay.get(dayKey(d)) || []).filter((i) => LANE_KINDS.includes(i.kind));
+
     return (
         <div className="cl-tg" style={{ '--cl-days': days.length }}>
             {/* Header: dates, load, all-day lane */}
@@ -287,28 +292,39 @@ const TimeGrid = ({
                                     {fmtDuration(load.planned)}/{fmtDuration(load.available)}
                                 </span>
                             )}
+                            {(() => {
+                                const habit = (allDayByDay.get(k) || []).find((i) => i.kind === 'habits');
+                                return habit ? (
+                                    <button type="button" className="cl-mhabit" onClick={(e) => onItemClick(habit, e.currentTarget.getBoundingClientRect())} title={habit.tooltip} aria-label={habit.tooltip}>
+                                        <SproutIcon size={11} /> {habit.short}
+                                    </button>
+                                ) : null;
+                            })()}
                             {(holiday || fresh) && <span className="cl-fresh" title={holiday || fresh}>{holiday ? <><Emoji e="🎉" /> {holiday}</> : <><Emoji e="✨" /> {fresh}</>}</span>}
                         </div>
                     );
                 })}
             </div>
-            <div className="cl-tg-allday">
-                <div className="cl-tg-gutter cl-tg-allday-label">all day</div>
-                {days.map(d => {
-                    const list = allDayByDay.get(dayKey(d)) || [];
-                    const hidden = list.length > ALLDAY_SHOWN + 1 ? list.slice(ALLDAY_SHOWN) : [];
-                    return (
-                        <div key={dayKey(d)} className={`cl-tg-allday-cell ${isToday(d) ? 'is-today' : ''} ${isWeekend(d) ? 'is-weekend' : ''}`}>
-                            {(hidden.length ? list.slice(0, ALLDAY_SHOWN) : list).map(it => <AllDayChip key={it.id} item={it} onClick={onItemClick} />)}
-                            {hidden.length > 0 && (
-                                <button type="button" className="cl-chip cl-chip-more" onClick={(e) => setMore({ rect: e.currentTarget.getBoundingClientRect(), title: format(d, 'EEE, MMM d'), items: hidden })}>
-                                    +{hidden.length} more
-                                </button>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
+            {/* All-day lane: only when a day really has an all-day event or a goal date. No permanent empty row. */}
+            {days.some((d) => laneItems(d).length > 0) && (
+                <div className="cl-tg-allday">
+                    <div className="cl-tg-gutter cl-tg-allday-label">all day</div>
+                    {days.map(d => {
+                        const list = laneItems(d);
+                        const hidden = list.length > ALLDAY_SHOWN + 1 ? list.slice(ALLDAY_SHOWN) : [];
+                        return (
+                            <div key={dayKey(d)} className={`cl-tg-allday-cell ${isToday(d) ? 'is-today' : ''} ${isWeekend(d) ? 'is-weekend' : ''}`}>
+                                {(hidden.length ? list.slice(0, ALLDAY_SHOWN) : list).map(it => <AllDayChip key={it.id} item={it} onClick={onItemClick} />)}
+                                {hidden.length > 0 && (
+                                    <button type="button" className="cl-chip cl-chip-more" onClick={(e) => setMore({ rect: e.currentTarget.getBoundingClientRect(), title: format(d, 'EEE, MMM d'), items: hidden })}>
+                                        +{hidden.length} more
+                                    </button>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
 
             {/* Scrolling hours */}
             <div className="cl-tg-scroll" ref={scrollRef} onScroll={onGridScroll} /* WEB-MOBILE: sideways scroll sync */>
@@ -348,15 +364,6 @@ const TimeGrid = ({
                                         >
                                             <Moon size={12} /> {r.label || 'Rest'}
                                         </button>
-                                    ))}
-                                    {/* focus sessions: actual time, a thin bar on the right edge */}
-                                    {(sessionsByDay.get(k) || []).map(s => (
-                                        <span
-                                            key={s.id}
-                                            className="cl-session"
-                                            style={{ top: minutesOfDay(s.start) * PX_PER_MIN, height: Math.max(14, s.minutes * PX_PER_MIN) }}
-                                            title={`Focused ${fmtDuration(s.minutes)}${s.task_title ? ` on ${s.task_title}` : ''} · ${fmtTime(s.start)}`}
-                                        />
                                     ))}
                                     {laidOut[dayIdx].map(it => {
                                         if (it.kind === 'more') {
@@ -408,7 +415,6 @@ const TimeGrid = ({
                                                 title={`${it.title} · ${fmtRange(it.start, it.end)}`}
                                             >
                                                 <span className="cl-block-title">
-                                                    {it.done && <Check size={11} strokeWidth={3} />}
                                                     {it.emoji && <span aria-hidden="true"><Emoji e={it.emoji} /></span>}
                                                     <span className="cl-block-name">{it.title}</span>
                                                     {it.recurring && <Repeat size={10} className="cl-block-rep" />}
@@ -423,7 +429,7 @@ const TimeGrid = ({
                                     {isToday(d) && <span className="cl-now" style={{ top: nowMin * PX_PER_MIN }} title={`Now, ${fmtTime(now)}`} />}
                                     {hover && !drag && hover.dayIdx === dayIdx && (
                                         <span className="cl-slot-ghost" style={{ top: hover.startMin * PX_PER_MIN, height: 30 * PX_PER_MIN - 2 }}>
-                                            + {fmtTime(atMinutes(d, hover.startMin))}
+                                            + {fmtTime(atMinutes(d, hover.startMin))}<span className="cl-slot-hint"> · Add task or event</span>
                                         </span>
                                     )}
                                 </div>
@@ -462,11 +468,6 @@ const TimeGrid = ({
                 </div>
             </div>
             {more && <MorePopover rect={more.rect} title={more.title} items={more.items} onItemClick={onItemClick} onClose={() => setMore(null)} />}
-            {days.some(d => (sessionsByDay.get(dayKey(d)) || []).length > 0) && (
-                <div className="cl-tg-legend">
-                    <span className="cl-session-key" aria-hidden="true" /> Green bars show the time you actually focused (sessions of 5 minutes or more)
-                </div>
-            )}
         </div>
     );
 };

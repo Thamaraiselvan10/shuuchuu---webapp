@@ -21,9 +21,6 @@ const PlanItem = ({ payload, title, meta, color, emoji, late, minutes, onFindTim
             <span className="cl-plan-title">{emoji ? <><Emoji e={emoji} />{' '}</> : null}{title}</span>
             <span className="cl-plan-meta">{meta}{minutes ? ` · ${fmtDuration(minutes)}` : ''}</span>
         </span>
-        <button type="button" className="cl-find" onClick={() => onFindTime(payload)} title="Find a time: the next free slot that fits">
-            <Wand2 size={13} /> Find a time
-        </button>
     </li>
 );
 
@@ -55,23 +52,11 @@ const Section = ({ title, count, children, defaultOpen = true }) => {
 };
 
 /**
- * Right panel: Plan your week prompt, Next up, and To plan
+ * Right panel: Next up and To plan
  * (needs a new date, open tasks, goal steps), each draggable onto the grid.
  */
-const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, showPlanPrompt, onPlanWeek, onDismissPrompt, onFindTime, onItemClick }) => (
+const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, onFindTime, onItemClick }) => (
     <aside className="cl-side">
-        {showPlanPrompt && (
-            <div className="cl-prompt">
-                <div className="cl-prompt-head">
-                    <CalendarCheck size={16} />
-                    <strong>Plan your week</strong>
-                    <button type="button" className="tk-icon-btn" onClick={onDismissPrompt} aria-label="Not this week"><X size={14} /></button>
-                </div>
-                <p>Pick up to 3 big things and give them a time first. Small stuff fits around them.</p>
-                <button type="button" className="tk-btn tk-btn-primary" onClick={onPlanWeek}>Start (2 min)</button>
-            </div>
-        )}
-
         <Section title="Next up" count={nextUp.length}>
             <ul className="cl-next">
                 {nextUp.length === 0 ? (
@@ -97,7 +82,7 @@ const SidePanel = ({ lateTasks, openTasks, openSteps, nextUp, nearestGoal, showP
         </Section>
 
         <Section title="To plan" count={lateTasks.length + openTasks.length + openSteps.length}>
-            <p className="cl-side-hint">Drag onto a time, or let Find a time pick the next free slot.</p>
+            <p className="cl-side-hint">Find a time in the calendar: drag a task onto a free slot.</p>
             {lateTasks.length > 0 && (
                 <Sub title="Needs a new date" count={lateTasks.length} late>
                     <ul className="cl-plan">

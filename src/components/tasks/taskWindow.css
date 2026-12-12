@@ -382,9 +382,9 @@
     font-weight: 500;
     white-space: nowrap;
 }
-.tw-meta.due-past { background: var(--tk-amber-soft); color: var(--tk-amber); font-weight: 600; }
+.tw-meta.due-past { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
 .tw-meta.due-soon { background: var(--tk-coral-soft); color: var(--tk-coral); font-weight: 600; }
-.due-text-past { color: var(--tk-amber); font-weight: 600; }
+.due-text-past { color: var(--warn); font-weight: 600; }
 .due-text-soon { color: var(--tk-coral); font-weight: 600; }
 
 .tw-prio {
@@ -714,3 +714,6 @@
 @media (prefers-reduced-motion: reduce) {
     .tw, .tw * { animation: none !important; transition: none !important; }
 }
+
+/* TASK-18: no coloured priority line before a task in windows and boards (the priority chip says it) */
+.tw-list-row::before, .tw-card::before, .tw-bcard::before { display: none !important; }

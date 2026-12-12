@@ -166,7 +166,7 @@
 .pf-mascots-drawn button { padding: 5px; box-sizing: border-box; }
 .pf-value-add { display: flex; align-items: center; gap: 6px; }
 .pf-value-add .gl-input { flex: 1; }
-.pf-error { margin: 0; font-size: 12.5px; color: var(--gl-amber); }
+.pf-error { margin: 0; font-size: 12.5px; color: var(--warn); }
 
 /* ---------- Responsive + motion ---------- */
 

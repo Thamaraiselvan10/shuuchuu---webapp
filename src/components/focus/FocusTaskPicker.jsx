@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Hourglass, Clock, Target, Check } from '../icons';
+import { Search, Hourglass, Clock, Target, Check, Flag } from '../icons';
 import Modal from '../Modal';
 import { describeDue, formatMinutes, isCompleted, isInTodayFocus, sortFocusTasks } from '../../utils/taskInsights';
 
@@ -33,6 +33,7 @@ const FocusTaskPicker = ({ isOpen, onClose, tasks, selectedId, onPick }) => {
                 <span className="fx-pick-main">
                     <span className="fx-pick-title">{task.title}</span>
                     <span className="fx-pick-meta">
+                        <span className={`fx-pri p${Number(task.priority) || 0}`}><Flag size={11} strokeWidth={2.5} /> {['Low', 'Medium', 'High'][Number(task.priority) || 0] || 'Low'}</span>
                         {task.category && <span>{task.category}</span>}
                         {est > 0 && <span><Hourglass size={11} /> {formatMinutes(est)}</span>}
                         {due && <span className={`due-${due.tone}`}><Clock size={11} /> {due.text}</span>}

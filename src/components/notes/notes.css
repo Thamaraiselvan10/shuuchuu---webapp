@@ -94,7 +94,7 @@
     cursor: pointer;
 }
 .nt-hotkey-btn.is-listening { border-color: var(--primary-color); color: var(--primary-color); }
-.nt-hotkey-msg { font-size: 11.5px; color: var(--gl-amber); line-height: 1.4; }
+.nt-hotkey-msg { font-size: 11.5px; color: var(--warn); line-height: 1.4; }
 .nt-voice {
     display: inline-flex;
     align-items: center;

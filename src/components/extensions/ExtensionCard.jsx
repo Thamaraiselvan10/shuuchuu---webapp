@@ -1,33 +1,32 @@
 import React from 'react';
 import { Check, ChevronRight } from '../icons';
 
-/** One extension on a shelf. The only action is the private "I'd use this" toggle (EXT-1). */
+/**
+ * One extension on a shelf (EXT-1, redesigned minimal): icon, name, one promise, where it plugs in as a single quiet line.
+ * The whole card opens the detail sheet (features, preview). The only action is the private "I'd use this" toggle.
+ */
 const ExtensionCard = ({ ext, interested, onToggle, onOpen }) => {
     const Icon = ext.icon;
     return (
-        <li className={`ex-card ${interested ? 'is-interested' : ''}`}>
-            <div className="ex-card-top">
+        <li
+            className={`ex-card ${interested ? 'is-interested' : ''}`}
+            onClick={(e) => { if (!e.target.closest('button')) onOpen(ext); }}
+        >
+            <div className="ex-card-head">
                 <span className="ex-icon" aria-hidden="true"><Icon size={20} /></span>
-                <span className="ex-badge">Coming soon</span>
+                <span className="ex-card-title">
+                    <h3 className="ex-name">{ext.name}</h3>
+                    <span className="ex-soon">Coming soon</span>
+                </span>
             </div>
-            <h3 className="ex-name">{ext.name}</h3>
             <p className="ex-promise">{ext.promise}</p>
-
-            <div className="ex-plugs" aria-label="Plugs into">
-                <span className="ex-plugs-label">Plugs into</span>
-                {ext.plugsInto.map(p => <span key={p} className="ex-chip">{p}</span>)}
-            </div>
-
-            <ul className="ex-features">
-                {ext.features.map(f => <li key={f}>{f}</li>)}
-            </ul>
-
+            <p className="ex-where">Works with {ext.plugsInto.join(', ')}</p>
             <div className="ex-card-foot">
                 <button type="button" role="switch" aria-checked={interested} className={`ex-use ${interested ? 'is-on' : ''}`} onClick={() => onToggle(ext.id)}>
-                    <span className="ex-use-box" aria-hidden="true">{interested && <Check size={12} strokeWidth={3} />}</span>
+                    {interested ? <Check size={13} strokeWidth={3} /> : null}
                     I'd use this
                 </button>
-                <button type="button" className="ex-see" onClick={() => onOpen(ext)}>See what it adds <ChevronRight size={14} /></button>
+                <button type="button" className="ex-see" onClick={() => onOpen(ext)}>Details <ChevronRight size={14} /></button>
             </div>
         </li>
     );

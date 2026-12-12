@@ -81,8 +81,9 @@ const describeFor = (mode, d) => (mode === 'date' ? format(d, 'EEE, MMM d, yyyy'
 
 const DateTimePicker = ({
     value, onChange: onChangeOut, ariaLabel = 'Due date and time', placeholder = 'Pick a date', autoOpen = false,
-    className = '', title, mode = 'datetime',
+    className = '', title, mode = 'datetime', compact = false, clearLabel = 'No date',
 }) => {
+    const [showMonth, setShowMonth] = useState(false); // compact: the month grid hides behind "Pick a date"
     const uid = useId();
     const onChange = (v) => onChangeOut(v ? fromInternal(mode, v) : '');
     const selected = parseValue(toInternal(mode, value));
@@ -181,6 +182,7 @@ const DateTimePicker = ({
     const weekdayLabels = weeks.slice(0, 7).map((d) => format(d, 'EEEEEE'));
 
     const chips = useMemo(() => {
+        if (compact && mode === 'datetime') return [9 * 60, 12 * 60, 15 * 60, 18 * 60, 20 * 60]; // sensible day times, not "the next half hours from now"
         const now = new Date();
         const base = Math.round(minutesOf(mode === 'time' && selected ? selected : now) / 30) * 30;
         const out = [];
@@ -233,19 +235,20 @@ const DateTimePicker = ({
                 onKeyDown={onPopKey}
             >
                 {mode !== 'time' && <div className="dtp-shortcuts">
-                    {shortcuts().map((s) => (
+                    {shortcuts().filter((s) => !(compact && s.key === 'today' && selected && isSameDay(selected, s.date))).map((s) => (
                         <button key={s.key} type="button" className={`dtp-chip ${selected && isSameDay(selected, s.date) && minutesOf(selected) === minutesOf(s.date) ? 'is-on' : ''}`}
                             onClick={() => { emit(s.date); setCursor(s.date); }}>{s.label}</button>
                     ))}
-                    {mode === 'datetime' && <button type="button" className={`dtp-chip is-quiet ${selected ? '' : 'is-on'}`} onClick={() => { onChange(''); }}>No date</button>}
+                    {mode === 'datetime' && <button type="button" className={`dtp-chip is-quiet ${selected ? '' : 'is-on'}`} onClick={() => { onChange(''); }}>{clearLabel}</button>}
+                    {compact && <button type="button" className={`dtp-chip is-quiet ${showMonth ? 'is-on' : ''}`} aria-expanded={showMonth} onClick={() => setShowMonth((v) => !v)}>Pick a date</button>}
                 </div>}
 
-                {mode !== 'time' && <div className="dtp-month">
+                {mode !== 'time' && (!compact || showMonth) && <div className="dtp-month">
                     <button type="button" className="dtp-nav" aria-label="Previous month" onClick={() => setCursor(addMonths(cursor, -1))}><ChevronLeft size={16} /></button>
                     <span className="dtp-month-name" aria-live="polite">{format(cursor, 'MMMM yyyy')}</span>
                     <button type="button" className="dtp-nav" aria-label="Next month" onClick={() => setCursor(addMonths(cursor, 1))}><ChevronRight size={16} /></button>
                 </div>}
-                {mode !== 'time' && <div className="dtp-grid" role="grid" aria-label={format(cursor, 'MMMM yyyy')} ref={gridRef} onKeyDown={onGridKey}>
+                {mode !== 'time' && (!compact || showMonth) && <div className="dtp-grid" role="grid" aria-label={format(cursor, 'MMMM yyyy')} ref={gridRef} onKeyDown={onGridKey}>
                     {weekdayLabels.map((w, i) => <span key={i} className="dtp-dow" aria-hidden="true">{w}</span>)}
                     {weeks.map((d) => {
                         const isSel = selected && isSameDay(d, selected);
@@ -286,7 +289,7 @@ const DateTimePicker = ({
 
                 <div className="dtp-foot">
                     <span className="dtp-summary">{summary}</span>
-                    {mode === 'datetime' && <button type="button" className="dtp-link" onClick={() => { onChange(''); close(); }}>Clear</button>}
+                    {mode === 'datetime' && !compact && <button type="button" className="dtp-link" onClick={() => { onChange(''); close(); }}>Clear</button>}
                     <button type="button" className="dtp-done" onClick={() => { commitTyped(); close(); }}>Done</button>
                 </div>
             </div>

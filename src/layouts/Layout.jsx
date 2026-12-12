@@ -11,7 +11,7 @@ import { useOnboardingOpen } from '../hooks/useOnboardingOpen';
 import { useSyncBridge } from '../hooks/useSyncBridge';
 import { useSocialBridge } from '../hooks/useSocialBridge';
 import { play as playSound, musicPlay, musicPause, musicStop, musicSetVolume } from '../services/sound';
-import { resolveTrack, userTracks, nextUserTrack, trackRef } from '../utils/focusMusic';
+import { resolveTrack, userTracks, nextUserTrack, trackRef, rollShuffle, SHUFFLE_ID } from '../utils/focusMusic';
 
 import { differenceInMinutes } from 'date-fns';
 
@@ -184,10 +184,6 @@ const Layout = () => {
         setSystemNotifications(prev => [newNotif, ...prev]);
     };
 
-    // Appreciation Message State
-    const [showAppreciation, setShowAppreciation] = useState(false);
-    const [appreciationMessage, setAppreciationMessage] = useState('');
-    const lastMilestone = useRef(0);
     const { duration } = useTimerContext(); // Ensure duration is available
 
     // Session end (FOCUS-4). The card is the overlay below (or the inline card on /focus).
@@ -234,48 +230,17 @@ const Layout = () => {
         });
     }, [mode]);
 
-    // Marquee Trigger Logic (Every 5 minutes)
-    useEffect(() => {
-        if (mode === 'running') {
-            const totalSeconds = (duration || 25) * 60;
-            const elapsedSeconds = totalSeconds - timeLeft;
-
-            const currentMinutes = Math.floor(elapsedSeconds / 60);
-
-            // Trigger every 5 minutes
-            if (currentMinutes > 0 && currentMinutes % 5 === 0 && currentMinutes > lastMilestone.current) {
-                const msgs = [
-                    `${currentMinutes} minutes of focus! Keep it up!`,
-                    `You're doing great! ${currentMinutes} minutes in!`,
-                    `Stay focused! ${currentMinutes} minutes passed.`,
-                    `Excellent work! ${currentMinutes} minutes focused.`
-                ];
-                const randomMsg = msgs[Math.floor(Math.random() * msgs.length)];
-
-                setAppreciationMessage(randomMsg);
-                setShowAppreciation(true);
-                lastMilestone.current = currentMinutes;
-
-                setTimeout(() => {
-                    setShowAppreciation(false);
-                }, 5000);
-            }
-        } else {
-            // Reset if mode is not running, if desired, or keep track
-        }
-
-        // Reset if new session (elapsed near 0)
-        const totalSeconds = (duration || 25) * 60;
-        if ((totalSeconds - timeLeft) < 10) {
-            lastMilestone.current = 0;
-        }
-
-    }, [timeLeft, mode, duration]);
+    // FOCUS-15: the "Stay focused! 5 minutes passed" pill that popped up every 5 minutes is gone (calm, no interruptions mid-session).
 
     // Focus music (FOCUS-9): the player lives in services/sound.js (built-in soundscapes and the user's MP3s).
     // Only this Layout (main window) drives it; the mini and capture windows never mount it.
     const { isMusicEnabled, currentTrack, playlist, musicVolume } = settings;
-    const track = useMemo(() => resolveTrack(currentTrack, playlist), [currentTrack?.id, playlist]);
+    // FOCUS-14: with Shuffle lo-fi beats, a new beat is rolled whenever the timer is not running, so each session (and each Pomodoro phase) differs.
+    const [shuffleN, setShuffleN] = useState(0);
+    useEffect(() => {
+        if (currentTrack?.id === SHUFFLE_ID && (mode === 'setup' || mode === 'completed')) { rollShuffle(); setShuffleN((n) => n + 1); }
+    }, [mode, currentTrack?.id]);
+    const track = useMemo(() => resolveTrack(currentTrack, playlist), [currentTrack?.id, playlist, shuffleN]);
     const playlistRef = useRef(playlist);
     playlistRef.current = playlist;
 
@@ -363,8 +328,6 @@ const Layout = () => {
                 <Header
                     scrolled={scrolled}
                     isRescueMode={isRescueMode}
-                    showAppreciation={showAppreciation}
-                    appreciationMessage={appreciationMessage}
                     onOpenDrawer={() => setDrawerOpen(true)}
                     sessionChip={mode === 'completed' && lastSession && endView === 'folded' && !onFocusPage
                         ? { label: (lastSession.type || 'focus') === 'focus' ? 'Session done' : 'Break over', onOpen: () => setEndView('open') }

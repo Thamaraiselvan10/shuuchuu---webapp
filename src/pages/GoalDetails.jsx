@@ -24,8 +24,10 @@ import { AvatarStack, faceOf, useGoalMembers, useSharedGoal } from '../component
 import InviteSheet from '../components/grove/InviteSheet';
 import { useGrove } from '../context/GroveContext';
 import { social } from '../platform';
-import { colorOf, currentMilestoneIndex, goalProgress, goalStatus, horizonOf, paceForecast } from '../utils/goalInsights';
+import { colorOf, currentMilestoneIndex, goalProgress, goalStatus, gradientCopy, horizonOf, paceForecast } from '../utils/goalInsights';
+import { format as fmtDate } from 'date-fns';
 import { play as playSound } from '../services/sound';
+import { readPref, writePref } from '../services/syncedStore';
 import '../components/tasks/tasks.css';
 import '../components/goals/goals.css';
 import { Emoji } from '../components/icons/Emoji';
@@ -71,6 +73,7 @@ const GoalDetails = () => {
     const [editOpen, setEditOpen] = useState(false);
     const [coverOpen, setCoverOpen] = useState(false);
     const [msModal, setMsModal] = useState({ open: false, data: null });
+    const [vehicles, setVehicles] = useState(() => readPref('goal_vehicles', {}));
     const [finishing, setFinishing] = useState(null);
     const [note, setNote] = useState('');
     const [whyEditing, setWhyEditing] = useState(false);
@@ -408,11 +411,7 @@ const GoalDetails = () => {
 
     return (
         <div className={`gl-page gl-c-${colorOf(goal)}`}>
-            <div className="gl-scroll">
-                <button type="button" className="gl-back" onClick={() => navigate('/goals')}>
-                    <ArrowLeft size={15} /> Goals &amp; Projects
-                </button>
-
+            <div className="gl-scroll gl-detail">
                 <header className={`gl-hero has-cover is-${status}`}>
                     <GoalCover goal={goal} />
                     <div className="gl-hero-scrim" aria-hidden="true" />
@@ -450,13 +449,26 @@ const GoalDetails = () => {
                             <button type="button" className={`gl-horizon tone-${horizon.tone}`} onClick={() => setEditOpen(true)} title="Change the target date">
                                 {horizon.text}
                             </button>
-                            <AvatarStack people={members} size={26} />
+                            {sharedOn && <AvatarStack people={members} size={26} />}
                         </div>
+
                     </div>
                     <div className="gl-hero-actions">
                         <button type="button" className="tk-btn tk-btn-ghost" onClick={() => setCoverOpen(true)} aria-label="Change cover" title="Change cover"><ImageIcon size={14} /> Cover</button>
                         <button type="button" className="tk-btn tk-btn-ghost" onClick={() => setEditOpen(true)}><Pencil size={14} /> Edit</button>
                         <Menu items={goalMenu} label="Goal actions" />
+                    </div>
+                    <div className="gl-hero-prog">
+                        <div className="gl-hero-prog-top">
+                            <strong>{achieved ? 100 : Math.round(progress * 100)}%</strong>
+                            <span>{gradientCopy(milestonesDone, phases.length)}</span>
+                        </div>
+                        <div className="gl-bar" aria-hidden="true"><span style={{ width: `${achieved ? 100 : Math.round(progress * 100)}%` }} /></div>
+                        <div className="gl-hero-prog-tags">
+                            <span className="gl-hero-tag">Milestones {milestonesDone} / {phases.length}</span>
+                            <span className="gl-hero-tag">Steps {steps.filter(x => x.done).length} / {steps.length}</span>
+                            {!achieved && pace && <span className="gl-hero-tag">At this pace: {fmtDate(pace.eta, 'MMM d, yyyy')}</span>}
+                        </div>
                     </div>
                 </header>
 
@@ -485,6 +497,8 @@ const GoalDetails = () => {
                         selectedId={selectedId}
                         onSelect={setSelectedId}
                         onAdd={() => setMsModal({ open: true, data: null })}
+                        vehicle={vehicles[goal.id] || 'car'}
+                        onVehicle={(v) => { const next = { ...vehicles, [goal.id]: v }; setVehicles(next); writePref('goal_vehicles', next, {}); }}
                     />
                 ) : null}
 
@@ -524,6 +538,7 @@ const GoalDetails = () => {
                     </div>
 
                     <GoalSidePanel
+                        hideProgress
                         progress={progress}
                         milestonesDone={milestonesDone}
                         milestonesTotal={phases.length}

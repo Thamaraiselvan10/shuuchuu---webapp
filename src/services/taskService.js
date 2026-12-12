@@ -12,7 +12,7 @@ export const taskService = {
             id: uuidv4(),
             title: task.title,
             description: task.description || '',
-            category: task.category || 'General',
+            category: task.category || '', // TASK-12: no category = Inbox (D-19 changed)
             priority: task.priority || 0,
             is_today_focus: task.is_today_focus ? 1 : 0,
             focus_date: task.focus_date || null,
@@ -50,6 +50,7 @@ export const taskService = {
     },
 
     delete: async (id) => {
+        await dbQuery('DELETE FROM subtasks WHERE task_id = ?', [id]); // TASK-15
         await dbQuery('DELETE FROM tasks WHERE id = ?', [id]);
         // NOTE-11: a deleted task takes its note links with it; the notes stay.
         await dbQuery("DELETE FROM note_links WHERE target_type = 'task' AND target_id = ?", [id]);

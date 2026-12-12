@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Bookmark, BookmarkCheck, Check, Search, X, Moon, Coffee, Play } from '../components/icons';
+import { Bookmark, BookmarkCheck, Check, Search, X, Moon, Coffee, Play, Lightbulb, ArrowUp } from '../components/icons';
 import { useSettings } from '../context/SettingsContext';
 import { useTasks } from '../context/TasksContext';
 import { useHabits } from '../context/HabitsContext';
@@ -9,7 +9,7 @@ import { useToast } from '../context/ToastContext';
 import { articles } from '../data/articles';
 import { extrasFor, readMinutes } from '../data/articleExtras';
 import ArticleCover from '../components/wellness/ArticleCover';
-import { PRACTICES, TOOLKIT, suggestFor } from '../data/practices';
+import { PRACTICES, TOOLKIT, suggestWithContext } from '../data/practices';
 import { moodOf } from '../data/diaryData';
 import { wellnessService } from '../services/wellnessService';
 import { diaryService } from '../services/diaryService';
@@ -61,6 +61,10 @@ const Wellness = () => {
     const [diaryLocked, setDiaryLocked] = useState(true);
     const [player, setPlayer] = useState(null);
     const [routineOpen, setRoutineOpen] = useState(false);
+    const listRef = useRef(null);
+    const [showTop, setShowTop] = useState(false);
+    const onListScroll = (e) => { const far = e.currentTarget.scrollTop > 480; setShowTop((v) => (v === far ? v : far)); };
+    const toTop = () => listRef.current?.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     const routineReturn = useRef(false); // WELL-5: breathing started from the routine returns to it
     const [states, setStates] = useState({});
     const [articleId, setArticleId] = useState(null);
@@ -93,7 +97,15 @@ const Wellness = () => {
     }, [params, setParams]);
 
     const wind = windDownState(cfg.windDown);
-    const suggestion = checkin.energy && checkin.stress ? suggestFor(checkin.energy, checkin.stress) : null;
+    const baseSuggestion = checkin.energy && checkin.stress
+        ? suggestWithContext(checkin.energy, checkin.stress, { focusMinutes: today.focusMinutes, breaks: today.breaks, by: today.by, hour: new Date().getHours() })
+        : null;
+    // The person can swap to one of the other fitting ideas; a new check-in starts over.
+    const [swap, setSwap] = useState(null);
+    useEffect(() => { setSwap(null); }, [checkin.energy, checkin.stress]);
+    const suggestion = baseSuggestion && swap && swap !== baseSuggestion.id
+        ? { ...baseSuggestion, id: swap, why: PRACTICES[swap].why, alts: [baseSuggestion.id, ...baseSuggestion.alts.filter((x) => x !== swap)].slice(0, 2), swapped: true }
+        : baseSuggestion;
     // Never write plain text into a protected diary: only when there's no lock, or it's unlocked right now.
     const canSaveGratitude = !diaryLocked || isUnlocked();
 
@@ -186,11 +198,17 @@ const Wellness = () => {
                     onTry={(action) => tryAction(article, action)}
                 />
             ) : (
-                <div className="gl-scroll">
+                <div className="gl-scroll" ref={listRef} onScroll={onListScroll}>
                     <header className="tk-header">
                         <div>
                             <h1 className="tk-title">Wellness</h1>
                             <p className="tk-date">{greeting()} How are you right now?</p>
+                        </div>
+                        <div className="wl-hstats" aria-label="Today">
+                            <span title="Breaks taken today"><strong>{today.breaks}</strong> break{today.breaks === 1 ? '' : 's'}</span>
+                            <span title="Calm practices today"><strong>{today.practices}</strong> calm</span>
+                            <span title="Focused time today"><strong>{today.focusMinutes >= 60 ? `${Math.floor(today.focusMinutes / 60)}h ${today.focusMinutes % 60}m` : `${today.focusMinutes}m`}</strong> focused</span>
+                            {diaryMood && <span title={`Diary: ${diaryMood.label}`}><strong><Emoji e={diaryMood.emoji} /></strong> {diaryMood.label.toLowerCase()}</span>}
                         </div>
                     </header>
 
@@ -226,11 +244,20 @@ const Wellness = () => {
                         <div className={`wl-suggest ${suggestion ? `gl-c-${PRACTICES[suggestion.id].color}` : ''}`}>
                             {suggestion ? (
                                 <>
-                                    <span className="wl-suggest-emoji">{PRACTICES[suggestion.id].emoji}</span>
-                                    <div>
+                                    <span className="wl-suggest-emoji"><Emoji e={PRACTICES[suggestion.id].emoji} /></span>
+                                    <div className="wl-suggest-main">
                                         <span className="tk-eyebrow">Try this · {PRACTICES[suggestion.id].minutes} min</span>
                                         <strong>{PRACTICES[suggestion.id].title}</strong>
                                         <p>{suggestion.why}</p>
+                                        <p className="wl-because"><Lightbulb size={13} aria-hidden="true" /> {suggestion.swapped ? `You picked this instead. ${suggestion.because}` : `Why this? ${suggestion.because}`}</p>
+                                        {suggestion.alts.length > 0 && (
+                                            <span className="wl-alts">
+                                                <span>Or try</span>
+                                                {suggestion.alts.map(id => (
+                                                    <button key={id} type="button" className="wl-alt" onClick={() => setSwap(id)}><Emoji e={PRACTICES[id].emoji} /> {PRACTICES[id].title}</button>
+                                                ))}
+                                            </span>
+                                        )}
                                     </div>
                                     <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => setPlayer(PRACTICES[suggestion.id])}><Play size={15} /> Start</button>
                                 </>
@@ -238,20 +265,6 @@ const Wellness = () => {
                                 <p className="wl-suggest-empty">Tap how you feel, and you'll get one small thing that helps.</p>
                             )}
                         </div>
-                    </section>
-
-                    <section className="wl-today">
-                        <div><strong>{today.breaks}</strong><span>break{today.breaks === 1 ? '' : 's'} today</span></div>
-                        <div><strong>{today.practices}</strong><span>calm practice{today.practices === 1 ? '' : 's'}</span></div>
-                        <div><strong>{today.focusMinutes >= 60 ? `${Math.floor(today.focusMinutes / 60)}h ${today.focusMinutes % 60}m` : `${today.focusMinutes}m`}</strong><span>focused</span></div>
-                        <div>
-                            <strong>{diaryMood ? diaryMood.emoji : '–'}</strong>
-                            <span>{diaryMood ? `Diary: ${diaryMood.label.toLowerCase()}` : 'no Diary mood yet'}</span>
-                        </div>
-                        <p className="wl-today-note">
-                            {today.focusMinutes >= 120 && today.breaks === 0 ? 'Lots of focus and no breaks yet. Your eyes would like one.'
-                                : today.breaks > 0 ? 'Rest is part of the work. Nicely done.' : 'Small breaks keep your attention fresh.'}
-                        </p>
                     </section>
 
                     <section>
@@ -360,6 +373,9 @@ const Wellness = () => {
                         )}
                     </section>
                 </div>
+            )}
+            {!article && showTop && (
+                <button type="button" className="wl-top" onClick={toTop} aria-label="Back to top" title="Back to top"><ArrowUp size={18} /></button>
             )}
 
             {player && (

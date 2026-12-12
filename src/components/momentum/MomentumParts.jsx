@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format, parseISO, isToday, isYesterday } from 'date-fns';
 import { useTabVisible } from '../game/GameShell';
 import {
-    BookOpen, CalendarPlus, Check, CheckCircle, ChevronDown, Coffee, Flag, Flame, Flower2, Gift, Hourglass, Leaf, ListChecks, ListTodo,
+    ArrowRight, BookOpen, CalendarPlus, Check, CheckCircle, ChevronDown, Coffee, Flag, Flame, Flower2, Gift, Hourglass, Leaf, ListChecks, ListTodo,
     Moon, Mountain, Repeat, RotateCcw, ShieldCheck, ShieldAlert, Snowflake, Sparkles, Sprout, Star, StickyNote, Sunrise, Target, Timer, Trophy, Undo2, X,
 } from '../icons';
 import { BADGES, BADGE_GROUPS, CATALOG, ECONOMY, RARITY, badgeProgress, dayKey, daysToAfford, nextUp } from '../../utils/rewardRules';
@@ -171,26 +171,28 @@ export const StreakCard = ({ streak, best, freezes, pendingFreeze, onBuyFreeze, 
 const GoalChip = ({ goal, balance }) => {
     if (!goal) return <div className="mo-place-goal"><span><b>Everything here is within reach</b></span></div>;
     const left = Math.max(0, goal.item.price - balance);
+    const eta = goal.days ? ` · about ${goal.days} ${goal.days === 1 ? 'day' : 'days'}` : '';
     return (
         <div className="mo-place-goal">
-            <span><b>Next: {goal.item.name}</b><em>{goal.days ? `about ${goal.days} ${goal.days === 1 ? 'day' : 'days'}` : `${left} coins to go`}</em></span>
+            <span><b>Saving for {goal.item.name}</b><em>{left} {left === 1 ? 'coin' : 'coins'} to go{eta}</em></span>
             <div className="mo-place-bar" aria-hidden="true"><i style={{ width: `${Math.round(goal.ratio * 100)}%` }} /></div>
-            <em>{left} {left === 1 ? 'coin' : 'coins'} to go</em>
         </div>
     );
 };
 
 const PlaceCard = ({ kind, title, emoji, image, status, goal, balance, dot, button, onOpen }) => (
-    <article className="mo-place" aria-label={title}>
+    <article className="mo-place" aria-label={title} onClick={(e) => { if (!e.target.closest('button')) onOpen(); }}>
         <div className={`mo-place-art is-${kind}`}>
             {image ? <img src={image} alt={`Your ${kind}, last time you visited`} /> : <span className="mo-place-emoji" aria-hidden="true"><Emoji e={emoji} /></span>}
             {dot && <span className="mo-place-dot" role="img" aria-label="Something is waiting here" />}
+            <div className="mo-place-cap">
+                <h3>{title}</h3>
+                <p className="mo-place-status">{status}</p>
+            </div>
         </div>
         <div className="mo-place-body">
-            <h3>{title}</h3>
-            <p className="mo-place-status">{status}</p>
             <GoalChip goal={goal} balance={balance} />
-            <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={onOpen}>{button}</button>
+            <button type="button" className="mo-place-open" onClick={onOpen}>{button} <ArrowRight size={14} /></button>
         </div>
     </article>
 );
@@ -254,9 +256,11 @@ const QuestRow = ({ q, values, claimed, onClaim, busyKey }) => {
         <li className={`mo-quest ${got ? 'is-claimed' : done ? 'is-done' : ''}`}>
             <span className="mo-quest-icon">{got ? <Check size={15} /> : <Icon size={15} />}</span>
             <div className="mo-quest-main">
-                <span className="mo-quest-title">{q.title}</span>
+                <div className="mo-quest-top">
+                    <span className="mo-quest-title">{q.title}</span>
+                    <span className="mo-quest-count">{minutes ? `${v} / ${q.target} min` : `${v} / ${q.target}`}</span>
+                </div>
                 <div className="mo-qbar" role="progressbar" aria-label={q.title} aria-valuemin={0} aria-valuemax={q.target} aria-valuenow={v}><i style={{ width: `${(v / q.target) * 100}%` }} /></div>
-                <span className="mo-muted">{minutes ? `${v} of ${q.target} min` : `${v} of ${q.target}`}</span>
             </div>
             <div className="mo-quest-reward">
                 {got ? <span className="mo-claimed">Claimed</span> : done ? (
@@ -368,6 +372,20 @@ export const BadgeShelf = ({ stats, badges, onOpen }) => {
     const [status, setStatus] = useState('all');
     const [group, setGroup] = useState('all');
     const [sort, setSort] = useState('near');
+    // Two rows first; "Show all" opens the rest. The column count follows the width, so the cut is measured, not guessed.
+    const [expanded, setExpanded] = useState(false);
+    const [cols, setCols] = useState(4);
+    const gridRef = useRef(null);
+    useEffect(() => {
+        const el = gridRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return undefined;
+        const measure = () => { const n = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length; if (n) setCols(n); };
+        measure();
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        return () => ro.disconnect();
+    });
+    useEffect(() => { setExpanded(false); }, [status, group, sort]);
     const count = BADGES.filter(b => badges[b.id]).length;
     // One pass: progress for every badge, then filter and sort that list.
     const rows = useMemo(() => BADGES.map((b, i) => ({ b, i, p: badgeProgress(b, stats), got: Boolean(badges[b.id]) })), [stats, badges]);
@@ -420,7 +438,12 @@ export const BadgeShelf = ({ stats, badges, onOpen }) => {
             </div>
             {list.length === 0
                 ? <p className="mo-muted mo-empty">Nothing here yet. Pick another group, or keep going: the next badge is closer than it looks.</p>
-                : <div className="mo-badges">{list.map(({ b }) => <BadgeCard key={b.id} badge={b} stats={stats} unlocked={badges[b.id]} isNew={badges[b.id] && !Number(badges[b.id].seen)} onOpen={onOpen} />)}</div>}
+                : <div className="mo-badges" ref={gridRef}>{(expanded ? list : list.slice(0, cols * 2)).map(({ b }) => <BadgeCard key={b.id} badge={b} stats={stats} unlocked={badges[b.id]} isNew={badges[b.id] && !Number(badges[b.id].seen)} onOpen={onOpen} />)}</div>}
+            {list.length > cols * 2 && (
+                <button type="button" className="mo-more" onClick={() => setExpanded(v => !v)} aria-expanded={expanded}>
+                    <ChevronDown size={15} className={expanded ? 'is-up' : ''} /> {expanded ? 'Show fewer' : `Show all ${list.length} badges`}
+                </button>
+            )}
         </section>
     );
 };
@@ -475,7 +498,7 @@ const dayLabel = (k) => { const d = parseISO(k); return isToday(d) ? 'Today' : i
 
 export const ActivityLog = ({ ledger, integrity }) => {
     // MOM-5: group by day with a map (ledger order can interleave days), newest day and newest row first.
-    const [dayLimit, setDayLimit] = useState(7);
+    const [dayLimit, setDayLimit] = useState(2);
     const allGroups = useMemo(() => {
         const byDay = new Map();
         for (const r of ledger) {
@@ -500,13 +523,13 @@ export const ActivityLog = ({ ledger, integrity }) => {
     const signed = (n) => `${n > 0 ? '+' : ''}${n}`;
 
     return (
-        <section className="mo-card" aria-label="Activity log">
+        <section className="mo-card mo-log-card" aria-label="Activity log">
             <header className="mo-head">
                 <h2><CheckCircle size={16} /> Activity log</h2>
                 {integrity && (
                     <span className={`mo-integrity ${integrity.ok ? 'is-ok' : 'is-bad'}`} title="Every entry is chained to the one before it, so edits made outside the app show up here.">
                         {integrity.ok ? <ShieldCheck size={14} /> : <ShieldAlert size={14} />}
-                        {integrity.ok ? `${integrity.rows} entries, all intact` : 'Some entries were changed outside the app'}
+                        {integrity.ok ? 'Intact' : 'Some entries were changed outside the app'}
                     </span>
                 )}
             </header>
@@ -523,11 +546,10 @@ export const ActivityLog = ({ ledger, integrity }) => {
                             const meta = (() => { try { return JSON.parse(r.meta || '{}'); } catch { return {}; } })();
                             const extra = r.source === 'quest' || r.source === 'badge' || r.source === 'restart' || r.source === 'spend' ? '' : r.note;
                             return (
-                                <li key={r.id} className={`mo-log is-${r.source}`}>
+                                <li key={r.id} className={`mo-log is-${r.source}`} title={extra || undefined}>
                                     <span className="mo-log-icon"><Icon size={14} /></span>
                                     <span className="mo-log-text">
                                         <span>{s.text(meta, r)}</span>
-                                        {extra && <em>{extra}</em>}
                                     </span>
                                     <span className="mo-log-amt">
                                         {r.coins !== 0 && <span className={r.coins < 0 ? 'is-neg' : ''}><Coin size={12} /> {r.coins > 0 ? '+' : ''}{r.coins}</span>}
@@ -539,7 +561,7 @@ export const ActivityLog = ({ ledger, integrity }) => {
                     </ul>
                 </div>
             ))}</div>}
-            {allGroups.length > dayLimit && <button type="button" className="mo-link" onClick={() => setDayLimit(l => l + 7)}><ChevronDown size={14} /> Show older</button>}
+            {allGroups.length > dayLimit && <button type="button" className="mo-link" onClick={() => setDayLimit(l => l + 5)}><ChevronDown size={14} /> Show earlier days</button>}
         </section>
     );
 };

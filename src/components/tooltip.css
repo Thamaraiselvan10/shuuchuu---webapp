@@ -1,0 +1,22 @@
+/* UI-8: the one app tooltip (replaces the browser's plain title bubble). */
+.app-tip {
+    position: fixed;
+    z-index: 200000;
+    max-width: 260px;
+    box-sizing: border-box;
+    padding: 7px 11px;
+    border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+    border-radius: var(--radius-sm, 8px);
+    background: var(--card-elevated);
+    color: var(--text-color);
+    box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    pointer-events: none;
+    animation: app-tip-in 120ms ease-out both;
+}
+@keyframes app-tip-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.app-tip.is-below { animation-name: app-tip-in-below; }
+@keyframes app-tip-in-below { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .app-tip { animation: none; } }

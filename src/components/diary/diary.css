@@ -469,7 +469,7 @@
 .dy-pin-dots { display: flex; gap: 10px; margin: 8px 0 2px; }
 .dy-pin-dots span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--gl-line-strong); }
 .dy-pin-dots span.is-on { background: var(--dy-accent); border-color: var(--dy-accent); }
-.dy-lock-error { margin: 0; color: var(--gl-amber); font-size: 12.5px; }
+.dy-lock-error { margin: 0; color: var(--warn); font-size: 12.5px; }
 .dy-pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 10px; margin-top: 6px; }
 .dy-pad button {
     height: 52px;
@@ -535,3 +535,19 @@
 /* WELL-5: way back to the evening routine */
 .dy-back-routine { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: 0 20px 8px; padding: 5px 10px; border: 0; border-radius: 999px; background: var(--dy-accent-soft); color: var(--text-color); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .dy-back-routine:hover { filter: brightness(0.97); }
+
+/* Template cards: the welcome block always takes the full available width (it used to shrink to its heading, so the
+   auto-fit grid sometimes collapsed to one column). Rows stay even: 3 + 2 wide, then 2 columns, then 1. */
+.dy-welcome { width: 100%; box-sizing: border-box; container-type: inline-size; }
+.dy-formats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.dy-format-card { grid-column: span 2; min-height: 112px; }
+.dy-format-card:nth-child(n + 4) { grid-column: span 3; }
+@container (max-width: 520px) {
+    .dy-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dy-format-card, .dy-format-card:nth-child(n + 4) { grid-column: span 1; }
+    .dy-format-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container (max-width: 320px) {
+    .dy-formats { grid-template-columns: 1fr; }
+    .dy-format-card:last-child:nth-child(odd) { grid-column: auto; }
+}

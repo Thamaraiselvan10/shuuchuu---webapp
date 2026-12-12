@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Check, Clock, Menu, Search } from '../components/icons';
-import AppreciationMessage from '../components/AppreciationMessage';
+import { ArrowLeft, Check, Clock, Menu, Search } from '../components/icons';
 import { useProfile } from '../context/ProfileContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
@@ -52,7 +51,7 @@ const sameCombo = (a, b) => a && b && a.key.toLowerCase() === b.key.toLowerCase(
 const PALETTE_KEY = { key: 'k', ctrl: true, alt: false, shift: false, meta: false };
 
 const Header = ({
-    scrolled, isRescueMode, showAppreciation, appreciationMessage, onOpenDrawer,
+    scrolled, isRescueMode, onOpenDrawer,
     notifications, sessionChip,
 }) => {
     const navigate = useNavigate();
@@ -108,7 +107,6 @@ const Header = ({
                 </button>
             )}
 
-            {showAppreciation && <AppreciationMessage message={appreciationMessage} />}
 
             <div className="hd-left">
                 <button
@@ -120,6 +118,11 @@ const Header = ({
                 >
                     <Menu size={20} aria-hidden="true" />
                 </button>
+                {trail.length > 1 && trail[0].to && (
+                    <Link to={trail[0].to} className="hd-back" aria-label={`Back to ${trail[0].label}`} title={`Back to ${trail[0].label}`}>
+                        <ArrowLeft size={18} aria-hidden="true" />
+                    </Link>
+                )}
                 <nav className="hd-trail" aria-label="You are here">
                     {trail.map((t, i) => (
                         <React.Fragment key={t.label}>

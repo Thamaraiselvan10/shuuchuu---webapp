@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-    ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Flame, Moon,
-    PenLine, Play, Plus, RefreshCw, Sparkles, StickyNote, Sun, Sunrise, Target, Users, X,
+    ArrowRight, BookOpen, CalendarDays, Check, CheckCircle, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Flame, Moon,
+    PenLine, Play, Plus, RefreshCw, Repeat, Sparkles, StickyNote, Sun, Sunrise, Target, Timer, Users, X,
 } from '../icons';
 import ArticleCover from '../wellness/ArticleCover';
 import { extrasFor } from '../../data/articleExtras';
@@ -15,6 +15,18 @@ import { Emoji } from '../icons/Emoji';
    ========================================================================== */
 
 const PHASE_ICON = { morning: Sunrise, day: Sun, evening: Moon };
+
+/** DASH-2: what kind of thing the Now card is showing, in plain words (never leave "Something else" unlabeled). */
+const KIND_TAG = {
+    task: { label: 'Task', icon: CheckCircle },
+    habit: { label: 'Habit', icon: Repeat },
+    event: { label: 'Event', icon: CalendarDays },
+    timer: { label: 'Focus session', icon: Timer },
+    plan: { label: 'Planning', icon: Plus },
+    close: { label: 'Evening', icon: Moon },
+    closed: { label: 'Evening', icon: Moon },
+    clear: { label: 'All clear', icon: Check },
+};
 
 /** The sun (or moon) on its arc: where you are in your day. */
 const SunPath = ({ phase, progress }) => {
@@ -54,7 +66,10 @@ export const NowCard = ({ phase, greeting, name, mission, date, candidates, inde
             </div>
 
             <div className="db-now-body" aria-live="polite">
-                <span className="db-eyebrow">{c.eyebrow}</span>
+                <span className="db-eyebrow">
+                    {KIND_TAG[c.kind] && (() => { const T = KIND_TAG[c.kind]; return <span className={`db-kind is-${c.kind}`}><T.icon size={12} /> {T.label}</span>; })()}
+                    {c.eyebrow}
+                </span>
                 <h1 className="db-now-title" title={c.title}>{c.title}</h1>
                 <p className="db-now-detail" title={c.detail}>{c.detail}</p>
                 <div className="db-now-actions">
@@ -64,8 +79,8 @@ export const NowCard = ({ phase, greeting, name, mission, date, candidates, inde
                         </button>
                     )}
                     {candidates.length > 1 && (
-                        <button type="button" className="db-else" onClick={onNext} disabled={editing}>
-                            Something else <span className="db-else-count">{(index % candidates.length) + 1} of {candidates.length}</span>
+                        <button type="button" className="db-else" onClick={onNext} disabled={editing} title="See the next thing that could be worth doing now">
+                            Next suggestion <span className="db-else-count">{(index % candidates.length) + 1} of {candidates.length}</span>
                         </button>
                     )}
                 </div>
@@ -81,7 +96,7 @@ const hourLabel = (m) => {
     return `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'a' : 'p'}`;
 };
 
-export const DayStrip = ({ strip, allDay, dueToday, onFree, onOpenCalendar }) => {
+export const DayStrip = ({ strip, allDay, dueToday, onFree, onOpenCalendar, onOpenTasks }) => {
     const free = freeMinutes(strip);
     const upcoming = strip.items.filter(i => i.kind === 'event' && !i.past).length;
     const caption = [
@@ -109,12 +124,12 @@ export const DayStrip = ({ strip, allDay, dueToday, onFree, onOpenCalendar }) =>
                         {f.width > 9 && <span>{fmtMins(f.minutes)} free</span>}
                     </button>
                 ))}
-                {strip.items.map(i => (
+                {[...strip.items].sort((a, b) => Number(b.kind === 'session') - Number(a.kind === 'session')).map(i => (
                     <span
                         key={i.id} role="listitem"
                         className={`db-block is-${i.kind} ${i.past ? 'is-past' : ''} ${i.kind === 'event' ? `gl-c-${i.color || 'violet'}` : ''}`}
                         style={{ left: `${i.left}%`, width: `${i.width}%` }}
-                        title={`${i.kind === 'session' ? 'Focused: ' : ''}${i.title}, ${fmtTime(i.start)} to ${fmtTime(i.end)}`}
+                        title={`${i.kind === 'session' ? 'Focused: ' : i.kind === 'task' ? 'Planned task: ' : ''}${i.title}, ${fmtTime(i.start)} to ${fmtTime(i.end)}`}
                     >
                         {i.width > 7 && i.kind !== 'session' && <span>{i.title}</span>}
                     </span>
@@ -123,14 +138,25 @@ export const DayStrip = ({ strip, allDay, dueToday, onFree, onOpenCalendar }) =>
             </div>
             {(allDay.length > 0 || dueToday.length > 0) && (
                 <div className="db-strip-chips">
-                    {allDay.map(e => <span key={e.occKey || e.id} className="db-chip"><CalendarDays size={12} /> {e.title}</span>)}
-                    {dueToday.map(t => <span key={t.id} className="db-chip is-due"><Clock size={12} /> Due today: {t.title}</span>)}
+                    {allDay.length > 0 && (
+                        <div className="db-chiprow">
+                            <span className="db-chiplabel">All day</span>
+                            {allDay.map(e => <span key={e.occKey || e.id} className="db-chip" title={e.title}><CalendarDays size={12} /> {e.title}</span>)}
+                        </div>
+                    )}
+                    {dueToday.length > 0 && (
+                        <div className="db-chiprow">
+                            <span className="db-chiplabel" title="Tasks due today with no set time, so they are not on the timeline">Due today, any time</span>
+                            {dueToday.slice(0, 3).map(t => <span key={t.id} className="db-chip" title={t.title}>{t.title}</span>)}
+                            {dueToday.length > 3 && <button type="button" className="db-link" onClick={onOpenTasks}>+{dueToday.length - 3} more</button>}
+                        </div>
+                    )}
                 </div>
             )}
             <div className="db-legend" aria-hidden="true">
                 <span><i className="is-event" /> Events</span>
                 <span><i className="is-task" /> Planned tasks</span>
-                <span><i className="is-session" /> Focused</span>
+                <span><i className="is-session" /> Focused (shaded)</span>
                 <span><i className="is-free" /> Free</span>
             </div>
         </div>
@@ -141,12 +167,23 @@ export const DayStrip = ({ strip, allDay, dueToday, onFree, onOpenCalendar }) =>
    Card shell (with the customize toolbar)
    ========================================================================== */
 
-export const Card = ({ id, title, icon: Icon, action, editing, hidden, first, last, onMove, onToggle, children, className = '' }) => {
+export const Card = ({ id, title, icon: Icon, action, summary, collapsed, onFold, editing, hidden, first, last, onMove, onToggle, children, className = '' }) => {
     if (hidden && !editing) return null;
+    const folded = Boolean(collapsed) && !editing && !hidden;
     return (
-        <section className={`db-card ${className} ${hidden ? 'is-hidden' : ''} ${editing ? 'is-editing' : ''}`} aria-label={title} data-card={id}>
-            <header className="db-card-head">
-                <h2><Icon size={16} /> {title}</h2>
+        <section
+            className={`db-card ${className} ${hidden ? 'is-hidden' : ''} ${editing ? 'is-editing' : ''} ${folded ? 'is-folded' : ''}`} aria-label={title} data-card={id}
+            // A folded card is one big target: click anywhere on it to open it (Fitts's law).
+            onClick={folded ? () => onFold(id) : undefined}
+        >
+            <header className={`db-card-head ${onFold && !editing && !hidden ? 'is-foldable' : ''}`} onClick={!folded && onFold && !editing && !hidden ? (e) => { if (e.target === e.currentTarget) onFold(id); } : undefined}>
+                {onFold && !editing && !hidden ? (
+                    <button type="button" className="db-fold" onClick={(e) => { e.stopPropagation(); onFold(id); }} aria-expanded={!folded} aria-label={`${folded ? 'Show' : 'Hide'} details of ${title}`}>
+                        <h2><Icon size={16} /> {title}</h2>
+                        {folded && summary && <span className="db-summary">{summary}</span>}
+                        <ChevronDown size={15} className="db-fold-chev" />
+                    </button>
+                ) : <h2><Icon size={16} /> {title}</h2>}
                 {editing ? (
                     <div className="db-tools">
                         <button type="button" onClick={() => onMove(id, -1)} disabled={first} aria-label={`Move ${title} up`}><ChevronUp size={15} /></button>
@@ -155,36 +192,38 @@ export const Card = ({ id, title, icon: Icon, action, editing, hidden, first, la
                             {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
                         </button>
                     </div>
-                ) : action}
+                ) : (!folded && <span onClick={(e) => e.stopPropagation()}>{action}</span>)}
             </header>
-            {hidden ? <p className="db-hidden-note">Hidden from your dashboard.</p> : children}
+            {hidden ? <p className="db-hidden-note">Hidden from your dashboard.</p> : (!folded && children)}
         </section>
     );
 };
 
 /* ==========================================================================
-   Today's three
+   What matters today
    ========================================================================== */
 
-export const TodayThree = ({ progress, suggestions, onComplete, onFocus, onPick, onOpenTasks, pickerOpen, setPickerOpen }) => {
+export const TodayThree = ({ progress, suggestions, moreOpen = 0, doneTasks = [], onReopen, onComplete, onFocus, onPick, onOpenTasks, pickerOpen, setPickerOpen }) => {
     const { open, done, total } = progress;
     const [leaving, setLeaving] = useState(null);
-    const complete = (t) => { setLeaving(t.id); setTimeout(() => { onComplete(t); setLeaving(null); }, 380); };
+    // Strike it out in place first, so the win is seen, then it settles at the bottom of the list.
+    const complete = (t) => { setLeaving(t.id); setTimeout(() => { onComplete(t); setLeaving(null); }, 650); };
     const showPicker = pickerOpen || (open.length === 0 && done === 0);
+    const [showDone, setShowDone] = useState(false);
 
     return (
         <div className="db-three">
             {total > 0 && (
-                <div className="db-three-meter" aria-label={`${done} of ${total} done`}>
-                    {Array.from({ length: total }).map((_, i) => <span key={i} className={i < done ? 'is-done' : ''} />)}
-                    <em>{done === total ? 'All done. That\'s a good day.' : `${done} of ${total} done`}</em>
+                <div className="db-three-meter" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} of ${total} done`}>
+                    <span className="db-three-bar"><i style={{ width: `${Math.round((done / total) * 100)}%` }} /></span>
+                    <em>{done === total ? 'All done' : `${done} of ${total}`}</em>
                 </div>
             )}
-            {open.length > 0 && (
+            {(open.length > 0 || (showDone && doneTasks.length > 0)) && (
                 <ul className="db-list">
                     {open.map(t => (
-                        <li key={t.id} className={`db-task ${leaving === t.id ? 'is-leaving' : ''}`}>
-                            <button type="button" className="tk-check" onClick={() => complete(t)} aria-label={`Mark "${t.title}" done`}><Check size={13} strokeWidth={3} /></button>
+                        <li key={t.id} className={`db-task ${leaving === t.id ? 'is-leaving is-done' : ''}`}>
+                            <button type="button" className="tk-check" onClick={() => complete(t)} disabled={leaving === t.id} aria-label={`Mark "${t.title}" done`}><Check size={13} strokeWidth={3} /></button>
                             <span className="db-task-text">
                                 <span className="db-task-title">{t.title}</span>
                                 {(t.estimated_minutes > 0 || t.due_at) && (
@@ -197,7 +236,19 @@ export const TodayThree = ({ progress, suggestions, onComplete, onFocus, onPick,
                             <button type="button" className="db-icon-btn" onClick={() => onFocus(t)} aria-label={`Start focus on "${t.title}"`} title="Start focus on this"><Play size={14} /></button>
                         </li>
                     ))}
+                    {showDone && doneTasks.map(t => (
+                        <li key={t.id} className="db-task is-done">
+                            <button type="button" className="tk-check is-on" onClick={() => onReopen?.(t)} aria-label={`Undo: "${t.title}" is done. Mark it not done`} title="Mark as not done"><Check size={13} strokeWidth={3} /></button>
+                            <span className="db-task-text"><span className="db-task-title">{t.title}</span></span>
+                        </li>
+                    ))}
                 </ul>
+            )}
+
+            {doneTasks.length > 0 && (
+                <button type="button" className="db-link db-done-toggle" onClick={() => setShowDone(v => !v)} aria-expanded={showDone}>
+                    {showDone ? 'Hide done' : `Show ${doneTasks.length} done`}
+                </button>
             )}
 
             {showPicker ? (
@@ -217,7 +268,10 @@ export const TodayThree = ({ progress, suggestions, onComplete, onFocus, onPick,
                             ))}
                         </ul>
                     )}
-                    {open.length > 0 && <button type="button" className="db-link" onClick={() => setPickerOpen(false)}>Done picking</button>}
+                    <div className="db-pick-foot">
+                        {open.length > 0 && <button type="button" className="db-link" onClick={() => setPickerOpen(false)}>Done picking</button>}
+                        {moreOpen > 0 && <button type="button" className="db-go" onClick={onOpenTasks}>Open tasks ({moreOpen} more) <ArrowRight size={13} /></button>}
+                    </div>
                 </div>
             ) : (
                 open.length < 3 && suggestions.length > 0 && <button type="button" className="db-link" onClick={() => setPickerOpen(true)}><Plus size={13} /> Add to today</button>
@@ -234,6 +288,11 @@ const HABITS_VISIBLE = 5;
 
 export const HabitsToday = ({ habits, onCheck, onOpen }) => {
     const [all, setAll] = useState(false);
+    const [popId, setPopId] = useState(null); // the habit just checked in: plays the tick animation once
+    const check = (h) => {
+        if (!h.completedToday) { setPopId(h.id); setTimeout(() => setPopId(p => (p === h.id ? null : p)), 800); }
+        onCheck(h);
+    };
     if (habits.length === 0) {
         return <p className="db-empty">No habits due today. <button type="button" className="db-link" onClick={onOpen}>Build one in Habits</button></p>;
     }
@@ -249,8 +308,9 @@ export const HabitsToday = ({ habits, onCheck, onOpen }) => {
                     const on = h.completedToday;
                     const weekly = h.schedule_type === 'weekly';
                     return (
-                        <li key={h.id} className={`db-habit gl-c-${h.color || 'teal'} ${on ? 'is-done' : ''}`}>
-                            <button type="button" className="db-habit-check" onClick={() => onCheck(h)} aria-pressed={on}
+                        // Anywhere on the row checks in (or undoes). The button stays the keyboard and screen-reader way in.
+                        <li key={h.id} className={`db-habit gl-c-${h.color || 'teal'} ${on ? 'is-done' : ''} ${popId === h.id ? 'is-pop' : ''}`} onClick={() => check(h)}>
+                            <button type="button" className="db-habit-check" onClick={(e) => { e.stopPropagation(); check(h); }} aria-pressed={on}
                                 aria-label={on ? `Undo check-in for ${h.title}` : `Check in ${h.title}: ${h.tiny_version || h.title}`}>
                                 {on ? <Check size={14} strokeWidth={3} /> : <span className="db-habit-emoji" aria-hidden="true">{h.emoji ? <Emoji e={h.emoji} /> : '•'}</span>}
                             </button>

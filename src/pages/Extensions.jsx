@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Lightbulb, Puzzle, ShieldCheck, Trash2 } from '../components/icons';
+import { Lightbulb, ShieldCheck, Trash2 } from '../components/icons';
 import { EXTENSIONS, EXTENSIONS_BY_ID, SHELVES } from '../data/extensions';
 import { extensionService } from '../services/appMetaService';
 import ExtensionCard from '../components/extensions/ExtensionCard';
@@ -75,12 +75,11 @@ const Extensions = () => {
     return (
         <div className="ex-page">
             <header className="ex-hero">
-                <span className="ex-hero-art" aria-hidden="true"><Puzzle size={30} /></span>
                 <div>
-                    <h1 className="ex-hero-title">Make Shuuchuu yours.</h1>
-                    <p className="ex-hero-lede">Add the tools your life needs, and nothing else. Extensions are coming soon.</p>
-                    {count > 0 && <p className="ex-hero-count" aria-live="polite">You'd use {count} of {EXTENSIONS.length}. Thank you, that helps us decide what to build first.</p>}
+                    <h1 className="ex-hero-title">Extensions</h1>
+                    <p className="ex-hero-lede">Add the tools your life needs, and nothing else. They are coming soon.</p>
                 </div>
+                {count > 0 && <span className="ex-hero-count" aria-live="polite">You'd use {count} of {EXTENSIONS.length}</span>}
             </header>
 
             {SHELVES.map(shelf => (

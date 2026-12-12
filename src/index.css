@@ -1,4 +1,7 @@
 :root {
+  /* Warnings: a soft red, used for missed, late, over-limit and error messages (never for decoration). Pair with text or an icon. */
+  --warn: #ef7b72;
+  --warn-soft: rgba(239, 123, 114, 0.14);
   /* Modern VS Code Dark Theme Palette */
   --bg-gradient: #1e1e1e;
   --text-color: #e0e0e0;
@@ -44,6 +47,8 @@
 }
 
 [data-theme='light'] {
+  --warn: #c23b32;
+  --warn-soft: rgba(194, 59, 50, 0.1);
   --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 40%, transparent);
   --bg-gradient: #f8f9fa;
   --text-color: #1a1a1a;

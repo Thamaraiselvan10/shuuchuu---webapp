@@ -5,7 +5,23 @@
  */
 import { BUILTIN_TRACKS } from '../data/soundscapes.js';
 
-export const DEFAULT_TRACK_ID = 'builtin:rain';
+// FOCUS-14: the default is "Shuffle lo-fi beats": each session plays a different lo-fi beat, picked at random.
+// It is a choice, not a sound: resolveTrack() turns it into one real beat, re-rolled by rollShuffle().
+export const SHUFFLE_ID = 'builtin:shuffle-lofi';
+export const SHUFFLE_TRACK = { id: SHUFFLE_ID, name: 'Shuffle lo-fi beats', blurb: 'A different beat each session', type: 'builtin', group: 'lofi' };
+export const DEFAULT_TRACK_ID = SHUFFLE_ID;
+
+let shufflePick = null;
+const lofiPool = () => BUILTIN_TRACKS.filter((t) => t.group === 'lofi');
+/** Pick the next random lo-fi beat (never the same one twice in a row). `rand` is injectable for checks. */
+export const rollShuffle = (rand = Math.random) => {
+    const pool = lofiPool();
+    if (!pool.length) return null;
+    const others = pool.length > 1 ? pool.filter((t) => t.id !== shufflePick?.id) : pool;
+    shufflePick = others[Math.floor(rand() * others.length)] || pool[0];
+    return shufflePick;
+};
+export const shuffledTrack = () => shufflePick || rollShuffle();
 
 export const isBuiltinId = (id) => typeof id === 'string' && id.startsWith('builtin:');
 
@@ -16,10 +32,7 @@ export const trackRef = (t) => ({
     type: isBuiltinId(t.id) ? 'builtin' : 'file',
 });
 
-export const defaultTrackRef = () => {
-    const t = BUILTIN_TRACKS.find((b) => b.id === DEFAULT_TRACK_ID) || BUILTIN_TRACKS[0];
-    return trackRef(t);
-};
+export const defaultTrackRef = () => trackRef(SHUFFLE_TRACK);
 
 /** The user's own files (they have a src and are not built-in). */
 export const userTracks = (playlist) =>
@@ -30,11 +43,12 @@ export const allTracks = (playlist) => [...BUILTIN_TRACKS, ...userTracks(playlis
 /** The playable track for a stored reference: a built-in, one of the user's files (with src), else the default. */
 export const resolveTrack = (currentTrack, playlist) => {
     const id = currentTrack && currentTrack.id;
+    if (id === SHUFFLE_ID) return shuffledTrack() || BUILTIN_TRACKS[0];
     const builtin = BUILTIN_TRACKS.find((b) => b.id === id);
     if (builtin) return builtin;
     const mine = userTracks(playlist).find((t) => t.id === id);
     if (mine) return mine;
-    return BUILTIN_TRACKS.find((b) => b.id === DEFAULT_TRACK_ID) || BUILTIN_TRACKS[0];
+    return shuffledTrack() || BUILTIN_TRACKS[0];
 };
 
 /**
@@ -43,7 +57,7 @@ export const resolveTrack = (currentTrack, playlist) => {
  */
 export const trackGroups = (playlist, builtins = BUILTIN_TRACKS) => {
     const groups = [
-        { key: 'lofi', label: 'Lo-fi beats', tracks: builtins.filter((t) => t.group === 'lofi') },
+        { key: 'lofi', label: 'Lo-fi beats', tracks: [SHUFFLE_TRACK, ...builtins.filter((t) => t.group === 'lofi')] },
         { key: 'ambient', label: 'Ambient', tracks: builtins.filter((t) => t.group === 'ambient') },
         { key: 'yours', label: 'Yours', tracks: userTracks(playlist) },
     ];
@@ -66,5 +80,6 @@ export const migrateMusic = ({ playlist, currentTrack }) => {
     const list = (Array.isArray(playlist) ? playlist : []).filter(
         (t) => t && t.id && t.src && !OLD_BUNDLED.test(String(t.src)),
     );
+    if (currentTrack && currentTrack.id === SHUFFLE_ID) return { playlist: list, currentTrack: trackRef(SHUFFLE_TRACK) };
     return { playlist: list, currentTrack: trackRef(resolveTrack(currentTrack, list)) };
 };

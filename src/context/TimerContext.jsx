@@ -17,6 +17,9 @@ export const SESSION_TYPES = {
     longBreak: { label: 'Long break', defaultMinutes: 15 },
 };
 
+// FOCUS-11: the Pomodoro cycle. 25 min focus, 5 min break, repeat; a 15 min break after round 4.
+export const POMODORO = { focus: 25, short: 5, long: 15, rounds: 4 };
+
 const readJSON = (key, fallback) => {
     try {
         const raw = localStorage.getItem(key);
@@ -60,13 +63,16 @@ export const TimerProvider = ({ children }) => {
     const [parked, setParked] = useState(() => syncedStore.get('focus_parking_lot', []));
     const [lastSession, setLastSession] = useState(() => readJSON('focus_last_session', null));
 
+    // Pomodoro cycle: { on, round } (round 1..4 of the focus session this cycle is at). Moves on by itself.
+    const [cycle, setCycle] = useState(() => readJSON('focus_cycle', { on: false, round: 1 }));
+    const advanceRef = useRef(null);
     const endTimeRef = useRef(null);
     const intervalRef = useRef(null);
     const sessionStartRef = useRef(localStorage.getItem('focus_session_start'));
 
     // Latest values for the interval callback, which is created once per run.
     const latest = useRef({});
-    latest.current = { duration, sessionType, linkedTask, timeLeft, mode };
+    latest.current = { duration, sessionType, linkedTask, timeLeft, mode, cycle };
 
     // Focus History Tracking
     const [focusHistory, setFocusHistory] = useState(() => {
@@ -142,6 +148,8 @@ export const TimerProvider = ({ children }) => {
     useEffect(() => { writeJSON('focus_linked_task', linkedTask); }, [linkedTask]);
     useEffect(() => { syncedStore.setRaw('focus_parking_lot', JSON.stringify(parked), '[]'); }, [parked]);
     useEffect(() => { writeJSON('focus_last_session', lastSession); }, [lastSession]);
+    useEffect(() => { writeJSON('focus_cycle', cycle); }, [cycle]);
+    useEffect(() => () => clearTimeout(advanceRef.current), []);
 
     // Computed Properties
     const getTodayMinutes = () => {
@@ -186,7 +194,8 @@ export const TimerProvider = ({ children }) => {
 
     // SYNC-2: the chosen focus length syncs. A break's length (5, 15) is only a moment of this session, so it is not stored.
     useEffect(() => {
-        if (latest.current.sessionType === 'focus') syncedStore.setRaw('focus_duration', String(duration), '25');
+        // The Pomodoro cycle's fixed 25 minutes must not replace the length you chose for Focus.
+        if (latest.current.sessionType === 'focus' && !latest.current.cycle?.on) syncedStore.setRaw('focus_duration', String(duration), '25');
     }, [duration]);
 
     // Save state to localStorage whenever it changes
@@ -242,6 +251,7 @@ export const TimerProvider = ({ children }) => {
     // Optional `minutesOverride` starts a session of that length right away
     // (used by "Start 2-minute rest"). Event objects passed by onClick are ignored.
     const startTimer = (minutesOverride) => {
+        clearTimeout(advanceRef.current);
         const minutes = typeof minutesOverride === 'number' ? minutesOverride : duration;
         if (minutes !== duration) setDuration(minutes);
         latest.current.duration = minutes;
@@ -277,6 +287,7 @@ export const TimerProvider = ({ children }) => {
     // With { summary: true } (the End button) a focus session of 1+ minutes ends on the session-end card,
     // which says "12 minutes is still focus". Otherwise the timer simply goes back to setup.
     const stopTimer = (opts) => {
+        clearTimeout(advanceRef.current);
         const { mode: m, timeLeft: left, duration: d, sessionType: type, linkedTask: task } = latest.current;
         let showSummary = false;
         if (m === 'running' || m === 'paused') {
@@ -334,7 +345,35 @@ export const TimerProvider = ({ children }) => {
         });
         sessionStartRef.current = null;
         localStorage.removeItem('focus_session_start');
+
+        // Pomodoro: after a few seconds (the end chime and card), the next phase starts by itself.
+        const cyc = latest.current.cycle;
+        if (cyc?.on) {
+            const wasFocus = type === 'focus';
+            const nextRound = wasFocus ? cyc.round : (cyc.round >= POMODORO.rounds ? 1 : cyc.round + 1);
+            const nextType = wasFocus ? (cyc.round >= POMODORO.rounds ? 'longBreak' : 'shortBreak') : 'focus';
+            const nextMins = nextType === 'focus' ? POMODORO.focus : nextType === 'longBreak' ? POMODORO.long : POMODORO.short;
+            setCycle({ on: true, round: nextRound });
+            clearTimeout(advanceRef.current);
+            advanceRef.current = setTimeout(() => {
+                if (!latest.current.cycle?.on || latest.current.mode !== 'completed') return;
+                setSessionType(nextType);
+                latest.current.sessionType = nextType;
+                startTimer(nextMins);
+            }, 5000);
+        }
     };
+
+    // Start the cycle from round 1 (the Pomodoro tab). The first phase starts when the person presses Start.
+    const startPomodoro = () => {
+        clearTimeout(advanceRef.current);
+        setCycle({ on: true, round: 1 });
+        setSessionType('focus');
+        setDuration(POMODORO.focus);
+        setTimeLeft(POMODORO.focus * 60);
+        setMode('setup');
+    };
+    const endPomodoro = () => { clearTimeout(advanceRef.current); setCycle((c) => ({ ...c, on: false })); };
 
     const adjustDuration = (amount) => {
         setDuration(prev => Math.max(1, Math.min(180, prev + amount)));
@@ -399,6 +438,9 @@ export const TimerProvider = ({ children }) => {
         restoreParked,
         lastSession,
         setLastSession,
+        cycle,
+        startPomodoro,
+        endPomodoro,
     };
 
     return (

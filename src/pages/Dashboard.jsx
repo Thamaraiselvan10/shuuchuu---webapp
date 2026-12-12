@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, endOfDay, format, getDayOfYear, startOfDay } from 'date-fns';
-import { CheckCircle, Repeat, Settings2, StickyNote, Target, Timer, Leaf, Check } from '../components/icons';
+import { ArrowRight, CheckCircle, Repeat, Settings2, StickyNote, Target, Timer, Leaf, Check } from '../components/icons';
 import { useTasks } from '../context/TasksContext';
 import { useGoals } from '../context/GoalsContext';
 import { useTimerContext } from '../context/TimerContext';
@@ -19,8 +19,8 @@ import { getFocusProgress, completionsOnDay } from '../utils/taskInsights';
 import { applyCalendarPrefs, expandEvents, taskBlock } from '../utils/calendarInsights';
 import { goalStatus, isQuiet, daysSinceActivity, nextStepByGoal } from '../utils/goalInsights';
 import {
-    CARDS, buildDayStrip, dayKey, dayPhase, focusSuggestions, greetingFor, habitsDueNow, habitsForToday,
-    moveCard, normalizeOrder, pickNow, rowGoalProgress, weekShowUp,
+    CARDS, buildDayStrip, dayKey, fmtMins, dayPhase, focusSuggestions, greetingFor, habitsDueNow, habitsForToday,
+    moveCard, normalizeOrder, pickNow, PRESETS, presetSettings, SIDE_CARDS, rowGoalProgress, weekShowUp,
 } from '../utils/dashboardInsights';
 import {
     Card, CloseDay, DayStrip, FocusProgress, GoalSteps, HabitsToday, NowCard, QuickCapture, SoonRow, TodayThree, WellnessCorner,
@@ -40,7 +40,7 @@ const writeJSON = (k, v) => writePref(k, v, k === 'wellness_checkin' ? null : un
 
 const Dashboard = () => {
     const navigate = useNavigate();
-    const { tasks, completions, addTask, updateTaskStatus, setTodayFocus, refreshTasks } = useTasks();
+    const { tasks, completions, addTask, deleteTask, updateTaskStatus, setTodayFocus, refreshTasks } = useTasks();
     const { goals, getOpenSteps } = useGoals();
     const { isActive, timeLeft, formatTime, linkedTask, getTodayMinutes, dailyGoalHours, setDailyGoalHours, focusHistory } = useTimerContext();
     const { profile } = useProfile();
@@ -52,6 +52,7 @@ const Dashboard = () => {
     applyCalendarPrefs(settings.general);
     const widgets = settings.dashboardWidgets || {};
     const order = normalizeOrder(settings.dashboardOrder);
+    const collapsed = settings.dashboardCollapsed || {};
     const cal = settings.calendar || {};
 
     const [now, setNow] = useState(() => new Date());
@@ -108,6 +109,8 @@ const Dashboard = () => {
     const closedToday = closedDay === today;
     const focus = useMemo(() => getFocusProgress({ tasks, completions, now }), [tasks, completions, now]);
     const suggestions = useMemo(() => focusSuggestions(tasks, now), [tasks, now]);
+    // Open tasks the picker cannot show (it lists the 5 most useful): drives the "Open tasks" button.
+    const moreOpen = useMemo(() => Math.max(0, focusSuggestions(tasks, now, 9999).length - suggestions.length), [tasks, now, suggestions]);
     const todaysHabits = useMemo(() => habitsForToday(habits), [habits]);
     const todayEvents = useMemo(() => expandEvents(events, startOfDay(now), endOfDay(now)), [events, now]);
     const strip = useMemo(() => buildDayStrip({
@@ -118,6 +121,8 @@ const Dashboard = () => {
         workStart: cal.workStart,
         workEnd: cal.workEnd,
     }), [now, todayEvents, tasks, sessions, cal.workStart, cal.workEnd, today]);
+    // Today's picks that are already done: shown struck out at the bottom of What matters today.
+    const doneFocus = useMemo(() => tasks.filter(t => t.status === 'completed' && t.focus_date === today), [tasks, today]);
     const dueToday = tasks.filter(t => t.status !== 'completed' && t.due_at && dayKey(new Date(t.due_at)) === today && !taskBlock(t) && !focus.open.some(f => f.id === t.id));
     const minutes = getTodayMinutes();
     const week = weekShowUp({ now, focusHistory, completions, habits, weekStartsOn: settings.general?.weekStartsOn === 0 ? 0 : 1 });
@@ -155,6 +160,7 @@ const Dashboard = () => {
     const checkHabit = (h) => setHabitLog(h.id, new Date(), h.completedToday ? null : 'done');
     const pick = async (t) => { await setTodayFocus([t.id], true); };
     const completeTask = async (t) => { await updateTaskStatus(t.id, 'completed'); };
+    const reopenTask = async (t) => { await updateTaskStatus(t.id, 'pending'); };
 
     const onNowAction = (c) => {
         switch (c.action) {
@@ -193,7 +199,10 @@ const Dashboard = () => {
         let due = null;
         if (p.start) due = p.start.toISOString();
         else if (p.date) { const d = new Date(p.date); d.setHours(17, 0, 0, 0); due = d.toISOString(); }
-        await addTask({ title: p.title, category: 'General', priority: 0, due_at: due });
+        const created = await addTask({ title: p.title, category: '', priority: 0, due_at: due }); // TASK-12: Inbox
+        const short = p.title.length > 32 ? `${p.title.slice(0, 31)}…` : p.title;
+        showToast?.(due ? `Planned: ${short}` : `Added to Inbox: ${short}. Plan it later in Tasks.`, 'success',
+            { action: { label: 'Undo', onClick: () => deleteTask(created.id).then(refreshTasks) } });
     };
     const addNote = async (text) => {
         const { title, content } = captureToNote(text);
@@ -219,27 +228,44 @@ const Dashboard = () => {
 
     // Customize
     const toggleCard = (id) => updateSettings({ dashboardWidgets: { ...widgets, [id]: widgets[id] === false } });
-    const move = (id, dir) => updateSettings({ dashboardOrder: moveCard(order, id, dir) });
+    const fold = (id) => updateSettings({ dashboardCollapsed: { ...collapsed, [id]: !collapsed[id] } });
+    const applyPreset = (preset) => updateSettings({ ...presetSettings(preset), dashboardWidgets: { ...presetSettings(preset).dashboardWidgets, dayStrip: widgets.dayStrip !== false } });
+    // DASH-3: two groups (beside the Now card, and below it). Moving happens inside a group.
+    const sideIds = order.filter(id => SIDE_CARDS.includes(id));
+    const belowIds = order.filter(id => !SIDE_CARDS.includes(id));
+    const move = (id, dir) => {
+        const side = SIDE_CARDS.includes(id);
+        const moved = moveCard(side ? sideIds : belowIds, id, dir);
+        updateSettings({ dashboardOrder: side ? [...moved, ...belowIds] : [...sideIds, ...moved] });
+    };
 
     /* ---------- Cards ---------- */
 
-    const visibleOrder = editing ? order : order.filter(id => widgets[id] !== false);
-    const renderCard = (id, i) => {
-        const common = { id, editing, hidden: widgets[id] === false, first: i === 0, last: i === visibleOrder.length - 1, onMove: move, onToggle: toggleCard };
+    const shown = (ids) => (editing ? ids : ids.filter(id => widgets[id] !== false));
+    const renderCard = (id, i, list) => {
+        const summaries = {
+            tasks: focus.total === 0 ? 'Nothing picked yet' : `${focus.done} of ${focus.total} done`,
+            habits: todaysHabits.length === 0 ? 'None due today' : `${todaysHabits.filter(h => h.completedToday).length} of ${todaysHabits.length} checked in`,
+            dailyProgress: `${fmtMins(minutes)} of ${fmtMins(Math.max(1, dailyGoalHours * 60))} focused`,
+            goals: goalRows.length === 0 ? 'No active goals' : (goalRows[0].step ? `Next: ${goalRows[0].step.title}` : `${goalRows.length} active`),
+            dailyArticle: checkin.energy && checkin.stress ? 'Checked in' : 'How are you right now?',
+            notes: 'Capture a task or note',
+        };
+        const common = { id, editing, hidden: widgets[id] === false, summary: summaries[id], collapsed: collapsed[id], onFold: fold, first: i === 0, last: i === list.length - 1, onMove: move, onToggle: toggleCard };
         const title = CARDS.find(c => c.id === id)?.label;
         switch (id) {
             case 'tasks':
                 return (
                     <Card key={id} {...common} title={title} icon={CheckCircle} className="is-tasks"
-                        action={<button type="button" className="db-link" onClick={() => navigate('/tasks?focus=true')}>Tasks</button>}>
-                        <TodayThree progress={focus} suggestions={suggestions} onComplete={completeTask} onFocus={startFocus} onPick={pick}
+                        action={<button type="button" className="db-go" onClick={() => navigate('/tasks?focus=true')}>Tasks <ArrowRight size={13} /></button>}>
+                        <TodayThree progress={focus} suggestions={suggestions} moreOpen={moreOpen} doneTasks={doneFocus} onReopen={reopenTask} onComplete={completeTask} onFocus={startFocus} onPick={pick}
                             onOpenTasks={() => navigate('/tasks')} pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />
                     </Card>
                 );
             case 'habits':
                 return (
                     <Card key={id} {...common} title={title} icon={Repeat}
-                        action={<button type="button" className="db-link" onClick={() => navigate('/habits')}>Habits</button>}>
+                        action={<button type="button" className="db-go" onClick={() => navigate('/habits')}>Habits <ArrowRight size={13} /></button>}>
                         <HabitsToday habits={todaysHabits} onCheck={checkHabit} onOpen={() => navigate('/habits')} />
                     </Card>
                 );
@@ -252,14 +278,14 @@ const Dashboard = () => {
             case 'goals':
                 return (
                     <Card key={id} {...common} title={title} icon={Target}
-                        action={<button type="button" className="db-link" onClick={() => navigate('/goals')}>Goals</button>}>
+                        action={<button type="button" className="db-go" onClick={() => navigate('/goals')}>Goals <ArrowRight size={13} /></button>}>
                         <GoalSteps goals={goalRows} busyId={busyStep} onDoToday={doStepToday} onOpen={(g) => navigate(`/goals/${g.id}`)} onOpenAll={() => navigate('/goals')} />
                     </Card>
                 );
             case 'dailyArticle':
                 return (
                     <Card key={id} {...common} title={title} icon={Leaf}
-                        action={<button type="button" className="db-link" onClick={() => navigate('/wellness')}>Wellness</button>}>
+                        action={<button type="button" className="db-go" onClick={() => navigate('/wellness')}>Wellness <ArrowRight size={13} /></button>}>
                         <WellnessCorner checkin={checkin} onCheckin={setCheckin} article={article}
                             onOpenArticle={() => navigate(`/wellness?articleId=${article.id}`)}
                             onOpenWellness={(q) => navigate(`/wellness${q ? `?${q}` : ''}`)} />
@@ -281,29 +307,13 @@ const Dashboard = () => {
 
     return (
         <div className={`db-page is-${phase}`}>
-            <NowCard
-                phase={phase}
-                greeting={greetingFor(now)}
-                name={profile.name?.trim().split(/\s+/)[0]}
-                mission={profile.mission}
-                date={format(now, 'EEEE, MMMM d')}
-                candidates={candidates}
-                index={nowIndex}
-                onNext={() => setNowIndex(i => i + 1)}
-                onAction={onNowAction}
-                strip={strip}
-                editing={editing}
-            >
-                {widgets.dayStrip !== false && (
-                    <DayStrip strip={strip} allDay={todayEvents.filter(e => e.allDay)} dueToday={dueToday}
-                        onFree={() => startFocus(null)} onOpenCalendar={() => navigate(`/calendar?day=${today}`)} />
-                )}
-            </NowCard>
-
             <div className="db-bar">
                 {editing ? (
                     <>
-                        <span className="db-sub">Move cards up or down, or hide the ones you don't use. Changes save right away.</span>
+                        <span className="db-sub">Pick a layout, or move and hide cards yourself. Saves right away.</span>
+                        <span className="db-presets" role="group" aria-label="Layouts">
+                            {PRESETS.map(pr => <button key={pr.id} type="button" className="db-preset" title={pr.hint} onClick={() => applyPreset(pr)}>{pr.label}</button>)}
+                        </span>
                         <label className="db-toggle">
                             <input type="checkbox" checked={widgets.dayStrip !== false} onChange={() => toggleCard('dayStrip')} /> Show the day timeline
                         </label>
@@ -314,14 +324,34 @@ const Dashboard = () => {
                 )}
             </div>
 
-            {/* Two columns filled alternately, so a tall card never leaves a hole beside it.
-                On narrow screens the columns dissolve and CSS order restores the list order. */}
-            <div className="db-grid">
-                {[0, 1].map(col => (
-                    <div key={col} className="db-col">
-                        {visibleOrder.map((id, i) => (i % 2 === col ? <div key={id} className="db-slot" style={{ order: i }}>{renderCard(id, i)}</div> : null))}
-                    </div>
-                ))}
+            {/* DASH-3: two independent columns, so a tall card never leaves a hole beside a short one.
+                Left (wide): the Now card with the timeline, then capture and progress.
+                Right: What matters today, Habits, Goals, Wellness. Under 900 px: Now, right cards, left cards. */}
+            <div className="db-cols">
+                <div className="db-col db-left">
+                    <NowCard
+                        phase={phase}
+                        greeting={greetingFor(now)}
+                        name={profile.name?.trim().split(/\s+/)[0]}
+                        mission={profile.mission}
+                        date={format(now, 'EEEE, MMMM d')}
+                        candidates={candidates}
+                        index={nowIndex}
+                        onNext={() => setNowIndex(i => i + 1)}
+                        onAction={onNowAction}
+                        strip={strip}
+                        editing={editing}
+                    >
+                        {widgets.dayStrip !== false && (
+                            <DayStrip strip={strip} allDay={todayEvents.filter(e => e.allDay)} dueToday={dueToday}
+                                onFree={() => startFocus(null)} onOpenCalendar={() => navigate(`/calendar?day=${today}`)} onOpenTasks={() => navigate('/tasks')} />
+                        )}
+                    </NowCard>
+                    {shown(belowIds).map((id, i, list) => renderCard(id, i, list))}
+                </div>
+                <div className="db-col db-right">
+                    {shown(sideIds).map((id, i, list) => renderCard(id, i, list))}
+                </div>
             </div>
 
             <SoonRow />

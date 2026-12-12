@@ -20,7 +20,7 @@ const PACE_COPY = {
 const ROLE = { owner: 'Owner', member: 'Member', invited: 'Invited' };
 
 const GoalSidePanel = ({
-    progress, milestonesDone, milestonesTotal, stepsDone, stepsTotal, pace, members, activity, achieved, habits = [], onOpenHabit, onAddHabit, notes = [], onOpenNote, onNewNote,
+    hideProgress = false, progress, milestonesDone, milestonesTotal, stepsDone, stepsTotal, pace, members, activity, achieved, habits = [], onOpenHabit, onAddHabit, notes = [], onOpenNote, onNewNote,
     sharing = null, // SOC-10: { shared, ready, offline, busy, amOwner, ended, room, cap, rows, onShare, onInvite, onLeave, onRemove, onStop } or null (personal, Grove off)
 }) => {
     const pct = Math.round(progress * 100);
@@ -28,7 +28,7 @@ const GoalSidePanel = ({
 
     return (
         <aside className="gl-side">
-            <section className="gl-panel">
+            {!hideProgress && <section className="gl-panel">
                 <span className="tk-eyebrow">Progress</span>
                 <div className="gl-prog-big">
                     <strong>{achieved ? 100 : pct}%</strong>
@@ -48,7 +48,7 @@ const GoalSidePanel = ({
                         <p className="gl-pace tone-neutral">Finish a few steps and a pace forecast appears here.</p>
                     )
                 )}
-            </section>
+            </section>}
 
             <section className="gl-panel">
                 <span className="tk-eyebrow">Supporting habits</span>

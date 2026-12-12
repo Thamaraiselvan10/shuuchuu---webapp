@@ -149,13 +149,27 @@
 .st-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
 .st-seg .gl-seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-volume { display: inline-flex; align-items: center; gap: 12px; }
-.st-volume input[type='range'] { width: 150px; accent-color: var(--primary-color); }
+/* Volume sliders: thin filled track, small thumb, no boxed focus ring (the global input focus ring is switched off here; the thumb shows focus) */
+.st-volume input[type='range'], .st-volume input[type='range']:focus, .st-volume input[type='range']:focus-visible {
+    -webkit-appearance: none; appearance: none; width: 150px; height: 18px; padding: 0; margin: 0; border: none; border-radius: 999px;
+    background: transparent; box-shadow: none; outline: none; cursor: pointer;
+}
+.st-volume input[type='range']::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 999px;
+    background: linear-gradient(to right, var(--primary-color) var(--pct, 50%), var(--gl-track, rgba(128, 128, 140, 0.25)) var(--pct, 50%));
+}
+.st-volume input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--primary-color); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.st-volume input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.25); }
+.st-volume input[type='range']:disabled { opacity: 0.45; cursor: not-allowed; }
 .st-quiet { display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-muted); }
 .st-soon { margin: 0; }
 .st-hint { font-size: 12px; color: var(--text-muted); font-weight: 500; }
 .st-status { margin: 8px 0 0; font-size: 12.5px; }
 .st-status.is-ok { color: var(--gl-good); }
-.st-status.is-bad { color: var(--gl-amber); }
+.st-status.is-bad { color: var(--warn); }
 
 /* Accent themes */
 .st-accent { display: flex; flex-direction: column; gap: 14px; }
@@ -205,7 +219,7 @@ button.st-theme:focus-visible { outline: 2px solid var(--primary-color); outline
 .st-keys:hover { border-color: var(--primary-color); }
 .st-keys.is-listening { border-color: var(--primary-color); color: var(--primary-color); font-weight: 700; }
 .st-keys:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.st-keyerr { flex-basis: 100%; text-align: right; font-size: 11.5px; color: var(--gl-amber); }
+.st-keyerr { flex-basis: 100%; text-align: right; font-size: 11.5px; color: var(--warn); }
 .st-reset { border: none; background: none; color: var(--primary-color); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 
 /* Music */

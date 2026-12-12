@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
-    Plus, Play, Pin, PinOff, CheckCircle2, Circle, CalendarPlus, CalendarClock, Trash2, FolderOpen,
+    Plus, Play, Pin, PinOff, CheckCircle2, Circle, CalendarPlus, CalendarClock, Trash2, FolderOpen, Inbox, CalendarDays, ArrowDownUp,
 } from '../components/icons';
 import { useTasks } from '../context/TasksContext';
 import { useToast } from '../context/ToastContext';
@@ -16,11 +16,13 @@ import TaskWindow from '../components/TaskWindow';
 import CategoryIcon from '../components/CategoryIcon';
 import CategoryIconPicker from '../components/CategoryIconPicker';
 import { DEFAULT_CATEGORY_ICON, iconForName } from '../data/categoryIcons';
-import TodayFocusPanel from '../components/tasks/TodayFocusPanel';
 import ProgressPanel from '../components/tasks/ProgressPanel';
-import FocusPicker from '../components/tasks/FocusPicker';
+import TaskDetail from '../components/tasks/TaskDetail';
 import RescheduleModal from '../components/tasks/RescheduleModal';
-import CategoryCard from '../components/tasks/CategoryCard';
+import { TaskGroup, TabEmpty, TodayList, SortContext } from '../components/tasks/TaskLists';
+import { TasksNav, CategoryFilter } from '../components/tasks/TasksNav';
+import TaskComposer from '../components/tasks/TaskComposer';
+import { splitTasks, SORT_OPTIONS } from '../utils/taskPlan';
 import NewTaskModal from '../components/tasks/NewTaskModal';
 import TaskDock from '../components/tasks/TaskDock';
 import QuickCapture from '../components/tasks/QuickCapture';
@@ -28,7 +30,7 @@ import QuickCapture from '../components/tasks/QuickCapture';
 const FOCUS_WINDOW_NAME = "Today's Focus";
 import {
     dayKey, isInTodayFocus, getCarryOverCandidates, getFocusProgress, buildNudges,
-    computeProgress, categoryStats, completionsOnDay, truncate, MAX_VISIBLE_NUDGES,
+    computeProgress, completionsOnDay, truncate, MAX_VISIBLE_NUDGES,
     LEGACY_DEFAULT_CATEGORIES, rescheduleDueDate,
 } from '../utils/taskInsights';
 import { syncedStore } from '../services/syncedStore';
@@ -119,7 +121,8 @@ const Tasks = () => {
     // Modal states
     const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState(false);
     const [isNewCategoryModalOpen, setIsNewCategoryModalOpen] = useState(false);
-    const [isPickerOpen, setIsPickerOpen] = useState(false);
+    const [sortBy, setSortBy] = useState(() => (['due', 'priority', 'newest', 'oldest'].includes(localStorage.getItem('tasks_sort')) ? localStorage.getItem('tasks_sort') : 'due')); // TASK-16
+    const [sortMenu, setSortMenu] = useState(null);
     const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
     // One task sent to the reschedule dialog from its menu (UI-2). Null means the overdue list.
     const [rescheduleOne, setRescheduleOne] = useState(null);
@@ -154,6 +157,14 @@ const Tasks = () => {
     const [captureCategory, setCaptureCategory] = useState(() => readStore('tasks_capture_category', ''));
     const [captureWaitingForCategory, setCaptureWaitingForCategory] = useState(false);
     const chooseCaptureCategory = (name) => { setCaptureCategory(name); writeStore('tasks_capture_category', name); };
+
+    // TASK-13: three places (Inbox, Today, Planned later) and an optional category filter. The tab is kept on this device.
+    const [tab, setTabState] = useState(() => { const t = readStore('tasks_tab', 'today'); return ['inbox', 'today', 'planned'].includes(t) ? t : 'today'; });
+    const setTab = (t) => { setTabState(t); writeStore('tasks_tab', t); };
+    const [catFilter, setCatFilter] = useState('');
+    const [detailId, setDetailId] = useState(null); // TASK-15: the open details popup
+    const [composer, setComposer] = useState(null); // TASK-14: null (closed) or { key, category, date }
+    useEffect(() => { setComposer(null); }, [tab]); // a fresh tab starts with the quiet "Add task" row, not an open box
 
     // New category form
     const [newCategory, setNewCategory] = useState({ name: '', icon: DEFAULT_CATEGORY_ICON, hue: null });
@@ -239,6 +250,7 @@ const Tasks = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     useEffect(() => {
         if (searchParams.get('focus') === 'true') {
+            setTab('today');
             setHighlightFocus(true);
             const id = setTimeout(() => setHighlightFocus(false), 1600);
             return () => clearTimeout(id);
@@ -283,6 +295,12 @@ const Tasks = () => {
     const doneToday = useMemo(() => completionsOnDay(completions, now), [completions, now]);
     const stats = useMemo(() => computeProgress({ completions, tasks, now }), [completions, tasks, now]);
     const focusMinutesToday = timer?.getTodayMinutes ? timer.getTodayMinutes() : 0;
+
+    // TASK-13: Inbox (no day yet), Planned later (a day ahead, by day), Due today but not picked.
+    const split = useMemo(() => splitTasks(tasks, now, catFilter), [tasks, now, catFilter]);
+    const allSplit = useMemo(() => splitTasks(tasks, now, ''), [tasks, now]);
+    const hasUncategorised = tasks.some(t => !t.category && t.status !== 'completed');
+    const tabCounts = { inbox: allSplit.inbox.length, today: focusProgress.open.length + allSplit.dueToday.length, planned: allSplit.plannedCount };
 
     // ---------- Window management ----------
     const openCategoryWindow = (category) => {
@@ -410,15 +428,13 @@ const Tasks = () => {
 
     // ---------- Task actions ----------
     const openNewTaskModal = (categoryName, { toToday = false } = {}) => {
-        if (categories.length === 0) {
-            // Categories come first, and the user names them.
-            setPendingTaskAfterCategory({ toToday });
-            setIsNewCategoryModalOpen(true);
-            return;
-        }
+        // TASK-14: adding a task opens the inline composer at the top of the list (no pop-up).
         const valid = categories.some(c => c.name === categoryName);
-        setTaskFormDefaults({ category: valid ? categoryName : categories[0].name, toToday });
-        setIsNewTaskModalOpen(true);
+        setComposer({
+            key: Date.now(),
+            category: valid ? categoryName : (catFilter && catFilter !== '__none' ? catFilter : ''),
+            date: toToday || tab === 'today' ? 'today' : tab === 'planned' ? 'tomorrow' : 'none',
+        });
     };
 
     // ?new=1 (from the command palette, NAV-2) opens the new-task form.
@@ -441,13 +457,7 @@ const Tasks = () => {
 
     // TASK-9: one-line capture. Estimate stays "Not sure" unless the text says "for 1h". Undo removes the new task.
     const handleQuickCapture = async ({ title, due, estimate, toFocus }) => {
-        const name = categories.some(c => c.name === captureCategory) ? captureCategory : categories[0]?.name;
-        if (!name) {
-            // D-19: a task needs a category. Ask for one; the text stays in the field.
-            setCaptureWaitingForCategory(true);
-            setIsNewCategoryModalOpen(true);
-            return false;
-        }
+        const name = categories.some(c => c.name === captureCategory) ? captureCategory : ''; // '' = Inbox
         try {
             const created = await addTask({
                 title,
@@ -457,7 +467,7 @@ const Tasks = () => {
                 focus_date: toFocus ? dayKey() : null,
                 is_today_focus: toFocus ? 1 : 0,
             });
-            showToast(toFocus ? `Added to today: ${truncate(title, 32)}` : `Added to ${name}: ${truncate(title, 32)}`, 'success', {
+            showToast(toFocus ? `Added to today: ${truncate(title, 32)}` : due ? `Planned: ${truncate(title, 32)}` : `Added to Inbox: ${truncate(title, 32)}`, 'success', {
                 action: { label: 'Undo', onClick: () => deleteTask(created.id) },
             });
             return true;
@@ -467,8 +477,43 @@ const Tasks = () => {
         }
     };
 
+    // TASK-14: add from the composer. Today means Today's tasks, a date means Planned later, neither means the Inbox.
+    const handleComposerSubmit = async ({ title, category, priority, due_at, estimated_minutes, toToday }) => {
+        try {
+            const created = await addTask({
+                title, category, priority, due_at, estimated_minutes,
+                focus_date: toToday ? dayKey() : null,
+                is_today_focus: toToday ? 1 : 0,
+            });
+            const where = toToday ? 'Added to today' : due_at ? 'Planned' : 'Added to Inbox';
+            showToast(`${where}: ${truncate(title, 32)}`, 'success', { action: { label: 'Undo', onClick: () => deleteTask(created.id) } });
+        } catch {
+            showToast('Could not save the task. Restart the app if this keeps happening.', 'error');
+        }
+    };
+
     // Small and reversible: delete at once, offer Undo (UI-1, TASK-1).
     const handleDeleteTask = (id) => deleteTaskWithUndo(id);
+
+    // TASK-12: ticking a row in Inbox or a category. Small and reversible: Undo in the toast.
+    const handleCompleteRow = async (task) => {
+        await updateTaskStatus(task.id, 'completed');
+        showToast(`Done: ${truncate(task.title, 32)}`, 'success', { action: { label: 'Undo', onClick: () => updateTaskStatus(task.id, 'pending') } });
+    };
+    const handleAddToToday = async (task) => {
+        await setTodayFocus([task.id], true);
+        showToast(`Added to today: ${truncate(task.title, 32)}`, 'success', { action: { label: 'Undo', onClick: () => setTodayFocus([task.id], false) } });
+    };
+    // TASK-13: give a task a day. Today = Today's tasks; the others set the due day (reversible with Undo).
+    const handlePlanTask = async (task, kind) => {
+        if (kind === 'today') return handleAddToToday(task);
+        const prev = { due_at: task.due_at || null, planned_start: task.planned_start || null, planned_minutes: task.planned_minutes || null, focus_date: task.focus_date || null };
+        const patch = kind === 'none'
+            ? { due_at: null, planned_start: null, planned_minutes: null }
+            : { due_at: rescheduleDueDate(kind, task, now), planned_start: null, planned_minutes: null, focus_date: null };
+        await updateTask(task.id, patch);
+        showToast(kind === 'none' ? 'Back in your Inbox' : `Planned: ${truncate(task.title, 32)}`, 'success', { action: { label: 'Undo', onClick: () => updateTask(task.id, prev) } });
+    };
 
     const handleCompleteFocusTask = async (task) => {
         await updateTaskStatus(task.id, 'completed');
@@ -492,12 +537,6 @@ const Tasks = () => {
         showToast(`Moved out of today. It's still in ${task.category || 'its category'}.`, 'info', {
             action: { label: 'Undo', onClick: () => setTodayFocus([task.id], true) },
         });
-    };
-
-    const handlePickerConfirm = async (ids) => {
-        await setTodayFocus(ids, true);
-        setIsPickerOpen(false);
-        showToast(ids.length === 1 ? 'Added 1 task to today' : `Added ${ids.length} tasks to today`, 'success');
     };
 
     const handleCarryAdd = async () => {
@@ -601,6 +640,10 @@ const Tasks = () => {
         setContextMenu({ type, data, anchor: e.rect ? { rect: e.rect } : { x: e.clientX, y: e.clientY } });
     };
     const handleCategoryMenu = (e, category) => openMenu('category', category, e);
+    const handlePlanMenu = (e, task) => {
+        const r = e.currentTarget?.getBoundingClientRect?.();
+        openMenu('plan', task, r ? { preventDefault: () => {}, rect: r, clientX: r.left, clientY: r.bottom + 4 } : e);
+    };
     const handleTaskContextMenu = (e, task) => openMenu('task', task, e);
 
     const atLimit = categories.length >= CATEGORY_LIMIT;
@@ -685,21 +728,18 @@ const Tasks = () => {
                 : { label: 'Mark complete', icon: <CheckCircle2 size={15} />, onSelect: () => updateTaskStatus(task.id, 'completed') },
             { label: 'Move to tomorrow', icon: <CalendarPlus size={15} />, hidden: done || !hasDate, onSelect: () => handleMoveToTomorrow(task) },
             { label: 'Reschedule…', icon: <CalendarClock size={15} />, hidden: done || !task.due_at, onSelect: () => { setRescheduleOne(task); setIsRescheduleOpen(true); } },
-            {
-                type: 'segmented',
-                label: 'Priority',
-                value: Number(task.priority) || 0,
-                options: [
-                    { value: 2, label: 'High', color: 'var(--danger)' },
-                    { value: 1, label: 'Medium', color: '#e0a23a' },
-                    { value: 0, label: 'Low', color: '#43b86b' },
-                ],
-                onChange: (v) => updateTaskPriority(task.id, v),
-            },
             'divider',
             { label: 'Delete task', icon: <Trash2 size={15} />, danger: true, onSelect: () => handleDeleteTask(task.id) },
         ];
     };
+
+    const planMenuItems = (task) => [
+        { label: 'Today', icon: <Pin size={15} />, onSelect: () => handlePlanTask(task, 'today'), hidden: isInTodayFocus(task, now) },
+        { label: 'Tomorrow', icon: <CalendarPlus size={15} />, onSelect: () => handlePlanTask(task, 'tomorrow') },
+        { label: 'Next week', icon: <CalendarClock size={15} />, onSelect: () => handlePlanTask(task, 'next-week') },
+        { label: 'Pick a date…', icon: <CalendarDays size={15} />, onSelect: () => { setRescheduleOne(task); setIsRescheduleOpen(true); } },
+        ...((task.due_at || task.planned_start) ? ['divider', { label: 'Remove the date (back to Inbox)', icon: <Inbox size={15} />, onSelect: () => handlePlanTask(task, 'none') }] : []),
+    ];
 
     const categoryMenuItems = (category) => [
         { label: 'Open', icon: <FolderOpen size={15} />, onSelect: () => openCategoryWindow(category) },
@@ -707,6 +747,8 @@ const Tasks = () => {
         'divider',
         { label: 'Delete category', icon: <Trash2 size={15} />, danger: true, onSelect: () => handleDeleteCategory(category) },
     ];
+
+    const rowProps = { onOpen: (t) => setDetailId(t.id), onComplete: handleCompleteRow, onToday: handleAddToToday, onPlan: handlePlanMenu, onMore: handleTaskContextMenu };
 
     return (
         <div className="desktop-container" ref={containerRef}>
@@ -719,100 +761,132 @@ const Tasks = () => {
                         <h1 className="tk-title">Tasks</h1>
                         <p className="tk-date">{format(now, 'EEEE, d MMMM')}</p>
                     </div>
-                    <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => openNewTaskModal()}>
-                        <Plus size={16} /> New task
-                    </button>
-                </header>
-
-                <QuickCapture
-                    categories={categories}
-                    category={captureCategory}
-                    onCategoryChange={chooseCaptureCategory}
-                    onSubmit={handleQuickCapture}
-                    onNewCategory={openNewCategory}
-                />
-
-                <div className="tk-top">
-                    <TodayFocusPanel
-                        now={now}
-                        progress={focusProgress}
-                        nudges={nudges}
-                        carryOver={carryOver}
-                        categoriesByName={categoriesByName}
-                        doneToday={doneToday}
-                        hasAnyTasks={tasks.some(t => t.status !== 'completed')}
-                        highlight={highlightFocus}
-                        doneOpen={doneOpen}
-                        onToggleDone={toggleDoneOpen}
-                        onComplete={handleCompleteFocusTask}
-                        onStartFocus={handleStartFocus}
-                        onRemove={handleRemoveFromFocus}
-                        onOpenPicker={() => setIsPickerOpen(true)}
-                        onCreateTask={() => openNewTaskModal(undefined, { toToday: true })}
-                        onOpenWindow={openFocusWindow}
-                        onCarryAdd={handleCarryAdd}
-                        onCarryDismiss={handleCarryDismiss}
-                        onNudgeAction={handleNudgeAction}
-                        onNudgeDismiss={handleNudgeDismiss}
-                    />
                     <ProgressPanel
                         stats={stats}
                         focusMinutesToday={focusMinutesToday}
                         dailyGoalHours={timer?.dailyGoalHours}
                         onReschedule={() => setIsRescheduleOpen(true)}
                     />
-                </div>
+                </header>
 
-                <section className="tk-cats-section" aria-labelledby="tk-cats-title">
-                    <div className="tk-section-head">
-                        <h2 id="tk-cats-title" className="tk-section-title">
-                            Categories <span className="tk-pill">{categories.length}</span>
-                        </h2>
-                        {categories.length > 0 && <span className="tk-section-hint">Open a category to see its board</span>}
-                    </div>
-                    {categories.length === 0 && (
-                        <div className="tk-card tk-cats-empty">
-                            <span className="tk-empty-icon"><Plus size={22} /></span>
-                            <div>
-                                <h3>Make this space yours</h3>
-                                <p>
-                                    Categories are your own lists: a class, a project, home, a side hustle.
-                                    Create your first one, then add tasks to it.
-                                </p>
-                            </div>
-                            <button type="button" className="tk-btn tk-btn-primary" onClick={() => setIsNewCategoryModalOpen(true)}>
-                                <Plus size={15} /> Create a category
-                            </button>
-                        </div>
-                    )}
-                    <div className="tk-cats" hidden={categories.length === 0}>
-                        {categories.map(category => (
-                            <CategoryCard
-                                key={category.name}
-                                category={category}
-                                stats={categoryStats({ tasks, completions, categoryName: category.name, now })}
-                                onOpen={openCategoryWindow}
-                                onAddTask={(name) => openNewTaskModal(name)}
-                                onMore={handleCategoryMenu}
+                <div className="tk-navrow">
+                    <TasksNav tab={tab} onChange={setTab} counts={tabCounts} />
+                    <button
+                        type="button" className="tk-sort" aria-haspopup="menu" aria-label={`Sort tasks: ${SORT_OPTIONS.find(o => o.id === sortBy)?.label}`}
+                        onClick={(e) => setSortMenu({ rect: e.currentTarget.getBoundingClientRect() })}
+                    >
+                        <ArrowDownUp size={14} /> {SORT_OPTIONS.find(o => o.id === sortBy)?.label}
+                    </button>
+                </div>
+                {sortMenu && (
+                    <ActionMenu
+                        anchor={{ rect: sortMenu.rect }} caption="Sort each list by" onClose={() => setSortMenu(null)}
+                        items={SORT_OPTIONS.map(o => ({ label: o.label, checked: o.id === sortBy, onSelect: () => { setSortBy(o.id); localStorage.setItem('tasks_sort', o.id); } }))}
+                    />
+                )}
+
+                {tab !== 'today' && categories.length > 0 && (
+                    <CategoryFilter
+                        counts={(() => {
+                            const list = tab === 'inbox' ? allSplit.inbox : [...allSplit.overdue, ...allSplit.days.flatMap(d => d.tasks)];
+                            const n = { all: list.length };
+                            list.forEach(t => { const k = t.category || '__none'; n[k] = (n[k] || 0) + 1; });
+                            return n;
+                        })()}
+                        categories={categories}
+                        value={catFilter}
+                        onChange={setCatFilter}
+                        onNew={atLimit ? undefined : openNewCategory}
+                        onManage={handleCategoryMenu}
+                        onDelete={handleDeleteCategory}
+                        hasUncategorised={hasUncategorised}
+                    />
+                )}
+
+                <SortContext.Provider value={sortBy}>
+                <div className="tk-top is-wide">
+                    <div className="tk-main" role="tabpanel" id="tk-tabpanel" aria-labelledby={`tk-tab-${tab}`}>
+                        {composer ? (
+                            <TaskComposer
+                                key={composer.key}
+                                defaults={composer}
+                                categories={categories}
+                                onSubmit={handleComposerSubmit}
+                                onClose={() => setComposer(null)}
+                                onNewCategory={atLimit ? undefined : openNewCategory}
                             />
-                        ))}
-                        <button
-                            type="button"
-                            className={`tk-cat tk-cat-new ${atLimit ? 'is-limit' : ''}`}
-                            onClick={openNewCategory}
-                            aria-disabled={atLimit}
-                            aria-describedby={atLimit ? 'tk-limit-note' : undefined}
-                        >
-                            <span className="tk-cat-new-icon"><Plus size={18} /></span>
-                            New category
-                        </button>
+                        ) : (
+                            <button type="button" className="tk-add-task" onClick={() => openNewTaskModal()}>
+                                <span className="tk-add-task-plus"><Plus size={14} strokeWidth={3} /></span> Add task
+                            </button>
+                        )}
+                        {tab === 'inbox' && (
+                            <>
+                                {split.inbox.length === 0 ? (
+                                    <TabEmpty
+                                        icon={Inbox}
+                                        title={catFilter ? 'Nothing in the Inbox for this category' : 'Your Inbox is clear'}
+                                        text="Capture anything above, right now. When you know when to do it, tap Plan to give it a day."
+                                    />
+                                ) : (
+                                    <TaskGroup tasks={split.inbox} categoriesByName={categoriesByName} now={now} rowProps={rowProps} />
+                                )}
+                            </>
+                        )}
+
+                        {tab === 'today' && (
+                            <>
+                                <TodayList
+                                    progress={focusProgress}
+                                    nudges={nudges}
+                                    carryOver={carryOver}
+                                    categoriesByName={categoriesByName}
+                                    doneToday={doneToday}
+                                    now={now}
+                                    highlight={highlightFocus}
+                                    hasAnyTasks={tasks.some(t => t.status !== 'completed')}
+                                    rowProps={rowProps}
+                                    dueToday={allSplit.dueToday}
+                                    onStartFocus={handleStartFocus}
+                                    onCreateTask={() => openNewTaskModal(undefined, { toToday: true })}
+                                    onCarryAdd={handleCarryAdd}
+                                    onCarryDismiss={handleCarryDismiss}
+                                    onNudgeAction={handleNudgeAction}
+                                    onNudgeDismiss={handleNudgeDismiss}
+                                    onReopen={(id) => updateTaskStatus(id, 'pending')}
+                                />
+                            </>
+                        )}
+
+                        {tab === 'planned' && (
+                            <>
+                                <TaskGroup
+                                    title="Needs a new date" hint="Plans change. Pick a realistic day." tone="warn"
+                                    tasks={split.overdue} categoriesByName={categoriesByName} now={now} rowProps={rowProps}
+                                />
+                                {split.days.map(day => (
+                                    <TaskGroup key={day.key} title={day.label} tasks={day.tasks} categoriesByName={categoriesByName} now={now} rowProps={rowProps} />
+                                ))}
+                                {split.plannedCount === 0 && (
+                                    <TabEmpty
+                                        icon={CalendarDays}
+                                        title="Nothing planned for later"
+                                        text="Open your Inbox and tap Plan on a task to give it a day. It will show up here, in order."
+                                        action={<button type="button" className="tk-btn tk-btn-soft" onClick={() => setTab('inbox')}>Go to Inbox</button>}
+                                    />
+                                )}
+                            </>
+                        )}
+
+                        {atLimit && (
+                            <p id="tk-limit-note" className="tk-limit-note" role="note">
+                                You have {CATEGORY_LIMIT} categories, the most Shuuchuu keeps. Merge or delete one to add another.
+                            </p>
+                        )}
                     </div>
-                    {atLimit && (
-                        <p id="tk-limit-note" className="tk-limit-note" role="note">
-                            You have {CATEGORY_LIMIT} categories, the most Shuuchuu keeps. Merge or delete one to add another.
-                        </p>
-                    )}
-                </section>
+
+                </div>
+                </SortContext.Provider>
             </div>
 
             {/* Open Windows */}
@@ -880,24 +954,11 @@ const Tasks = () => {
                 <ActionMenu
                     anchor={contextMenu.anchor}
                     onClose={() => setContextMenu(null)}
-                    label={contextMenu.type === 'category' ? `Actions for ${contextMenu.data.name}` : `Actions for ${contextMenu.data.title}`}
-                    caption={contextMenu.anchor.rect ? undefined : truncate(contextMenu.type === 'category' ? contextMenu.data.name : contextMenu.data.title, 36)}
-                    items={contextMenu.type === 'category' ? categoryMenuItems(contextMenu.data) : taskMenuItems(contextMenu.data)}
+                    label={contextMenu.type === 'category' ? `Actions for ${contextMenu.data.name}` : contextMenu.type === 'plan' ? `Plan ${contextMenu.data.title}` : `Actions for ${contextMenu.data.title}`}
+                    caption={contextMenu.type === 'plan' ? 'Plan for' : contextMenu.anchor.rect ? undefined : truncate(contextMenu.type === 'category' ? contextMenu.data.name : contextMenu.data.title, 36)}
+                    items={contextMenu.type === 'category' ? categoryMenuItems(contextMenu.data) : contextMenu.type === 'plan' ? planMenuItems(contextMenu.data) : taskMenuItems(contextMenu.data)}
                 />
             )}
-
-            {/* Today's Focus picker (TASK-1, TASK-2) */}
-            <FocusPicker
-                isOpen={isPickerOpen}
-                onClose={() => setIsPickerOpen(false)}
-                tasks={tasks}
-                categories={categories}
-                carryOverIds={carryOverIds}
-                openFocusCount={focusProgress.open.length}
-                now={now}
-                onConfirm={handlePickerConfirm}
-                onCreateTask={() => { setIsPickerOpen(false); openNewTaskModal(undefined, { toToday: true }); }}
-            />
 
             {/* Needs a new date */}
             <RescheduleModal
@@ -960,6 +1021,8 @@ const Tasks = () => {
                     <button type="button" className="tk-btn tk-btn-primary" onClick={handleCreateCategory} disabled={!newCategory.name.trim()}>Add category</button>
                 </div>
             </Modal>
+
+            {detailId && <TaskDetail taskId={detailId} categories={categories} onClose={() => setDetailId(null)} />}
 
             <style>{`
                 .desktop-container {

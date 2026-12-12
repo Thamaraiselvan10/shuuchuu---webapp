@@ -84,6 +84,52 @@ const ART = {
             </g>
         </>
     ),
+    coherent: (
+        <>
+            <path className="pa-line pa-faint" d="M10 60 H190" />
+            <path className="pa-line" d="M10 60 C 30 20 50 20 70 60 S 110 100 130 60 S 170 20 190 60" />
+            <circle className="pa-dot" cx="130" cy="60" r="4" />
+        </>
+    ),
+    bodyscan: (
+        <>
+            <circle className="pa-solid" cx="100" cy="26" r="11" />
+            <path className="pa-limb" d="M100 40 V80 M100 50 L78 70 M100 50 L122 70 M100 80 L88 108 M100 80 L112 108" />
+            <path className="pa-line pa-faint" d="M52 36 H148 M52 60 H148 M52 84 H148" />
+        </>
+    ),
+    tension: (
+        <>
+            <circle className="pa-rip pa-r2" cx="100" cy="60" r="44" />
+            <circle className="pa-rip pa-r1" cx="100" cy="60" r="26" />
+            <path className="pa-line" d="M84 60 h32 M100 44 v32" />
+        </>
+    ),
+    mindful: (
+        <>
+            <path className="pa-line" d="M40 96 C 70 60 70 40 100 20 C 130 40 130 60 160 96 Z" />
+            <path className="pa-line pa-faint" d="M100 24 V100" />
+        </>
+    ),
+    kindness: (
+        <>
+            <path className="pa-solid" d="M100 98 C 40 62 52 22 82 30 C 92 33 98 40 100 46 C 102 40 108 33 118 30 C 148 22 160 62 100 98 Z" />
+        </>
+    ),
+    safeplace: (
+        <>
+            <circle className="pa-solid" cx="146" cy="32" r="14" />
+            <path className="pa-line" d="M10 96 L66 44 L104 80 L140 56 L190 96 Z" />
+            <path className="pa-line pa-faint" d="M10 106 H190" />
+        </>
+    ),
+    worry: (
+        <>
+            <rect className="pa-fill" x="52" y="22" width="96" height="76" rx="10" />
+            <rect className="pa-line" x="52" y="22" width="96" height="76" rx="10" />
+            <path className="pa-line pa-faint" d="M68 44 H132 M68 60 H132 M68 76 H108" />
+        </>
+    ),
     water: (
         <>
             <path className="pa-solid" d="M100 18 C 100 18 66 56 66 76 a34 34 0 0 0 68 0 C 134 56 100 18 100 18 Z" />

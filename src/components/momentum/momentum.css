@@ -175,7 +175,7 @@
 /* Activity log */
 .mo-integrity { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
 .mo-integrity.is-ok { color: var(--tk-success); }
-.mo-integrity.is-bad { color: var(--tk-amber); }
+.mo-integrity.is-bad { color: var(--warn); }
 .mo-log-scroll { max-height: 520px; overflow-y: auto; padding-right: 4px; }
 .mo-day h3 {
     position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 0 6px;
@@ -448,3 +448,98 @@
 @media (prefers-reduced-motion: reduce) {
     .mo-reveal-back, .mo-reveal, .mo-crate, .mo-crate-glow, .mo-reveal-card, .mo-reveal-card .mo-badge, .mo-crate-lid, .mo-reveal-chip { animation: none !important; transition: none !important; }
 }
+
+/* Reveal polish: one stage size for every beat, nothing escapes it, the card ends fully inside, the lid opens behind the card */
+.mo-reveal-stage { height: 340px; min-height: 0; overflow: hidden; }
+.mo-crate-stage { height: 100%; }
+.mo-reveal-card { bottom: 112px; margin-left: -80px; }
+.mo-reveal-card .mo-badge { width: 160px; }
+.mo-crate-front { height: 78px; }
+.mo-crate.is-open .mo-crate-lid { transform: translate(-2px, -20px) rotate(-9deg); }
+.mo-crate-stage.is-open .mo-crate { transform: translateY(26px); opacity: 0.4; transition: transform 0.9s ease 0.6s, opacity 0.9s ease 0.6s; }
+@keyframes mo-card-out { 0% { opacity: 0; transform: translateY(80px) scale(0.55); } 25% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.mo-reveal-streak, .mo-reveal-xp, .mo-reveal-more, .mo-reveal-summary { margin: auto 0; }
+.mo-reveal-foot { padding-top: 6px; }
+
+/* Reveal crate, final layout: crate and card share the centre of the stage (no absolute offsets, nothing can be clipped).
+   The crate opens, the card rises out of it into the middle, then the crate fades away. */
+.mo-reveal-stage { flex: 0 0 auto; height: 340px; overflow: visible; }
+.mo-crate-stage { display: grid; place-items: center; width: 100%; height: 340px; }
+.mo-crate-stage > * { grid-area: 1 / 1; }
+.mo-crate { position: relative; left: auto; bottom: auto; margin: 0; }
+.mo-reveal-card { position: relative; left: auto; bottom: auto; margin: 0; z-index: 3; }
+.mo-reveal-card .mo-badge { width: 170px; }
+.mo-crate-stage.is-open .mo-reveal-card { animation: mo-card-out2 1s 0.25s cubic-bezier(.25,.9,.3,1.1) forwards; }
+.mo-crate-stage.is-open .mo-crate { transform: translateY(24px); opacity: 0; transition: transform 0.8s ease 0.9s, opacity 0.8s ease 0.9s; }
+@keyframes mo-card-out2 { 0% { opacity: 0; transform: translateY(70px) scale(0.5); } 30% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+
+/* Your places (minimal): the picture carries the title and status; one saving line; a quiet open link */
+.mo-place { cursor: pointer; background: var(--card-bg); transition: border-color 0.2s ease; }
+.mo-place:hover { border-color: var(--primary-color); }
+.mo-place-art { height: 176px; align-items: stretch; }
+.mo-place-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 12, 24, 0.72) 0%, rgba(10, 12, 24, 0.25) 45%, transparent 70%); pointer-events: none; }
+.mo-place-art img { transition: transform 0.7s ease; }
+.mo-place:hover .mo-place-art img { transform: scale(1.04); }
+.mo-place-cap { position: absolute; left: 16px; right: 16px; bottom: 12px; z-index: 1; display: flex; flex-direction: column; gap: 2px; color: #fff; }
+.mo-place-cap h3 { margin: 0; font-family: var(--font-heading); font-size: 18px; color: #fff; }
+.mo-place-cap .mo-place-status { color: rgba(255, 255, 255, 0.85); font-size: 12.5px; line-height: 1.4; }
+.mo-place-dot { z-index: 2; }
+.mo-place-body { flex-direction: row; align-items: center; gap: 14px; padding: 12px 16px 14px; }
+.mo-place-goal { flex: 1; min-width: 0; padding: 0; border: none; background: none; gap: 6px; }
+.mo-place-goal span { align-items: baseline; }
+.mo-place-goal b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-place-goal em { font-size: 12px; flex-shrink: 0; }
+.mo-place-bar { height: 5px; }
+.mo-place-open { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 7px 12px; border: 1px solid var(--mo-line-strong); border-radius: 999px; background: transparent; color: var(--text-color); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.mo-place:hover .mo-place-open, .mo-place-open:hover { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+.mo-place-open:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+@media (max-width: 520px) { .mo-place-body { flex-direction: column; align-items: stretch; } }
+
+/* Activity log, compact: two days first, one quiet line per entry */
+.mo-log-card { gap: 8px; padding-top: 14px; padding-bottom: 14px; }
+.mo-log-card .mo-head h2 { font-size: 14px; }
+.mo-log-card .mo-integrity { font-size: 11.5px; padding: 2px 8px; }
+.mo-log-scroll { max-height: 240px; }
+.mo-log-card .mo-day h3 { font-size: 11.5px; margin: 6px 0 2px; }
+.mo-log-card .mo-day-total { font-size: 11px; }
+.mo-log { gap: 8px; padding: 4px 0; }
+.mo-log-icon { width: 20px; height: 20px; border-radius: 6px; background: none; }
+.mo-log-icon svg { width: 13px; height: 13px; }
+.mo-log-text { font-size: 12.5px; }
+.mo-log-amt { flex-direction: row; align-items: center; gap: 8px; font-size: 12px; }
+.mo-log-amt em { font-size: 11px; }
+.mo-log-card .mo-link { font-size: 12px; align-self: flex-start; }
+
+/* Quests (flat): no boxes, hairline rows; icon | title + count over a thin bar | a fixed reward column so every bar lines up */
+.mo-quests { gap: 0; }
+.mo-quest { display: grid; grid-template-columns: 28px minmax(0, 1fr) 92px; align-items: center; gap: 14px; padding: 12px 2px; border: none; border-radius: 0; background: none; box-shadow: none; }
+.mo-quest + .mo-quest { border-top: 1px solid var(--mo-line); }
+.mo-quest.is-done { background: none; box-shadow: none; border-color: var(--mo-line); }
+.mo-quest-icon { width: 28px; height: 28px; border-radius: 50%; }
+.mo-quest-main { gap: 7px; }
+.mo-quest-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mo-quest-title { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.mo-quest-count { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.mo-quest .mo-qbar { height: 5px; }
+.mo-quest-reward { display: flex; justify-content: flex-end; }
+.mo-quest-reward .tk-btn { padding: 6px 12px; font-size: 13px; }
+.mo-prize { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.mo-prize em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--text-muted); }
+.mo-quest.is-claimed { opacity: 1; }
+.mo-quest.is-claimed .mo-quest-title { color: var(--text-muted); font-weight: 600; }
+.mo-quest.is-claimed .mo-qbar i { background: var(--tk-success, var(--primary-color)); opacity: 0.55; }
+.mo-quest.is-claimed .mo-quest-count { display: none; }
+.mo-head-sub { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--mo-line); }
+@media (max-width: 520px) { .mo-quest { grid-template-columns: 28px minmax(0, 1fr); } .mo-quest-reward { grid-column: 2; justify-content: flex-start; } }
+
+/* Activity log: one icon style, even rows */
+.mo-log.is-badge .mo-log-icon, .mo-log.is-quest .mo-log-icon, .mo-log.is-lucky .mo-log-icon { background: none; }
+.mo-log { border-bottom-color: color-mix(in srgb, var(--mo-line) 60%, transparent); }
+.mo-log:last-child { border-bottom: none; }
+.mo-log-amt { min-width: 92px; justify-content: flex-end; }
+
+.mo-more { align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; border: 1px solid var(--mo-line-strong); border-radius: 999px; background: transparent; color: var(--text-color); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
+.mo-more:hover { background: var(--tk-track, rgba(0, 0, 0, 0.05)); }
+.mo-more:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.mo-more svg { transition: transform 0.2s ease; }
+.mo-more svg.is-up { transform: rotate(180deg); }

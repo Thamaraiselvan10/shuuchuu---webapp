@@ -1,7 +1,6 @@
 // WEB-ONLY. The habits list content shared by the phone screen and the tablet left pane.
 import React from 'react';
 import { Check, ChevronsUp, ChevronDown, Moon, Undo2, Pause, Play, RotateCcw, Pencil, X, Plus, BookOpen, ArrowUpRight } from '../../../../components/icons';
-import { HabitIdeasRow } from '../../../../components/habits/HabitIdeas';
 import SproutIcon, { HabitGlyph } from '../../../../components/SproutIcon';
 import { cueSentence, scheduleLabel, scheduleOf } from '../../../../utils/habitInsights';
 import { nextDueLabel } from './useHabitsData';
@@ -113,7 +112,6 @@ export function HabitsBody({ d, onOpen, selectedId }) {
 
     return (
         <div className="mx-hb-body">
-            {!loading && <HabitIdeasRow collapsed={d.ideasCollapsed} onToggle={d.toggleIdeas} onOpen={d.openIntro} />}
 
             {!loading && habits.length === 0 && paused.length === 0 ? (
                 <EmptyHero art={<span className="mx-hb-sprout"><SproutIcon size={40} /></span>} title="Start with one tiny habit"

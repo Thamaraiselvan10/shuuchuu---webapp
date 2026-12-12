@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { format, parseISO, isValid } from 'date-fns';
 import Modal from '../Modal';
+import { useToast } from '../../context/ToastContext';
 import DateTimePicker from '../DateTimePicker';
 
 const toInput = (iso) => {
@@ -16,6 +17,8 @@ const MilestoneModal = ({ isOpen, onClose, onSave, initialData = null }) => {
     const [description, setDescription] = useState('');
     const [start, setStart] = useState('');
     const [due, setDue] = useState('');
+    const { showToast } = useToast() || {};
+    const titleRef = React.useRef(null);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -30,21 +33,31 @@ const MilestoneModal = ({ isOpen, onClose, onSave, initialData = null }) => {
         onSave({ title: title.trim(), description: description.trim(), start_date: toIso(start), deadline: toIso(due) });
         onClose();
     };
+    // Enter on a NEW milestone saves it and leaves a fresh box open, so a whole road can be typed in one go.
+    const saveAndNext = () => {
+        const t = title.trim();
+        if (!t) return;
+        onSave({ title: t, description: description.trim(), start_date: toIso(start), deadline: toIso(due) });
+        showToast?.(`Added "${t}". Type the next one, or press Esc when done.`, 'success');
+        setTitle(''); setDescription(''); setStart(''); setDue('');
+        setTimeout(() => titleRef.current?.focus(), 0);
+    };
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} title={initialData ? 'Edit milestone' : 'New milestone'} maxWidth="480px">
             <div className="gl-form" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); }}>
                 <input
+                    ref={titleRef}
                     className="gl-wiz-title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey) save(); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); if (initialData) save(); else saveAndNext(); } }}
                     placeholder="e.g. Finish the design"
                     maxLength={100}
                     autoFocus
                     aria-label="Milestone title"
                 />
-                <p className="gl-hint">A milestone is a checkpoint you can see: "Prototype works", "First 5K run".</p>
+                <p className="gl-hint">A milestone is a checkpoint you can see: "Prototype works", "First 5K run".{!initialData && ' Press Enter to add it and type the next one.'}</p>
                 <div className="gl-field">
                     <label className="gl-label" htmlFor="gl-ms-desc">What does "done" look like? <em>(optional)</em></label>
                     <textarea id="gl-ms-desc" className="gl-input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format, isSameMonth, isToday } from 'date-fns';
-import { Moon, PartyPopper, Sparkles } from '../icons';
+import { CheckCircle2, Moon, PartyPopper, Sparkles } from '../icons';
 import { WEEK, dayKey, fmtTime } from '../../utils/calendarInsights';
 import ItemGlyph from './ItemGlyph';
 import MorePopover from './MorePopover';
@@ -23,7 +23,11 @@ const MonthGrid = ({ days, anchor, timedByDay, allDayByDay, loadByDay, holidaysB
             <div className="cl-month-grid" style={{ gridTemplateRows: `repeat(${days.length / 7}, minmax(108px, 1fr))` }}>
                 {days.map(d => {
                     const k = dayKey(d);
-                    const items = [...(allDayByDay.get(k) || []), ...(timedByDay.get(k) || [])];
+                    const all = [...(allDayByDay.get(k) || []), ...(timedByDay.get(k) || [])];
+                    // The habits chip is a small badge in the day's top right corner, not a row among the items.
+                    const habit = all.find(i => i.kind === 'habits');
+                    const items = all.filter(i => i.kind !== 'habits');
+                    const taskItems = items.filter(i => i.kind === 'task' || i.kind === 'due');
                     // Show 3, or all 4 when only one would be hidden (a "+1 more" row saves nothing).
                     const shown = items.length > MAX_ITEMS + 1 ? items.slice(0, MAX_ITEMS) : items;
                     const hidden = items.slice(shown.length);
@@ -53,6 +57,28 @@ const MonthGrid = ({ days, anchor, timedByDay, allDayByDay, loadByDay, holidaysB
                                 {holiday ? <span className="cl-mcell-mark" title={holiday}><PartyPopper size={10} /> {holiday}</span>
                                     : rest ? <span className="cl-mcell-mark"><Moon size={10} /> Rest</span>
                                         : fresh ? <span className="cl-mcell-mark is-fresh" title={fresh}><Sparkles size={10} /> {fresh}</span> : null}
+                                {(habit || taskItems.length > 0) && (
+                                    <span className="cl-mbadges">
+                                        {taskItems.length > 0 && (
+                                            <button
+                                                type="button" className="cl-mhabit cl-mtask"
+                                                onClick={(e) => { e.stopPropagation(); setMore({ rect: e.currentTarget.getBoundingClientRect(), title: `Tasks, ${format(d, 'EEE, MMM d')}`, items: taskItems }); }}
+                                                title={`${taskItems.length} ${taskItems.length === 1 ? 'task' : 'tasks'}`} aria-label={`${taskItems.length} tasks`}
+                                            >
+                                                <CheckCircle2 size={11} /> {taskItems.length}
+                                            </button>
+                                        )}
+                                        {habit && (
+                                            <button
+                                                type="button" className={`cl-mhabit gl-c-${habit.color || 'teal'}`}
+                                                onClick={(e) => { e.stopPropagation(); onItemClick(habit, e.currentTarget.getBoundingClientRect()); }}
+                                                title={habit.tooltip || `Habits done / scheduled: ${habit.short}`} aria-label={`Habits ${habit.short}`}
+                                            >
+                                                <SproutIcon size={11} /> {habit.short}
+                                            </button>
+                                        )}
+                                    </span>
+                                )}
                             </div>
                             <div className="cl-mcell-items">
                                 {shown.map(it => (

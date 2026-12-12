@@ -141,7 +141,7 @@ const TodayFocusPanel = ({
     const allDone = total > 0 && open.length === 0;
 
     return (
-        <section data-tour="today-focus" className={`tk-card tk-focus ${highlight ? 'is-highlighted' : ''}`} aria-labelledby="tk-focus-title">
+        <section data-tour="today-focus" className={`tk-focus is-plain ${highlight ? 'is-highlighted' : ''}`} aria-labelledby="tk-focus-title">
             <header className="tk-focus-head">
                 <div>
                     <div className="tk-eyebrow">Today's Focus</div>

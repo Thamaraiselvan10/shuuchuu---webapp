@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS = {
     notificationsEnabled: true,
     // Music Settings
     isMusicEnabled: true,
-    // FOCUS-9: currentTrack is a reference { id, name, type } (never a src). Default is the built-in Soft rain.
+    // FOCUS-9: currentTrack is a reference { id, name, type } (never a src). Default (FOCUS-14) is Shuffle lo-fi beats.
     // playlist holds only the user's own MP3s (with src). Built-in sounds come from data/soundscapes.js.
     currentTrack: defaultTrackRef(),
     musicVolume: 0.5,
@@ -51,7 +51,9 @@ export const DEFAULT_SETTINGS = {
     // Dashboard Widget Configuration
     // Dashboard (DASH-1): which cards show, and their order (ids from utils/dashboardInsights CARDS)
     dashboardWidgets: { dayStrip: true, dailyProgress: true, dailyArticle: true, goals: true, tasks: true, habits: true, notes: true },
-    dashboardOrder: ['tasks', 'habits', 'dailyProgress', 'goals', 'dailyArticle', 'notes'],
+    dashboardOrder: ['tasks', 'habits', 'goals', 'dailyArticle', 'notes', 'dailyProgress'],
+    // DASH-2: cards that start folded to their one-line summary (true = folded)
+    dashboardCollapsed: { goals: true, dailyArticle: true },
     // Sidebar (NAV-1, brief: docs/phase-one/briefs/sidebar.md). mode: 'rail' | 'expanded' | 'auto'.
     // pinned keeps the rail open (and pushes the page); showCounts swaps the soft dots for numbers.
     // showExtensions: the Extensions page (EXT-1), shown by default.
@@ -62,6 +64,8 @@ export const DEFAULT_SETTINGS = {
     grove: { enabled: true, nativeNotify: false, visibility: { showUpWeek: true, shelf: true, since: true, focusWeekMinutes: false, level: false, identity: false, habitsWeek: false } },
     // Focus companion lines under the Focus title and in the mini timer (FOCUS-5)
     focusLines: true,
+    // Meteor shower behind the Focus page (FOCUS-16)
+    focusMeteors: true,
     // Motivational Notifications
     motivationalNotificationsEnabled: true,
     motivationalNotificationInterval: 60, // minutes
@@ -131,6 +135,7 @@ const load = () => {
             ...p,
             shortcuts,
             dashboardWidgets: { ...d.dashboardWidgets, ...p.dashboardWidgets },
+            dashboardCollapsed: { ...d.dashboardCollapsed, ...p.dashboardCollapsed },
             momentum: { ...d.momentum, ...p.momentum },
             grove: { ...d.grove, ...p.grove, visibility: { ...d.grove.visibility, ...p.grove?.visibility } },
             soundCategories: { ...d.soundCategories, ...p.soundCategories },
@@ -147,8 +152,16 @@ const load = () => {
             },
             calendar: { ...d.calendar, ...p.calendar, layers: { ...d.calendar.layers, ...p.calendar?.layers } },
         };
-        // FOCUS-9: no track or an old one with a src becomes a reference; no track means Soft rain.
-        return { ...merged, ...migrateMusic(merged) };
+        // FOCUS-9: no track or an old one with a src becomes a reference; no track means the shuffle default.
+        const music = migrateMusic(merged);
+        // FOCUS-14: the default changed from Soft rain to shuffled lo-fi. Once, an untouched Soft rain moves to the new default.
+        try {
+            if (!localStorage.getItem('music_default_shuffle')) {
+                localStorage.setItem('music_default_shuffle', '1');
+                if (music.currentTrack?.id === 'builtin:rain') music.currentTrack = defaultTrackRef();
+            }
+        } catch { /* storage unavailable */ }
+        return { ...merged, ...music };
     } catch (e) {
         console.error('Failed to parse settings', e);
         return d;

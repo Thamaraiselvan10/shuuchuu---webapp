@@ -10,7 +10,6 @@ import { useActionSheet } from '../../components/ActionSheet';
 import TimeGrid from '../../../../components/calendar/TimeGrid';
 import AgendaList from '../../../../components/calendar/AgendaList';
 import ItemModal from '../../../../components/calendar/ItemModal';
-import WeekPlanner from '../../../../components/calendar/WeekPlanner';
 import { readPref } from '../../../../services/syncedStore';
 import { atMinutes, dayKey } from '../../../../utils/calendarInsights';
 import { useCalendarModel } from './useCalendarModel';
@@ -48,7 +47,6 @@ export default function CalendarScreen() {
     const [layersOpen, setLayersOpen] = useState(false);
     const [toPlanOpen, setToPlanOpen] = useState(false);
     const [quickOpen, setQuickOpen] = useState(false);
-    const [plannerOpen, setPlannerOpen] = useState(false);
     const lastPointer = useRef('mouse');
 
     const rangeKeys = useMemo(() => new Set(days.map(dayKey)), [days]);
@@ -56,14 +54,6 @@ export default function CalendarScreen() {
     const openCreate = (start, end, extra = {}) => setModal({ initial: { start, end, kind: readPref('calendar_create_kind', 'event'), ...extra } });
     const newHere = (day) => openCreate(addMinutes(startOfDay(day), 9 * 60), addMinutes(startOfDay(day), 10 * 60));
     const newNow = () => openCreate(addMinutes(startOfDay(anchor), Math.max(9 * 60, Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30)), null);
-
-    const openPlanner = async () => { await m.loadLookBack(); setPlannerOpen(true); };
-    useEffect(() => {
-        if (!m.planRequested) return;
-        m.clearPlanRequest();
-        openPlanner();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [m.planRequested]);
 
     // TimeGrid swallows the click that ends a touch long-press move with a flag only the next movable block clears; if the person next taps a
     // repeating event (not movable) that tap would be lost. Consume the flag with one synthetic click on a block (touch moves only).
@@ -113,7 +103,6 @@ export default function CalendarScreen() {
     const fabActions = [
         { label: 'Quick add', icon: <Zap size={20} />, onSelect: () => setQuickOpen(true) },
         { label: 'Rest day', icon: <Moon size={20} />, onSelect: () => m.toggleRestDay(anchor) },
-        { label: 'Plan week', icon: <CalendarCheck size={20} />, onSelect: openPlanner },
         { label: 'Find a time', icon: <CalendarClock size={20} />, onSelect: () => setToPlanOpen(true) },
     ];
     const ui = {
@@ -134,7 +123,6 @@ export default function CalendarScreen() {
             actions={[
                 { id: 'layers', icon: <Layers size={22} />, label: 'Show on calendar', onClick: () => setLayersOpen(true) },
                 { id: 'quick', icon: <Zap size={22} />, label: 'Quick add', onClick: () => setQuickOpen(true) },
-                { id: 'plan', icon: <CalendarCheck size={22} />, label: 'Plan week', onClick: openPlanner },
             ]}
             fab={{ icon: <Plus size={26} />, label: 'New event or task', onClick: newNow, longPressActions: fabActions }}
         >
@@ -146,7 +134,6 @@ export default function CalendarScreen() {
                 <ChipRow className="mx-cal-chips" aria-label="Calendar tools">
                     <Chip icon={<CalendarClock size={16} />} count={toPlanCount || undefined} onClick={() => setToPlanOpen(true)}>To plan</Chip>
                     <Chip icon={<Zap size={16} />} onClick={() => setQuickOpen(true)}>Quick add</Chip>
-                    <Chip icon={<CalendarCheck size={16} />} onClick={openPlanner}>Plan week</Chip>
                 </ChipRow>
 
                 <div className="mx-cal-body" data-view={view} onPointerDownCapture={(e) => { lastPointer.current = e.pointerType; }} onClick={onGridClick}>
@@ -188,14 +175,6 @@ export default function CalendarScreen() {
                 onClose={() => setModal(null)}
                 onSave={(data) => m.saveItem(data, modal?.initial)}
                 onDelete={() => m.deleteEvent(modal.initial.event, modal.initial.occurrence)}
-            />
-            <WeekPlanner
-                isOpen={plannerOpen}
-                onClose={() => setPlannerOpen(false)}
-                lookBack={m.lookBack}
-                candidates={m.plannerCandidates}
-                placeAll={m.placeAll}
-                onApply={m.applyPlacements}
             />
         </Screen>
     );

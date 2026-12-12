@@ -31,9 +31,9 @@ export const GROUPS = [
     { id: 'sound', label: 'Sound', icon: Volume2, blurb: 'Soft, playful sounds made in the app. Quiet in quiet hours, and during a focus session only the timer sounds play.', resetKeys: ['soundEnabled', 'soundVolume', 'soundCategories'] },
     { id: 'account', label: 'Account & sync', icon: Cloud, blurb: 'An optional account, to keep your devices in step. Everything stays on this PC unless you sync.', resetKeys: [] },
     { id: 'grove', label: 'Grove', icon: Trees, blurb: 'Grow alongside a few friends. Optional, private by default, and it needs a free account.', resetKeys: ['grove'] },
-    { id: 'focus', label: 'Focus & breaks', icon: Timer, blurb: 'Timer lengths, music, and reminders to rest.', resetKeys: ['timer', 'isMusicEnabled', 'musicVolume', 'focusLines', 'wellness'] },
+    { id: 'focus', label: 'Focus & breaks', icon: Timer, blurb: 'Timer lengths, music, and reminders to rest.', resetKeys: ['timer', 'isMusicEnabled', 'musicVolume', 'focusLines', 'focusMeteors', 'wellness'] },
     { id: 'notifications', label: 'Notifications', icon: Bell, blurb: 'What may interrupt you, and when it may not.', resetKeys: ['notificationsEnabled', 'taskNotificationMinutes', 'motivationalNotificationsEnabled', 'motivationalNotificationInterval', 'notifyAboutHabits', 'notifyAboutFocusTasks', 'notifyAboutGoals', 'notifications'] },
-    { id: 'sections', label: 'Sections', icon: LayoutGrid, blurb: 'Options for Tasks, Calendar, Dashboard and more.', resetKeys: ['autoDeleteDoneTasks', 'autoDeleteDoneTasksHours', 'calendar', 'dashboardWidgets', 'dashboardOrder', 'momentum', 'sidebar'] },
+    { id: 'sections', label: 'Sections', icon: LayoutGrid, blurb: 'Options for Tasks, Calendar, Dashboard and more.', resetKeys: ['autoDeleteDoneTasks', 'autoDeleteDoneTasksHours', 'calendar', 'dashboardWidgets', 'dashboardOrder', 'dashboardCollapsed', 'momentum', 'sidebar'] },
     { id: 'keyboard', label: 'Keyboard', icon: Keyboard, blurb: 'Shortcuts, all of them yours to change.', resetKeys: ['shortcuts', 'notes'] },
     { id: 'ai', label: 'AI assistant', icon: Sparkles, blurb: 'Where the assistant connects.', resetKeys: ['aiEndpoint'] },
     { id: 'data', label: 'Privacy & data', icon: ShieldCheck, blurb: 'Your data lives on this computer. Back it up or take it with you.', resetKeys: [] },
@@ -232,7 +232,7 @@ export const buildRows = (c) => {
         { id: 'volume', group: 'sound', title: 'Volume', desc: 'How loud app sounds are.', keywords: 'volume loud quiet sound test',
             control: (
                 <span className="st-volume">
-                    <input type="range" min="0.05" max="1" step="0.05" value={s.soundVolume} disabled={!s.soundEnabled} aria-label="Volume" onChange={(e) => up({ soundVolume: Number(e.target.value) })} />
+                    <input type="range" min="0.05" max="1" step="0.05" value={s.soundVolume} style={{ '--pct': `${((s.soundVolume - 0.05) / 0.95) * 100}%` }} disabled={!s.soundEnabled} aria-label="Volume" onChange={(e) => up({ soundVolume: Number(e.target.value) })} />
                     <button type="button" className="tk-btn tk-btn-ghost" disabled={!s.soundEnabled} onClick={() => playSound('habitCheck', { sample: true })}><Play size={13} /> Test</button>
                 </span>
             ),
@@ -348,7 +348,9 @@ export const buildRows = (c) => {
             changed: s.timer.longBreak !== D.timer.longBreak },
         { id: 'focus-lines', group: 'focus', title: 'Show focus lines', desc: 'One short, calm line under the timer that fits the moment. It changes gently, never during a hover. Off shows nothing.', keywords: 'focus lines words quotes text companion motivation phrases mini timer',
             control: sw('focusLines', 'Show focus lines'), changed: s.focusLines !== D.focusLines },
-        { id: 'music-on', group: 'focus', title: 'Music while I focus', desc: 'Play your focus sound while a session runs. Soft rain is the default.', keywords: 'music focus playlist lofi audio rain sound',
+        { id: 'focus-meteors', group: 'focus', title: 'Meteor shower', desc: 'A few quiet shooting stars fall behind the Focus page. Off keeps the background still.', keywords: 'meteor meteors stars space animation theme background motion',
+            control: sw('focusMeteors', 'Meteor shower'), changed: s.focusMeteors !== D.focusMeteors },
+        { id: 'music-on', group: 'focus', title: 'Music while I focus', desc: 'Play your focus sound while a session runs. A shuffled lo-fi beat is the default.', keywords: 'music focus playlist lofi audio rain sound',
             control: sw('isMusicEnabled', 'Music while I focus'), changed: s.isMusicEnabled !== D.isMusicEnabled },
         { id: 'music', group: 'focus', full: true, title: 'Focus sound', desc: 'Lo-fi beats and calm sounds made in the app; they work offline and never repeat the same way. Add your own MP3s; they stay on this computer.', keywords: 'music mp3 upload playlist tracks rain brown noise drone lofi built-in sound lofi beats chill study hip hop jazz',
             control: <MusicBlock playlist={s.playlist} current={s.currentTrack} onPick={(t) => up({ currentTrack: trackRef(t) })} onAdd={(t) => { addTrack(t); up({ currentTrack: trackRef(t) }); }} onRemove={(id) => {
@@ -359,7 +361,7 @@ export const buildRows = (c) => {
         { id: 'music-volume', group: 'focus', title: 'Music volume', desc: 'How loud the focus sound is. Separate from app sounds.', keywords: 'music volume loud quiet focus sound',
             control: (
                 <span className="st-volume">
-                    <input type="range" min="0" max="1" step="0.05" value={s.musicVolume ?? 0.5} disabled={!s.isMusicEnabled} aria-label="Music volume" onChange={(e) => up({ musicVolume: Number(e.target.value) })} />
+                    <input type="range" min="0" max="1" step="0.05" value={s.musicVolume ?? 0.5} style={{ '--pct': `${(s.musicVolume ?? 0.5) * 100}%` }} disabled={!s.isMusicEnabled} aria-label="Music volume" onChange={(e) => up({ musicVolume: Number(e.target.value) })} />
                 </span>
             ),
             changed: s.musicVolume !== D.musicVolume },
@@ -427,7 +429,7 @@ export const buildRows = (c) => {
             ),
             changed: s.calendar.workStart !== D.calendar.workStart || s.calendar.workEnd !== D.calendar.workEnd },
         { id: 'widgets', group: 'sections', title: 'Dashboard widgets', desc: 'Choose what your Dashboard shows. You can also reorder cards with Customize on the Dashboard.', keywords: 'dashboard widgets home cards hide show',
-            control: <ChipToggles items={[{ key: 'dayStrip', label: 'Day timeline' }, { key: 'tasks', label: "Today's three" }, { key: 'habits', label: 'Habits' }, { key: 'dailyProgress', label: 'Focus progress' }, { key: 'goals', label: 'Goal next steps' }, { key: 'dailyArticle', label: 'Wellness' }, { key: 'notes', label: 'Quick capture' }]} values={s.dashboardWidgets} onToggle={(k, v) => setNested('dashboardWidgets', { [k]: v })} />,
+            control: <ChipToggles items={[{ key: 'dayStrip', label: 'Day timeline' }, { key: 'tasks', label: "What matters today" }, { key: 'habits', label: 'Habits' }, { key: 'dailyProgress', label: 'Focus progress' }, { key: 'goals', label: 'Goal next steps' }, { key: 'dailyArticle', label: 'Wellness' }, { key: 'notes', label: 'Quick capture' }]} values={s.dashboardWidgets} onToggle={(k, v) => setNested('dashboardWidgets', { [k]: v })} />,
             changed: !eq(s.dashboardWidgets, D.dashboardWidgets) },
         { id: 'momentum', group: 'sections', title: 'Momentum rewards', desc: 'Coins, XP, badges and quests for the work you do. Turn off if you prefer no game layer: your work is never affected.', keywords: 'momentum rewards coins xp badges achievements quests game streak freeze',
             control: <Switch checked={s.momentum?.enabled !== false} onChange={(v) => setNested('momentum', { enabled: v })} label="Momentum rewards" />,
@@ -493,6 +495,7 @@ export const buildRows = (c) => {
         'short-break': nest('timer', 'shortBreak'),
         'long-break': nest('timer', 'longBreak'),
         'focus-lines': top('focusLines'),
+        'focus-meteors': top('focusMeteors'),
         'music-on': top('isMusicEnabled'),
         breaks: wellness('breaks', 'enabled'),
         'breaks-every': wellness('breaks', 'everyMin'),

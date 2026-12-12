@@ -19,9 +19,24 @@ import { HabitGlyph } from '../components/SproutIcon';
 import PartnerPanel from '../components/grove/PartnerPanel';
 import { social } from '../platform';
 import { Emoji } from '../components/icons/Emoji';
+import { HABIT_LINES } from '../data/habitLines';
 
 const STATE_LABEL = { done: 'Done', more: 'Did more', skip: 'Rest day', miss: 'Missed', off: 'Not scheduled', before: '', future: '' };
 const NEXT_KIND = { off: 'done', miss: 'done', done: 'more', more: 'skip', skip: null };
+
+/** One calm line for this habit's page: fits where the habit is now, and stays the same all day. */
+const pickHabitLine = (habit, stats) => {
+    const group = stats.missedLast && !habit.completedToday ? 'rebuild'
+        : stats.totalDone === 0 ? 'start'
+            : stats.strength >= 0.9 ? 'strong'
+                : stats.streak >= 7 ? 'steady'
+                    : stats.streak >= 1 ? 'building' : 'any';
+    const pool = [...HABIT_LINES[group], ...HABIT_LINES.any];
+    const seed = `${habit.id}${new Date().toDateString()}`;
+    let h = 0;
+    for (let k = 0; k < seed.length; k++) h = (h * 31 + seed.charCodeAt(k)) >>> 0;
+    return pool[h % pool.length];
+};
 
 const HabitDetails = () => {
     const { id } = useParams();
@@ -107,11 +122,36 @@ const HabitDetails = () => {
                         <h1 className="gl-hero-title">{habit.title}</h1>
                         {habit.identity && <p className="hb-identity">I'm becoming someone who {habit.identity}.</p>}
                         {sentence && <blockquote className="hb-sentence">{sentence}</blockquote>}
+                        <p className="hb-line">{pickHabitLine(habit, stats)}</p>
                         {goal && (
                             <button type="button" className="hb-goal-link" onClick={() => navigate(`/goals/${goal.id}`)}>
                                 <Target size={13} /> Supports <Emoji e={goal.emoji || '🎯'} /> {goal.title}
                             </button>
                         )}
+                    </div>
+                    <div className="hb-hstats" aria-label="Habit stats">
+                        <div className="hb-hstat hb-hstat-strength">
+                            <span className="tk-eyebrow">Habit strength</span>
+                            <strong>{Math.round(stats.strength * 100)}<small>%</small></strong>
+                            <StrengthMeter strength={stats.strength} />
+                            <span className="hb-stat-sub">
+                                {stats.strength >= 0.9 ? 'Runs on autopilot now.' : `Automatic after about ${AUTOMATIC_DAYS} days.`}
+                            </span>
+                        </div>
+                        <div className="hb-hstat">
+                            <span className="tk-eyebrow">Current streak</span>
+                            <strong>{stats.streak}<small>{stats.unit === 'week' ? (stats.streak === 1 ? 'week' : 'weeks') : (stats.streak === 1 ? 'day' : 'days')}</small></strong>
+                            {stats.missedLast && !habit.completedToday && stats.todayKind !== 'skip' && <span className="hb-stat-sub">Don’t miss twice.</span>}
+                        </div>
+                        <div className="hb-hstat">
+                            <span className="tk-eyebrow">Best streak</span>
+                            <strong>{stats.best}<small>{stats.unit === 'week' ? (stats.best === 1 ? 'week' : 'weeks') : (stats.best === 1 ? 'day' : 'days')}</small></strong>
+                        </div>
+                        <div className="hb-hstat">
+                            <span className="tk-eyebrow">All check-ins</span>
+                            <strong>{stats.totalDone}</strong>
+                            <span className="hb-stat-sub">never resets{moreCount ? ` · did more ${moreCount}×` : ''}</span>
+                        </div>
                     </div>
                     <div className="gl-hero-actions">
                         <button type="button" className="tk-btn tk-btn-ghost" onClick={() => setEditOpen(true)}><Pencil size={14} /> Edit</button>
@@ -119,38 +159,12 @@ const HabitDetails = () => {
                     </div>
                 </header>
 
-                <section className="hb-stats">
-                    <div className="gl-panel hb-stat hb-stat-strength">
-                        <span className="tk-eyebrow">Habit strength</span>
-                        <strong>{Math.round(stats.strength * 100)}%</strong>
-                        <StrengthMeter strength={stats.strength} />
-                        <span className="hb-stat-sub">
-                            {stats.strength >= 0.9 ? 'This runs on autopilot now.' : `Most habits feel automatic after about ${AUTOMATIC_DAYS} days of practice.`}
-                        </span>
-                    </div>
-                    <div className="gl-panel hb-stat">
-                        <span className="tk-eyebrow">Current streak</span>
-                        <strong>{stats.streak}</strong>
-                        <span className="hb-stat-sub">{stats.unit === 'week' ? 'weeks on target' : 'scheduled days'}{stats.missedLast && !habit.completedToday && stats.todayKind !== 'skip' ? ' · missed last time, don’t miss twice' : ''}</span>
-                    </div>
-                    <div className="gl-panel hb-stat">
-                        <span className="tk-eyebrow">Best streak</span>
-                        <strong>{stats.best}</strong>
-                        <span className="hb-stat-sub">{stats.unit === 'week' ? 'weeks' : 'days'}</span>
-                    </div>
-                    <div className="gl-panel hb-stat">
-                        <span className="tk-eyebrow">All check-ins</span>
-                        <strong>{stats.totalDone}</strong>
-                        <span className="hb-stat-sub">never resets{moreCount ? ` · did more ${moreCount}×` : ''}</span>
-                    </div>
-                </section>
-
                 <section className="gl-panel">
                     <div className="hb-heat-head">
                         <span className="tk-eyebrow">Last 12 months</span>
                         <span className="hb-heat-hint">Forgot to check in? Click a past day to fix it.</span>
                     </div>
-                    <div className="hb-heat-wrap">
+                    <div className="hb-heat-wrap" style={{ '--cols': cells.length }}>
                         <div className="hb-heat-days" aria-hidden="true">
                             {['', 'Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d, i) => <span key={i}>{d}</span>)}
                         </div>

@@ -16,6 +16,8 @@ import { RewardsProvider } from './context/RewardsContext'
 
 import Layout from './layouts/Layout'
 import WellnessEngine from './components/wellness/WellnessEngine';
+import TaskReminders from './components/tasks/TaskReminders';
+import TooltipLayer from './components/TooltipLayer';
 
 // Every page loads on demand (REL-0 step 3): a smaller first bundle and a faster start.
 // Pages are small local files, so the fallback waits a beat and stays quiet (no spinner flash).
@@ -162,6 +164,8 @@ function App() {
                                             <Router>
                                                 <NavigationHandler isMiniMode={isMiniMode} prevMiniModeRef={prevMiniModeRef} />
                                                 <WellnessEngine />
+                                                <TaskReminders />
+                                                <TooltipLayer />
 
                                                 {/* While the mini timer floats, this window is minimized but keeps its pages (and the timer) running. */}
                                                 <Routes>

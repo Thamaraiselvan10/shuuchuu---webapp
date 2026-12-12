@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Search } from '../icons';
+import { Inbox, Plus, Search } from '../icons';
 import CategoryIcon from '../CategoryIcon';
 
 const FILTER_FROM = 8;
@@ -9,7 +9,7 @@ const FILTER_FROM = 8;
  * A wrapping grid (never a sideways scroll) capped at about three rows, a filter once
  * there are many categories, and a roving radiogroup (arrow keys move and select).
  */
-const CategoryChooser = ({ categories, value, onChange, onNew, iconSize = 20 }) => {
+const CategoryChooser = ({ categories, value, onChange, onNew, iconSize = 20, allowInbox = false }) => {
     const [q, setQ] = useState('');
     const gridRef = useRef(null);
     const showFilter = categories.length > FILTER_FROM;
@@ -32,12 +32,12 @@ const CategoryChooser = ({ categories, value, onChange, onNew, iconSize = 20 }) 
 
     const onKeyDown = (e) => {
         const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
-        if (!keys.includes(e.key) || shown.length === 0) return;
+        if (!keys.includes(e.key) || (shown.length === 0 && !allowInbox)) return;
         e.preventDefault();
-        const i = shown.findIndex((c) => c.name === value);
+        const names = [...(allowInbox && !q.trim() ? [''] : []), ...shown.map((c) => c.name)];
+        const i = names.indexOf(value);
         const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
-        const next = shown[(i + step + shown.length) % shown.length];
-        onChange(next.name);
+        onChange(names[(i + step + names.length) % names.length]);
         requestAnimationFrame(() => {
             gridRef.current?.querySelector('[aria-checked="true"]')?.focus();
         });
@@ -60,6 +60,15 @@ const CategoryChooser = ({ categories, value, onChange, onNew, iconSize = 20 }) 
                 </label>
             )}
             <div ref={gridRef} className="tk-cat-grid" role="radiogroup" aria-label="Category" onKeyDown={onKeyDown}>
+                {allowInbox && !q.trim() && (
+                    <button
+                        type="button" role="radio" aria-checked={value === ''} tabIndex={value === '' ? 0 : -1}
+                        className={`tk-chip tk-chip-cat tk-cat-cell ${value === '' ? 'is-selected' : ''}`}
+                        onClick={() => onChange('')} title="No category (optional)"
+                    >
+                        <Inbox size={iconSize - 2} /> <span className="tk-cat-name">No category</span>
+                    </button>
+                )}
                 {shown.map((c, i) => (
                     <button
                         key={c.name}

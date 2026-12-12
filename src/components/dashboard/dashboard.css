@@ -1,4 +1,4 @@
-/* ==========================================================================
+/* ===================================================================
    Dashboard = Today (DASH-1). Prefix: db-.
    Brief: docs/phase-one/briefs/dashboard.md
    One bold element: the Now card, whose light follows the time of day
@@ -13,17 +13,18 @@
     --db-line-strong: var(--gl-line-strong, rgba(255, 255, 255, 0.14));
     --db-ink-soft: var(--text-muted);
     /* Spacing scale (one rhythm for the whole Today page) */
-    --db-gap: clamp(20px, 1.8vw, 28px);      /* between sections and cards */
-    --db-pad: clamp(22px, 2vw, 30px);        /* inside a card, top and bottom */
-    --db-pad-x: clamp(30px, 3vw, 44px);      /* inside a card, left and right */
-    --db-pad-hero: clamp(26px, 2.6vw, 40px); /* inside the Now card, top */
-    --db-pad-hero-x: clamp(36px, 3.6vw, 56px); /* inside the Now card, left and right */
+    --db-gap: 14px;        /* between sections and cards (DASH-3: tighter) */
+    --db-pad: 18px;        /* DASH-2: inside a card, all round */
+    --db-pad-x: 18px;
+    --db-pad-hero: 22px;   /* inside the Now card, top */
+    --db-pad-hero-x: 28px; /* inside the Now card, left and right */
+    --db-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 6px 20px -12px rgba(0, 0, 0, 0.09); /* DASH-2: soft, low and wide */
     width: 100%;
     box-sizing: border-box;
-    max-width: 1200px;
+    max-width: 1560px; /* DASH-3: wide, with breathing room at the sides */
     margin: 0 auto;
-    /* DASH-1: the shell already pads 20px, so this only adds the fluid part (16px to 48px in total at the sides) */
-    padding: clamp(4px, 1.5vh, 12px) clamp(24px, 5vw, 80px) 48px;
+    /* DASH-3: the shell already pads 20px, so 32px to 56px in total at the sides */
+    padding: clamp(4px, 1.5vh, 12px) clamp(12px, 2.4vw, 36px) 48px;
     display: flex;
     flex-direction: column;
     gap: var(--db-gap);
@@ -42,11 +43,11 @@
     background:
         radial-gradient(120% 140% at 100% 0%, var(--db-sky) 0%, var(--db-sky-2) 45%, transparent 70%),
         var(--card-bg);
-    box-shadow: var(--tk-shadow, 0 18px 40px -24px rgba(0, 0, 0, 0.6));
+    box-shadow: var(--db-shadow);
     padding: var(--db-pad-hero) var(--db-pad-hero-x) 0;
     /* DASH-1: same frame at every moment: header / body / strip rows */
     display: grid;
-    grid-template-rows: 76px 186px auto;
+    grid-template-rows: minmax(76px, auto) 186px auto;
 }
 .db-now.is-morning { --db-sky: color-mix(in srgb, var(--db-dawn) 30%, transparent); --db-sky-2: rgba(var(--primary-rgb), 0.07); }
 .db-now.is-evening { --db-sky: color-mix(in srgb, var(--db-dusk) 34%, transparent); --db-sky-2: color-mix(in srgb, var(--db-dusk) 8%, transparent); }
@@ -58,7 +59,7 @@
 .db-now.is-morning .db-hello-line svg { color: var(--db-dawn); }
 .db-now.is-evening .db-hello-line svg { color: color-mix(in srgb, var(--db-dusk) 70%, #fff); }
 .db-date { font-size: 13px; color: var(--db-ink-soft); }
-.db-mission { margin: 6px 0 0; max-width: 520px; font-size: 13.5px; line-height: 20px; color: var(--db-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-mission { margin: 6px 0 0; max-width: 640px; font-size: 13.5px; line-height: 20px; color: var(--db-ink-soft); overflow-wrap: anywhere; } /* DASH-2: wraps, never cut off */
 .db-mission::before { content: 'Your why: '; font-weight: 700; color: var(--text-color); }
 
 .db-sunpath { width: 200px; height: 76px; flex-shrink: 0; margin-top: -4px; overflow: visible; }
@@ -75,7 +76,7 @@
 .db-moon-cut { fill: var(--card-bg); }
 
 .db-now-body { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 8px 0; max-width: 760px; overflow: hidden; }
-.db-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--primary-color); }
+.db-eyebrow { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; color: var(--primary-color); }
 .db-now.is-morning .db-eyebrow { color: color-mix(in srgb, var(--db-dawn) 85%, var(--text-color)); }
 .db-now.is-evening .db-eyebrow { color: color-mix(in srgb, var(--db-dusk) 60%, var(--text-color)); }
 .db-now-title {
@@ -98,12 +99,18 @@
 .db-else-count { font-size: 12px; font-weight: 600; color: var(--db-ink-soft); }
 .db-now.is-evening .tk-btn-primary { background: color-mix(in srgb, var(--db-dusk) 85%, var(--primary-color)); box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--db-dusk) 80%, transparent); }
 
+/* DASH-2: type tag, so every suggestion says what it is */
+.db-kind { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: rgba(var(--primary-rgb), 0.14); color: var(--primary-color); }
+.db-kind.is-habit { background: color-mix(in srgb, #3ecf8e 16%, transparent); color: color-mix(in srgb, #3ecf8e 70%, var(--text-color)); }
+.db-kind.is-event { background: color-mix(in srgb, #8b72e8 18%, transparent); color: color-mix(in srgb, #8b72e8 70%, var(--text-color)); }
+.db-kind.is-timer, .db-kind.is-close, .db-kind.is-closed { background: var(--tk-track, rgba(255, 255, 255, 0.07)); color: var(--text-color); }
+
 /* ---------- Day strip ---------- */
 
 .db-strip { margin: 0 calc(-1 * var(--db-pad-hero-x)); padding: 16px var(--db-pad-hero-x) 20px; border-top: 1px solid var(--db-line); background: color-mix(in srgb, var(--card-bg) 70%, transparent); }
 .db-strip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 24px; }
 .db-strip-cap { font-size: 13px; font-weight: 600; color: var(--text-color); }
-.db-track { position: relative; height: 34px; border-radius: 10px; background: var(--tk-track, rgba(255, 255, 255, 0.06)); }
+.db-track { position: relative; height: 34px; border-radius: 10px; overflow: visible; background: var(--tk-track, rgba(255, 255, 255, 0.06)); }
 .db-hour { position: absolute; top: -20px; bottom: 0; width: 0; border-left: 1px solid var(--db-line); }
 .db-hour i { position: absolute; top: 0; left: 0; transform: translateX(-50%); font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--db-ink-soft); white-space: nowrap; }
 .db-hour:first-child i { transform: none; }
@@ -124,11 +131,13 @@
     white-space: nowrap;
 }
 .db-block span, .db-free span { overflow: hidden; text-overflow: ellipsis; }
-.db-block.is-event { background: var(--gl-c-soft); color: var(--gl-c); box-shadow: inset 3px 0 0 var(--gl-c); }
-.db-block.is-task { background: rgba(var(--primary-rgb), 0.16); color: var(--primary-color); border: 1px solid rgba(var(--primary-rgb), 0.35); }
-.db-block.is-session { top: auto; bottom: 0; height: 5px; padding: 0; border-radius: 3px; background: var(--tk-success, #3ecf8e); }
+.db-block.is-event { background: var(--gl-c-soft); color: var(--gl-c); box-shadow: inset 3px 0 0 var(--gl-c); z-index: 1; }
+.db-block.is-task { z-index: 1; background: rgba(var(--primary-rgb), 0.16); color: var(--primary-color); border: 1px solid rgba(var(--primary-rgb), 0.35); }
+/* DASH-2: focus time is a shaded band behind everything, not a line */
+.db-block.is-session { top: 0; bottom: 0; padding: 0; border-radius: 0; background: color-mix(in srgb, var(--tk-success, #3ecf8e) 26%, transparent); }
 .db-block.is-past:not(.is-session) { opacity: 0.45; }
 .db-free {
+    z-index: 1;
     border: 1.5px dashed rgba(var(--primary-rgb), 0.45);
     background: transparent;
     color: var(--primary-color);
@@ -140,17 +149,17 @@
 }
 .db-free:hover { background: rgba(var(--primary-rgb), 0.1); border-style: solid; }
 .db-free:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.db-nowline { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--text-color); border-radius: 2px; pointer-events: none; }
+.db-nowline { z-index: 2; position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--text-color); border-radius: 2px; pointer-events: none; }
 .db-nowline i { position: absolute; top: -3px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--text-color); }
 .db-strip-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .db-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: var(--tk-hover, rgba(255, 255, 255, 0.05)); border: 1px solid var(--db-line); font-size: 12px; font-weight: 600; color: var(--text-color); }
-.db-chip.is-due svg { color: var(--tk-amber, #f0b44c); }
+.db-chip.is-due svg { color: var(--warn, #ef7b72); }
 .db-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 11.5px; color: var(--db-ink-soft); }
 .db-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .db-legend i { width: 12px; height: 8px; border-radius: 3px; display: inline-block; }
 .db-legend .is-event { background: color-mix(in srgb, #8b72e8 45%, transparent); box-shadow: inset 2px 0 0 #8b72e8; }
 .db-legend .is-task { background: rgba(var(--primary-rgb), 0.25); }
-.db-legend .is-session { height: 4px; background: var(--tk-success, #3ecf8e); }
+.db-legend .is-session { height: 8px; background: color-mix(in srgb, var(--tk-success, #3ecf8e) 40%, transparent); }
 .db-legend .is-free { border: 1.5px dashed rgba(var(--primary-rgb), 0.6); box-sizing: border-box; }
 
 /* ---------- Customize bar ---------- */
@@ -162,9 +171,9 @@
 
 /* ---------- Cards ---------- */
 
-.db-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--db-gap); align-items: start; }
+/* DASH-3: Now card left, the cards that matter most beside it, the rest below */
+.db-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr); /* about 67 / 33: the timeline card gets the room */ gap: var(--db-gap); align-items: start; }
 .db-col { display: flex; flex-direction: column; gap: var(--db-gap); min-width: 0; }
-.db-slot:empty { display: none; }
 .db-more { align-self: flex-start; margin: 2px 0 0; }
 .db-card {
     display: flex;
@@ -175,12 +184,32 @@
     border-radius: 20px;
     border: 1px solid var(--db-line);
     background: var(--card-bg);
+    box-shadow: var(--db-shadow);
 }
 .db-card.is-editing { border-style: dashed; border-color: var(--db-line-strong); }
 .db-card.is-hidden { opacity: 0.55; }
 .db-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.db-card-head h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: var(--text-color); }
+.db-card-head h2 { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: var(--text-color); }
 .db-card-head h2 svg { color: var(--primary-color); }
+/* DASH-2: fold a card to its one-line summary */
+.db-fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 6px; margin: -4px -6px; border: none; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.db-fold:hover { background: var(--tk-hover); }
+.db-fold:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.db-summary { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; color: var(--db-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-fold-chev { margin-left: auto; flex-shrink: 0; color: var(--db-ink-soft); transition: transform 0.18s ease; }
+.db-fold[aria-expanded='true'] .db-fold-chev { transform: rotate(180deg); }
+.db-card.is-folded { gap: 0; cursor: pointer; }
+.db-card.is-folded:hover { border-color: var(--db-line-strong); }
+.db-card-head.is-foldable { cursor: pointer; }
+/* Small buttons that take you to a section: a quiet pill with an arrow so they read as buttons */
+.db-go { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid rgba(var(--primary-rgb), 0.35); border-radius: 999px; background: rgba(var(--primary-rgb), 0.08); color: var(--primary-color); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.db-go:hover { background: rgba(var(--primary-rgb), 0.16); border-color: var(--primary-color); }
+.db-go:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.db-pick-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.db-presets { display: inline-flex; gap: 4px; padding: 2px; border-radius: 10px; background: var(--tk-track, rgba(255, 255, 255, 0.07)); }
+.db-preset { height: 28px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--text-color); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.db-preset:hover { background: var(--card-bg); }
+.db-preset:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
 .db-tools { display: inline-flex; gap: 4px; }
 .db-tools button { width: 30px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--db-line-strong); background: transparent; color: var(--text-color); cursor: pointer; }
 .db-tools button:hover:not(:disabled) { background: var(--tk-hover); }
@@ -208,20 +237,19 @@
 .db-task-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; }
 .db-task-title { max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text-color); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .db-task-meta { display: inline-flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; line-height: 1.45; color: var(--db-ink-soft); }
-.db-task-meta.is-amber { color: var(--tk-amber, #f0b44c); }
+.db-task-meta.is-amber { color: var(--warn, #ef7b72); }
 
-/* Today's three */
+/* What matters today */
 .db-three { display: flex; flex-direction: column; gap: 12px; }
 .db-three-meter { display: flex; align-items: center; gap: 5px; }
-.db-three-meter span { width: 26px; height: 6px; border-radius: 3px; background: var(--tk-track, rgba(255, 255, 255, 0.08)); }
-.db-three-meter span.is-done { background: var(--tk-success, #3ecf8e); }
 .db-three-meter em { margin-left: 8px; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--db-ink-soft); }
 .db-task { display: flex; align-items: center; gap: 12px; padding: 9px 8px; margin: 0 -8px; border-radius: 12px; transition: opacity 0.35s ease, transform 0.35s var(--tk-ease); }
 .db-task:hover { background: var(--tk-hover); }
 .db-task .db-icon-btn { opacity: 0; transition: opacity 0.15s ease; }
 .db-task:hover .db-icon-btn, .db-task .db-icon-btn:focus-visible { opacity: 1; }
-.db-task.is-leaving { opacity: 0; transform: translateX(10px); }
-.db-task.is-leaving .tk-check { background: var(--tk-success); border-color: var(--tk-success); color: #fff; }
+.db-task.is-done .tk-check { background: var(--tk-success, #3ecf8e); border-color: var(--tk-success, #3ecf8e); color: #fff; }
+.db-task.is-done .db-task-title { color: var(--db-ink-soft); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.db-task.is-done .tk-check:hover { filter: brightness(1.1); }
 .db-pick { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: rgba(var(--primary-rgb), 0.06); border: 1px solid rgba(var(--primary-rgb), 0.16); }
 .db-pick-lead { margin: 0; font-size: 13.5px; font-weight: 700; }
 .db-pick > .db-link { align-self: flex-start; margin: 2px 0 0; }
@@ -234,20 +262,31 @@
 
 /* Habits */
 .db-habit { display: flex; align-items: center; gap: 12px; padding: 7px 8px; margin: 0 -8px; border-radius: 12px; }
+.db-habit { cursor: pointer; }
 .db-habit:hover { background: var(--tk-hover); }
-.db-habit-check { flex-shrink: 0; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; border: 1.5px solid var(--gl-c-soft); background: var(--gl-c-soft); color: var(--gl-c); cursor: pointer; transition: transform 0.18s var(--tk-ease), background 0.15s ease; }
-.db-habit-check:hover { border-color: var(--gl-c); }
+.db-habit-check { flex-shrink: 0; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 11px; border: 1.5px solid var(--gl-c-soft, rgba(var(--primary-rgb), 0.16)); background: var(--gl-c-soft, rgba(var(--primary-rgb), 0.16)); color: var(--gl-c, var(--primary-color)); cursor: pointer; transition: transform 0.18s var(--tk-ease), background 0.15s ease; }
+.db-habit-check:hover { border-color: var(--gl-c, var(--primary-color)); }
 .db-habit-check:active { transform: scale(0.92); }
-.db-habit-check:focus-visible { outline: 2px solid var(--gl-c); outline-offset: 2px; }
-.db-habit.is-done .db-habit-check { background: var(--gl-c); border-color: var(--gl-c); color: #fff; }
+.db-habit-check:focus-visible { outline: 2px solid var(--gl-c, var(--primary-color)); outline-offset: 2px; }
+.db-habit.is-done .db-habit-check { background: var(--gl-c, var(--primary-color)); border-color: var(--gl-c, var(--primary-color)); color: #fff; }
 .db-habit.is-done .db-task-title { color: var(--db-ink-soft); }
+/* Tick animation: the box pops, a ring bursts out, the tick draws itself, the row glows once */
+.db-habit-check { position: relative; }
+.db-habit.is-pop .db-habit-check { animation: db-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.db-habit.is-pop .db-habit-check::after { content: ''; position: absolute; inset: 0; border-radius: 11px; border: 2px solid var(--gl-c, var(--primary-color)); animation: db-ring 0.6s ease-out forwards; pointer-events: none; }
+.db-habit.is-pop .db-habit-check svg * { stroke-dasharray: 30; stroke-dashoffset: 30; animation: db-draw 0.35s 0.12s ease-out forwards; }
+.db-habit.is-pop { animation: db-glow 0.8s ease-out; }
+@keyframes db-pop { 0% { transform: scale(0.8); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes db-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes db-draw { to { stroke-dashoffset: 0; } }
+@keyframes db-glow { 0% { background: color-mix(in srgb, var(--gl-c, var(--primary-color)) 22%, transparent); } 100% { background: transparent; } }
 .db-habit-emoji { font-size: 17px; line-height: 1; }
 .db-streak { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--tk-amber, #f0b44c); }
 
 /* Focus progress */
-.db-focus { display: flex; flex-direction: column; gap: 16px; }
-.db-ring-row { display: flex; align-items: center; gap: 18px; }
-.db-ring { width: 96px; height: 96px; flex-shrink: 0; transform: rotate(-90deg); }
+.db-focus { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); align-items: center; gap: 12px 28px; }
+.db-ring-row { display: flex; align-items: center; gap: 14px; }
+.db-ring { width: 80px; height: 80px; flex-shrink: 0; transform: rotate(-90deg); }
 .db-ring text { transform: rotate(90deg); transform-origin: 46px 46px; text-anchor: middle; }
 .db-ring-bg { fill: none; stroke: var(--tk-track, rgba(255, 255, 255, 0.08)); stroke-width: 8; }
 .db-ring-fg { fill: none; stroke: var(--primary-color); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.6s var(--tk-ease); }
@@ -259,7 +298,7 @@
 .db-focus-text .db-link { margin-top: 4px; }
 .db-goal-edit { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--db-ink-soft); }
 .db-goal-edit input { width: 64px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--db-line-strong); background: transparent; color: var(--text-color); font: inherit; }
-.db-week { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--db-line); }
+.db-week { display: flex; flex-direction: column; gap: 8px; }
 .db-week-label { font-size: 13px; font-weight: 600; }
 .db-week-days { display: flex; gap: 6px; }
 .db-wd { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 11.5px; font-weight: 700; color: var(--db-ink-soft); background: var(--tk-track, rgba(255, 255, 255, 0.06)); }
@@ -283,7 +322,7 @@
 .db-goal-step .tk-btn { flex-shrink: 0; height: 28px; }
 .db-tag { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; }
 .db-tag.is-ok { color: var(--tk-success, #3ecf8e); }
-.db-quiet { margin: 0; font-size: 12.5px; color: var(--tk-amber, #f0b44c); }
+.db-quiet { margin: 0; font-size: 12.5px; color: var(--warn, #ef7b72); }
 
 /* Wellness */
 .db-well { display: flex; flex-direction: column; gap: 14px; }
@@ -307,6 +346,7 @@
 .db-capture-form { display: flex; align-items: center; gap: 8px; padding: 5px; border-radius: 14px; border: 1px solid var(--db-line-strong); background: var(--tk-hover); }
 .db-capture-form:focus-within { border-color: var(--primary-color); }
 .db-capture-input { flex: 1; min-width: 0; height: 32px; border: none; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; outline: none; }
+.db-capture-input:focus, .db-capture-input:focus-visible { outline: none; box-shadow: none; border-color: transparent; } /* index.css ring off: the wrapper is the field */
 .db-capture-input::placeholder { color: var(--text-muted); opacity: 0.7; }
 .db-seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--tk-track, rgba(255, 255, 255, 0.07)); flex-shrink: 0; }
 .db-seg button { height: 28px; padding: 0 10px; border: none; border-radius: 7px; background: transparent; color: var(--db-ink-soft); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
@@ -370,20 +410,23 @@
 /* ---------- Responsive + motion ---------- */
 
 @media (max-width: 900px) {
-    .db-grid { display: flex; flex-direction: column; gap: 16px; }
+    .db-cols { display: flex; flex-direction: column; gap: var(--db-gap); }
     .db-col { display: contents; }
+    .db-now { order: 0; }
+    .db-right > .db-card { order: 1; }
+    .db-left > .db-card { order: 2; }
     .db-soon { grid-template-columns: 1fr; }
     .db-sunpath { width: 140px; height: 54px; }
 }
 @media (max-width: 560px) {
-    .db-now { padding: 18px 16px 0; grid-template-rows: 70px 186px auto; }
-    .db-strip { margin: 0 -16px; padding: 14px 16px; }
+    .db-now { grid-template-rows: minmax(70px, auto) 186px auto; }
     .db-sunpath { display: none; }
     .db-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .db-sum span { padding: 10px 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .db-task, .db-ring-fg, .db-sheet, .db-sheet-back { transition: none; animation: none; }
+    .db-habit.is-pop, .db-habit.is-pop .db-habit-check, .db-habit.is-pop .db-habit-check::after, .db-habit.is-pop .db-habit-check svg *, .db-fold-chev, .db-task, .db-ring-fg, .db-sheet, .db-sheet-back { transition: none; animation: none; }
+    .db-habit.is-pop .db-habit-check svg * { stroke-dashoffset: 0; } /* keep the tick visible when motion is off */
 }
 
 /* Close your day: tidy alignment inside the card (tiles centred, rows aligned, buttons that never overflow). */
@@ -408,3 +451,15 @@
 .db-week-days { justify-content: space-between; gap: 4px; padding: 3px 2px; }
 .db-wd { flex: 0 0 auto; width: clamp(30px, 11vw, 38px); height: clamp(30px, 11vw, 38px); }
 .db-wd.is-today { box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--primary-color); }
+/* DASH-3: What matters today, quieter. One thin bar, done tasks tucked behind a link. */
+.db-three-meter { gap: 10px; }
+.db-three-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--tk-track, rgba(255, 255, 255, 0.08)); overflow: hidden; }
+.db-three-bar i { display: block; height: 100%; border-radius: 2px; background: var(--tk-success, #3ecf8e); transition: width 0.3s ease; }
+.db-three-meter em { margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.db-done-toggle { align-self: flex-start; font-size: 12.5px; }
+
+/* DASH-4: the "no set time" rows under the timeline. A label, then a few short chips. */
+.db-strip-chips { flex-direction: column; gap: 8px; }
+.db-chiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.db-chiplabel { font-size: 12px; font-weight: 600; color: var(--db-ink-soft); white-space: nowrap; }
+.db-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }

@@ -6,6 +6,7 @@ import { goalStatus } from '../../utils/goalInsights';
 import { HABIT_COLORS, TIME_OF_DAY, WEEKDAYS, cueSentence, scheduleLabel } from '../../utils/habitInsights';
 import { ANCHORS, LIBRARY, identitySuggestions, replacementIdeas } from '../../data/habitLibrary';
 import { Emoji } from '../icons/Emoji';
+import { useConfirm } from '../../context/ConfirmContext';
 
 /*
  * Habit builder (HABIT-2 manual version, HABIT-3 offline path, HABIT-4).
@@ -69,9 +70,17 @@ const fromInvite = (inv) => {
     };
 };
 
+const DRAFT_KEY = 'habit_builder_draft';
+const readDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return d && d.f && d.path ? d : null; } catch { return null; } };
+const writeDraft = (d) => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* no storage */ } };
+const clearDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch { /* no storage */ } };
+
 const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits = [], onOpenIntro, invite = null, onLinkExisting, onDeclineInvite }) => {
     const { goals } = useGoals();
     const editing = Boolean(initialData);
+    const confirm = useConfirm();
+    const [restored, setRestored] = useState(false);
+    const [showAllLib, setShowAllLib] = useState(false);
     const [path, setPath] = useState(null);     // null (start) | good | bad
     const [step, setStep] = useState(0);
     const [f, setF] = useState(empty);
@@ -99,10 +108,20 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
             setPath(initialData.cue_type === 'urge' ? 'bad' : 'good');
             setStep(0);
         } else {
-            setF(empty);
-            setPath(null);
-            setStep(0);
+            const d = readDraft();
+            if (d) {
+                // A saved draft comes back where the person left it.
+                setF({ ...empty, ...d.f, days: new Set(d.f.days || []) });
+                setPath(d.path);
+                setStep(Math.min(d.step || 0, (d.path === 'bad' ? BAD_STEPS : GOOD_STEPS).length - 1));
+                setRestored(true);
+            } else {
+                setF(empty);
+                setPath(null);
+                setStep(0);
+            }
         }
+        if (initialData || inviteRef.current) setRestored(false);
     }, [isOpen, initialData, inviteId]);
 
     const set = (patch) => setF(prev => ({ ...prev, ...patch }));
@@ -144,6 +163,15 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
         if (current === 'Schedule') return f.scheduleType !== 'weekdays' || f.days.size > 0;
         return true;
     })();
+    // Why Next/Save is off, in plain words (shown beside the button).
+    const why = (() => {
+        if (current === 'Habit') return !f.title.trim() ? 'Name your habit to continue' : !f.tiny.trim() ? 'Add its two-minute version to continue' : '';
+        if (current === 'Urge') return f.cue.trim() ? '' : 'Say what the urge is to continue';
+        if (current === 'Replacement') return f.title.trim() ? '' : 'Name the habit you will do instead';
+        if (current === 'Cue') return canGo ? '' : 'Pick when it happens to continue';
+        if (current === 'Schedule') return canGo ? '' : 'Pick at least one day';
+        return '';
+    })();
     const canSave = f.title.trim() && (path === 'bad' ? f.cue.trim() : true);
 
     const pickLibrary = (t) => {
@@ -178,7 +206,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                 goal_id: f.goalId || null,
                 is_replacement: isBad ? 1 : 0,
             });
-            if (res !== false) onClose(); // false = the caller says it did not work (an invite that could not be accepted): stay open
+            if (res !== false) { if (!editing && !invite) clearDraft(); onClose(); } // false = the caller says it did not work (an invite that could not be accepted): stay open
         } finally {
             setSaving(false);
         }
@@ -188,6 +216,22 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
         if (!canGo) return;
         if (step < steps.length - 1) setStep(step + 1);
         else save();
+    };
+
+    // Closing by accident (outside click, Esc) must not lose a half-built habit: offer to keep it as a draft.
+    const touched = !editing && !invite && path !== null && [f.title, f.tiny, f.full, f.cue, f.place, f.identity].some(v => String(v || '').trim());
+    const startFresh = () => { clearDraft(); setF(empty); setPath(null); setStep(0); setRestored(false); };
+    const requestClose = async () => {
+        if (!touched || saving) { onClose(); return; }
+        let discard = false;
+        const keep = await confirm({
+            title: 'Save this habit as a draft?',
+            body: 'You can pick up right where you stopped next time you tap New habit.',
+            confirmLabel: 'Save draft',
+            cancelLabel: 'Keep editing',
+            alternative: { label: 'Discard', onSelect: () => { discard = true; } },
+        });
+        if (keep) { writeDraft({ f: { ...f, days: [...f.days] }, path, step }); onClose(); } else if (discard) { clearDraft(); onClose(); }
     };
 
     const title = editing ? 'Edit habit' : invite ? 'Join a habit buddy' : path === 'bad' ? 'Break a bad habit' : 'New habit';
@@ -200,8 +244,11 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="600px">
+        <Modal isOpen={isOpen} onClose={requestClose} title={title} maxWidth="600px">
             <div className={`gl-wiz hb-builder gl-c-${f.color}`} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canSave) save(); }}>
+                {restored && path && (
+                    <p className="hb-draft-note" role="status">Draft restored. <button type="button" className="hb-link" onClick={startFresh}>Start fresh</button></p>
+                )}
                 {joining && (
                     <div className="hb-invite-banner" data-testid="invite-banner">
                         <span><strong>{invite.from?.name || 'A friend'}</strong> invited you to grow this together. Make it yours: set your own cue, place and identity. Friends see only your check-ins (done, did more, rest day).</span>
@@ -244,7 +291,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                             )}
                         </div>
                         <div className="hb-lib">
-                            {LIBRARY.map(t => (
+                            {(showAllLib ? LIBRARY : LIBRARY.slice(0, 4)).map(t => (
                                 <button key={t.title} type="button" className={`hb-lib-item gl-c-${t.color}`} onClick={() => pickLibrary(t)}>
                                     <span className="hb-lib-emoji"><Emoji e={t.emoji} /></span>
                                     <span className="hb-lib-text">
@@ -254,6 +301,11 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                                 </button>
                             ))}
                         </div>
+                        {LIBRARY.length > 4 && (
+                            <button type="button" className="hb-link hb-lib-more" onClick={() => setShowAllLib(v => !v)} aria-expanded={showAllLib}>
+                                {showAllLib ? 'Show fewer' : `Show more (${LIBRARY.length - 4})`}
+                            </button>
+                        )}
                     </div>
                 ) : (
                     <>
@@ -504,6 +556,7 @@ const HabitBuilder = ({ isOpen, onClose, onSave, initialData = null, otherHabits
                                 <button type="button" className="tk-btn tk-btn-quiet" onClick={() => (step === 0 ? (joining ? onClose() : setPath(null)) : setStep(step - 1))}>Back</button>
                             ) : <span />}
                             <div className="gl-wiz-foot-right">
+                                {!editing && !canGo && why && <span className="hb-why" role="status">{why}</span>}
                                 {editing ? (
                                     <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" disabled={!canSave || saving} onClick={save}>Save</button>
                                 ) : step < steps.length - 1 ? (
