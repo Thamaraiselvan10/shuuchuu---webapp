@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Notes.jsx @ 0f89363
+// MIRRORS src/pages/Notes.jsx @ 8714a22
 // WEB-ONLY. Notes data + handlers for the phone/tablet screens. Same services (noteService, calendarService, addTask, deleteWithUndo)
 // and the same storage keys as the desktop page (notes_view, notes_layout, notes_sort, notes_resurface_hidden). No new keys.
 // A phone has two mounted instances while an editor is pushed (the list frame below it), so writes broadcast
