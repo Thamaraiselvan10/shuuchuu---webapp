@@ -586,6 +586,33 @@ this.runOnce('calendar-events-from-tasks', () => {
                 updated_at TEXT
             );
 
+            -- Shuuchuu Corners (GAME-7). Brief: docs/phase-one/briefs/room-builder.md
+            CREATE TABLE IF NOT EXISTS room_corners (
+                id TEXT PRIMARY KEY,
+                name TEXT,
+                world TEXT NOT NULL,
+                shape TEXT NOT NULL,
+                decor TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS room_props (
+                id TEXT PRIMARY KEY,
+                corner_id TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                variant INTEGER DEFAULT 0,
+                x REAL DEFAULT 0,
+                y REAL DEFAULT 0,
+                z REAL DEFAULT 0,
+                rot REAL DEFAULT 0,
+                scale REAL DEFAULT 1,
+                mirror INTEGER DEFAULT 0,
+                wall TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_room_props_corner ON room_props(corner_id);
+
             -- Cozy garden (GAME-2). Brief: docs/phase-one/briefs/garden.md
             -- Growth is stored as growth_ms + last_tick + watered_at so it can be recomputed after any absence.
             CREATE TABLE IF NOT EXISTS garden_plants (
@@ -627,7 +654,46 @@ this.runOnce('calendar-events-from-tasks', () => {
                 payload TEXT,
                 created_at TEXT
             );
+
+            -- Shuuchuu Garden (GAME-8, G-A). Brief: docs/phase-one/briefs/shuuchuu-garden.md section 7
+            CREATE TABLE IF NOT EXISTS garden_fields (
+                id TEXT PRIMARY KEY,
+                fx INTEGER NOT NULL,
+                fz INTEGER NOT NULL,
+                state TEXT DEFAULT 'wild',
+                opened_at TEXT,
+                updated_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS garden_tiles (
+                id TEXT PRIMARY KEY,
+                field_id TEXT NOT NULL,
+                x INTEGER NOT NULL,
+                z INTEGER NOT NULL,
+                soil TEXT DEFAULT 'wild',
+                wild_kind TEXT,
+                updated_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_garden_tiles_field ON garden_tiles(field_id);
+            -- One row per plant return (id return:<plantId>) or pour (id pour:<level>). Unique ids make it idempotent across devices.
+            CREATE TABLE IF NOT EXISTS garden_essence (
+                id TEXT PRIMARY KEY,
+                amount INTEGER NOT NULL DEFAULT 0,
+                kind TEXT,
+                created_at TEXT,
+                updated_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS garden_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT,
+                updated_at TEXT
+            );
         `);
+        // GAME-8 G-A: the old plants table grows. Older local DBs get the columns here (before sync tracking reads the column list).
+        for (const col of ['kind TEXT', 'field_id TEXT', 'full_at TEXT', 'returned_at TEXT', 'essence INTEGER']) {
+            try { this.db.run(`ALTER TABLE garden_plants ADD COLUMN ${col}`); } catch (e) { /* column exists */ }
+        }
+        // GAME-7 Step D: decor (walls, floor, ground, sky) as JSON text on room_corners. Older local DBs get the column here.
+        try { this.db.run('ALTER TABLE room_corners ADD COLUMN decor TEXT'); } catch (e) { /* column exists */ }
         // reward_ledger uniqueness is per device (SYNC-1 step 4a); the indexes are created in setupSyncTracking,
         // after device_id exists and legacy rows are filled.
         // SYNC-1 Step 2: local change tracking (updated_at, outbox, triggers). Never blocks startup.
@@ -660,9 +726,12 @@ this.runOnce('calendar-events-from-tasks', () => {
         { table: 'reward_ledger', key: ['id'] }, { table: 'reward_badges', key: ['badge_id'] },
         { table: 'reward_meta', key: ['key'] }, { table: 'app_meta', key: ['key'] },
         { table: 'room_items', key: ['id'] },
+        { table: 'room_corners', key: ['id'] }, { table: 'room_props', key: ['id'] },
         { table: 'garden_plants', key: ['id'] }, { table: 'garden_items', key: ['id'] },
         { table: 'garden_seeds', key: ['species'] }, { table: 'garden_land', key: ['patch_id'] },
         { table: 'garden_gifts', key: ['key'] },
+        { table: 'garden_fields', key: ['id'] }, { table: 'garden_tiles', key: ['id'] },
+        { table: 'garden_essence', key: ['id'] }, { table: 'garden_meta', key: ['key'] },
     ];
 
     /** app_meta keys that belong to this PC only (onboarding/tour state). Never tracked, never uploaded. */
@@ -989,7 +1058,9 @@ this.runOnce('calendar-events-from-tasks', () => {
         'events', 'rest_blocks', 'labels', 'note_labels', 'note_links', 'stickers', 'diary_vault', 'wellness_log',
         'article_state', 'habits', 'habit_logs', 'notes', 'diary_entries',
         'reward_ledger', 'reward_badges', 'reward_meta', 'room_items', 'app_meta',
+        'room_corners', 'room_props',
         'garden_plants', 'garden_items', 'garden_seeds', 'garden_land', 'garden_gifts',
+        'garden_fields', 'garden_tiles', 'garden_essence', 'garden_meta',
     ];
 
     /** All rows of every backup table: { table: rows[] }. */

@@ -1,6 +1,4 @@
 import { format, startOfWeek } from 'date-fns';
-import { SHOP_ITEMS } from '../data/roomItems';
-import { GARDEN_BUYABLES, SEED_PACK } from '../data/gardenItems';
 
 /*
  * Momentum reward rules (MOM-1..4, ANTI-1..4, STREAK-1/2). Pure: no React, no database.
@@ -329,43 +327,13 @@ export const bestStreak = (activeDays, frozenDays) => {
     return best;
 };
 
-/* ---------- Reward timeline catalog (MOM-1, MOM-4) ---------- */
+/* ---------- Buyable catalog (MOM-1, MOM-4). The reward timeline is gone (MOM-10); only the streak freeze is bought, from the Streak card. ---------- */
 
 export const CATALOG = [
     { id: 'streak-freeze', name: 'Streak freeze', price: ECONOMY.freeze.price, emoji: '🧊', where: 'Momentum', available: true, desc: 'Covers one missed day so your show-up streak survives.' },
-    { id: 'garden-sunflower', name: 'Sunflower seeds', price: 30, emoji: '🌻', where: 'Cozy garden', available: true, garden: true, kind: 'seed', species: 'sunflower', desc: `A pack of ${SEED_PACK} seeds. Your first flowers.` },
-    { id: 'room-plant', name: 'Potted monstera', price: 40, emoji: '🪴', where: 'Cozy room', available: true, room: true, desc: 'A plant for the corner.' },
     { id: 'stickers-cats', name: 'Cozy cats stickers', price: 60, emoji: '🐱', where: 'Diary stickers', desc: '12 stickers for your diary.' },
-    { id: 'room-lamp', name: 'Reading lamp', price: 70, emoji: '💡', where: 'Cozy room', available: true, room: true, desc: 'Warm light for evenings.' },
-    { id: 'garden-lavender', name: 'Lavender patch', price: 80, emoji: '💜', where: 'Cozy garden', available: true, garden: true, kind: 'seed', species: 'lavender', desc: `A pack of ${SEED_PACK} seeds. Calm purple rows.` },
     { id: 'stickers-space', name: 'Night sky stickers', price: 90, emoji: '🌌', where: 'Diary stickers', desc: 'Stars, moons and planets.' },
-    { id: 'room-bookshelf', name: 'Bookshelf', price: 150, emoji: '📚', where: 'Cozy room', available: true, room: true, desc: 'Room for the books you finish.' },
-    { id: 'room-window', name: 'Window seat', price: 260, emoji: '🪟', where: 'Cozy room', available: true, room: true, desc: 'A spot to sit and think.' },
-    { id: 'garden-fence', name: 'Wooden fence', price: 300, emoji: '🪵', where: 'Virtual garden', desc: 'Frames your field.' },
-    { id: 'garden-sprinkler', name: 'Automatic watering', price: 450, emoji: '💦', where: 'Virtual garden', desc: 'Your plants water themselves.' },
-    { id: 'room-second', name: 'A second room', price: 900, emoji: '🚪', where: 'Cozy room', available: true, room: true, desc: 'Your room grows into a house.' },
-    { id: 'garden-farmhouse', name: 'Farmhouse', price: 1200, emoji: '🏡', where: 'Virtual garden', desc: 'The heart of your garden.' },
 ];
 
-/** Any buyable thing: the timeline catalog, every cozy room item and every garden seed or land patch. */
-export const findItem = (id) => CATALOG.find(i => i.id === id)
-    || (() => { const r = SHOP_ITEMS.find(i => i.id === id); return r ? { id: r.id, name: r.name, price: r.price, emoji: r.emoji, where: 'Cozy room', available: true, room: true, desc: r.desc } : null; })()
-    || (() => { const g = GARDEN_BUYABLES.find(i => i.id === id); return g ? { ...g, where: 'Cozy garden', garden: true } : null; })();
-
-/** Days to afford at a daily pace (null when pace is 0). */
-export const daysToAfford = (price, balance, pacePerDay) => {
-    const left = price - balance;
-    if (left <= 0) return 0;
-    if (!pacePerDay) return null;
-    return Math.ceil(left / pacePerDay);
-};
-
-/**
- * Goal-gradient chip for a place: the cheapest item you can't afford yet.
- * Returns { item, ratio (0..1 of its price in your pocket), days } or null when everything is in reach.
- */
-export const nextGoal = (items, balance, pace) => {
-    const next = items.filter(i => i.price > balance).sort((a, b) => a.price - b.price)[0];
-    if (!next) return null;
-    return { item: next, ratio: Math.max(0, Math.min(1, balance / next.price)), days: daysToAfford(next.price, balance, pace) };
-};
+/** Any buyable thing. The room is free (GAME-7) and so is the garden (GAME-8, Q-2), so nothing there is sold. */
+export const findItem = (id) => CATALOG.find(i => i.id === id) || null;

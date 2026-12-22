@@ -8,11 +8,10 @@ import { useRewards } from '../context/RewardsContext';
 import { useGrove } from '../context/GroveContext';
 import { calendarService } from '../services/calendarService';
 import { rewardService } from '../services/rewardService';
-import { gardenService } from '../services/gardenService';
+import { shuuchuuGardenService } from '../services/shuuchuuGardenService';
 import { isDayClosed } from '../services/dayRitual';
 import { expandEvents } from '../utils/calendarInsights';
 import { dayKey, dayPhase } from '../utils/dashboardInsights';
-import { summarize } from '../utils/gardenGrowth';
 import { isQuietNow } from '../utils/quietHours';
 import { dailyQuests, weeklyQuests } from '../utils/rewardRules';
 import { navSignals, todayGlyph } from '../utils/navSignals';
@@ -24,7 +23,7 @@ import { navSignals, todayGlyph } from '../utils/navSignals';
  * No per-second work: the clock tick is one minute, event and garden reads are a few minutes apart.
  */
 
-const NONE = { claimable: 0, thirsty: 0, giftReady: false, bloomed: 0 };
+const NONE = { claimable: 0, thirsty: 0, giftReady: false, bloomed: 0, tankFull: false, fieldReady: false };
 
 const useNavSignals = () => {
     const { pathname } = useLocation();
@@ -72,16 +71,16 @@ const useNavSignals = () => {
         let alive = true;
         (async () => {
             try {
-                const [st, plants] = await Promise.all([rewardService.getState(), gardenService.listPlants().catch(() => [])]);
+                const st = await rewardService.getState();
                 const today = new Date();
                 const claimed = new Set(st.ledger.filter(r => r.source === 'quest').map(r => r.source_id));
                 const { caps, today: todayStats, week } = st.quests;
                 let claimable = 0;
                 dailyQuests(today, caps).forEach(q => { if ((todayStats[q.stat] || 0) >= q.target && !claimed.has(q.key)) claimable++; });
                 weeklyQuests(today, caps).forEach(wq => { if ((week[wq.stat] || 0) >= wq.target && !claimed.has(wq.key)) claimable++; });
-                const garden = await gardenService.status({ showedUp: st.stats.activeDays.includes(dayKey(today)) }).catch(() => null);
-                const sum = summarize(plants, today);
-                if (alive) setExtra({ claimable, thirsty: garden?.thirsty || 0, giftReady: Boolean(garden?.giftReady), bloomed: sum.bloomed });
+                // The Shuuchuu Garden (GAME-8): thirsty plants, a full tank, a field ready to open, today's seed. bloomed = plants at their fullest (the sprout glyph).
+                const garden = await shuuchuuGardenService.status({ showedUp: st.stats.activeDays.includes(dayKey(today)) }).catch(() => null);
+                if (alive) setExtra({ claimable, thirsty: garden?.thirsty || 0, giftReady: Boolean(garden?.giftReady), bloomed: garden?.full || 0, tankFull: Boolean(garden?.tank?.canPour), fieldReady: Boolean(garden?.fieldReady) });
             } catch {
                 if (alive) setExtra(NONE);
             }
@@ -96,7 +95,7 @@ const useNavSignals = () => {
 
     const signals = useMemo(() => navSignals({
         now, phase, dayClosed, quietNow, focusSession, tasks, events: soonEvents, habits,
-        momentum: { enabled: rewards.enabled, unseenBadges: rewards.unseenBadges || 0, claimableQuests: extra.claimable, thirstyPlants: extra.thirsty, giftReady: extra.giftReady },
+        momentum: { enabled: rewards.enabled, unseenBadges: rewards.unseenBadges || 0, claimableQuests: extra.claimable, thirstyPlants: extra.thirsty, giftReady: extra.giftReady, tankFull: extra.tankFull, fieldReady: extra.fieldReady },
         grove: { enabled: grove.available && grove.enabled && Boolean(grove.me), requests: grove.status.counts.requests, invites: grove.status.counts.invites },
     }), [now, phase, dayClosed, quietNow, focusSession, tasks, soonEvents, habits, rewards.enabled, rewards.unseenBadges, extra, grove.available, grove.enabled, grove.me, grove.status.counts.requests, grove.status.counts.invites]);
 

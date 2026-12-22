@@ -43,7 +43,7 @@ const legs = (w, d, h, c, t = 0.05) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(
 
 /* ---------- Models ---------- */
 
-const Cactus = () => (
+export const Cactus = () => (
     <group>
         <Cyl p={[0, 0.12, 0]} rt={0.17} rb={0.13} h={0.24} c={PALETTE.terracotta} />
         <Cyl p={[0, 0.25, 0]} rt={0.16} h={0.03} c="#6b4a35" />
@@ -55,7 +55,7 @@ const Cactus = () => (
     </group>
 );
 
-const Monstera = () => {
+export const Monstera = () => {
     const leaves = [[0, 0.95, 0, 0], [0.22, 0.8, 0.08, 0.9], [-0.22, 0.85, 0.05, -0.9], [0.1, 0.72, -0.2, 2.4], [-0.12, 0.7, 0.2, -2.2], [0.05, 1.08, 0.1, 0.4]];
     return (
         <group>
@@ -102,7 +102,7 @@ const Chair = () => (
     </group>
 );
 
-const Lamp = ({ glow }) => (
+export const Lamp = ({ glow }) => (
     <group>
         <Cyl p={[0, 0.02, 0]} rt={0.18} h={0.04} c={PALETTE.ink} />
         <Cyl p={[0, 0.7, 0]} rt={0.022} h={1.35} c={PALETTE.ink} seg={8} />
@@ -111,7 +111,7 @@ const Lamp = ({ glow }) => (
     </group>
 );
 
-const Painting = () => (
+export const Painting = () => (
     <group position={[0, 1.65, 0]}>
         <Box p={[0, 0, 0.02]} s={[0.82, 0.62, 0.04]} c={PALETTE.woodDark} />
         <Box p={[0, 0.1, 0.045]} s={[0.72, 0.32, 0.01]} c="#f0a46a" />
@@ -134,7 +134,7 @@ const Armchair = () => (
 );
 
 const BOOK_COLORS = [PALETTE.terracotta, PALETTE.blue, PALETTE.mustard, PALETTE.sage, PALETTE.plum, PALETTE.cream, '#5b6c8f'];
-const Bookshelf = () => {
+export const Bookshelf = () => {
     const shelves = [0.06, 0.48, 0.9, 1.32];
     return (
         <group>
@@ -151,7 +151,7 @@ const Bookshelf = () => {
     );
 };
 
-const Desk = () => (
+export const Desk = () => (
     <group>
         <Box p={[0, 0.74, 0]} s={[1.7, 0.05, 0.7]} c={PALETTE.woodLight} />
         {legs(1.6, 0.6, 0.72, PALETTE.ink, 0.05)}
@@ -165,7 +165,7 @@ const Desk = () => (
     </group>
 );
 
-const Cat = () => (
+export const Cat = () => (
     <group>
         <Cyl p={[0, 0.04, 0]} rt={0.36} h={0.08} c={PALETTE.plum} seg={24} />
         <Ball p={[0, 0.2, 0]} rad={0.2} c={PALETTE.orange} sc={[1.25, 0.75, 1]} />
@@ -177,7 +177,7 @@ const Cat = () => (
     </group>
 );
 
-const WindowSeat = () => (
+export const WindowSeat = () => (
     <group>
         <Box p={[0, 0.22, 0]} s={[1.8, 0.44, 0.7]} c={PALETTE.cream} />
         <Box p={[0, 0.47, 0.02]} s={[1.7, 0.08, 0.62]} c={PALETTE.mustard} />
@@ -187,7 +187,7 @@ const WindowSeat = () => (
     </group>
 );
 
-const Bed = () => (
+export const Bed = () => (
     <group>
         <Box p={[0, 0.17, 0]} s={[1.8, 0.34, 2.8]} c={PALETTE.wood} />
         <Box p={[0, 0.6, -1.38]} s={[1.8, 0.9, 0.08]} c={PALETTE.woodDark} />
@@ -216,7 +216,7 @@ const Stem = ({ to, c }) => {
     return <PCyl p={[to[0] / 2, MOUTH_Y + to[1] / 2, to[2] / 2]} rt={0.013} rb={0.017} h={len} c={c} seg={6} rot={rot} />;
 };
 
-const Vase = ({ itemId }) => {
+export const Vase = ({ itemId }) => {
     const v = parseVaseId(itemId);
     const base = v && SPECIES_BY_ID[v.species];
     if (!base) return null;

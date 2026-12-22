@@ -35,6 +35,7 @@ import {
 } from '../utils/taskInsights';
 import { syncedStore } from '../services/syncedStore';
 import '../components/tasks/tasks.css';
+import Wordmark from '../components/brand/Wordmark';
 
 // Per-viewer UI memory. Storage can be unavailable; the page works without it.
 const readStore = (key, fallback) => {
@@ -758,7 +759,7 @@ const Tasks = () => {
             <div className={`tk-page tk-scroll ${isContentBlurred ? 'blurred' : ''}`}>
                 <header className="tk-header">
                     <div>
-                        <h1 className="tk-title">Tasks</h1>
+                        <h1 className="tk-title tk-title-mark"><Wordmark size="lg" title="Shuuchuu Tasks" /></h1>
                         <p className="tk-date">{format(now, 'EEEE, d MMMM')}</p>
                     </div>
                     <ProgressPanel

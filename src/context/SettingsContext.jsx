@@ -58,8 +58,8 @@ export const DEFAULT_SETTINGS = {
     // pinned keeps the rail open (and pushes the page); showCounts swaps the soft dots for numbers.
     // showExtensions: the Extensions page (EXT-1), shown by default.
     sidebar: { showExtensions: true, mode: 'rail', showCounts: false, pinned: false },
-    // Momentum (MOM-1): rewards can be turned off entirely; toasts are the small "+5 coins" notes
-    momentum: { enabled: true, toasts: true, reveals: true },
+    // Momentum (MOM-1): rewards can be turned off entirely; toasts are the small "+5 coins" notes. gardenSound (GAME-8 G-E): the Shuuchuu Garden's quiet ambience, off by default.
+    momentum: { enabled: true, toasts: true, reveals: true, gardenSound: false },
     // Grove (SOC-3): friends. enabled and nativeNotify are device-only (utils/settingsSync.js); visibility is what friends may see.
     grove: { enabled: true, nativeNotify: false, visibility: { showUpWeek: true, shelf: true, since: true, focusWeekMinutes: false, level: false, identity: false, habitsWeek: false } },
     // Focus companion lines under the Focus title and in the mini timer (FOCUS-5)

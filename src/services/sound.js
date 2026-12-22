@@ -197,7 +197,7 @@ export const play = (name, opts = {}) => {
         clearTimeout(idleTimer);
         idleTimer = setTimeout(() => {
             // never suspend while focus music is playing or paused (FOCUS-9): resuming would cut it
-            if (ctx && Date.now() >= busyUntil && ctx.state === 'running' && mus.state !== 'playing' && mus.state !== 'paused') ctx.suspend().catch(() => {});
+            if (ctx && Date.now() >= busyUntil && ctx.state === 'running' && mus.state !== 'playing' && mus.state !== 'paused' && !amb.cur) ctx.suspend().catch(() => {});
         }, def.len * 1000 + 1600);
         return true;
     } catch {
@@ -275,7 +275,7 @@ const releaseBuiltin = (secs) => {
 
 const suspendWhenIdle = (afterMs) => {
     setTimeout(() => {
-        if (ctx && mus.state === 'stopped' && Date.now() >= busyUntil && ctx.state === 'running') ctx.suspend().catch(() => {});
+        if (ctx && mus.state === 'stopped' && !amb.cur && Date.now() >= busyUntil && ctx.state === 'running') ctx.suspend().catch(() => {});
     }, afterMs);
 };
 
@@ -410,6 +410,76 @@ export const musicSetVolume = (v) => {
     } catch { /* never throw */ }
 };
 
+/* ---------- Garden ambience (GAME-8 G-E) ---------- */
+
+/*
+ * The Shuuchuu Garden's quiet bed: wind, the stream, birds by day, crickets at night (recipes in services/soundscapes.js, 'garden:day',
+ * 'garden:dusk' and 'garden:night'). Off by default (Settings > Sections > Garden sounds). Made in code, nothing is fetched. It has its
+ * own bus apart from the UI sounds and the focus music, follows Settings > Sound volume, stays silent in quiet hours and never plays over
+ * focus music. The page starts it only while the garden is visible and no focus session runs, and stops it on leaving.
+ */
+const AMB_MASTER = 0.55;
+const AMB_FADE = { in: 2.5, out: 1.5 };
+let amb = { ctx: null, bus: null, cur: null };
+
+export const ambientState = () => ({ playing: Boolean(amb.cur), phase: amb.cur ? amb.cur.phase : null });
+
+const ambLevel = (volume) => Math.max(FLOOR, clamp01(volume ?? settingsNow().soundVolume ?? 0.5) * AMB_MASTER);
+
+const ambFade = (cur, secs) => {
+    if (!cur || !ctx) return;
+    try {
+        const p = cur.g.gain;
+        const t = ctx.currentTime;
+        p.cancelScheduledValues(t);
+        p.setValueAtTime(Math.max(FLOOR, p.value), t);
+        p.linearRampToValueAtTime(FLOOR, t + secs);
+        cur.scape.stop(t + secs);
+    } catch { /* ignore */ }
+    setTimeout(() => { try { cur.g.disconnect(); } catch { /* gone */ } }, secs * 1000 + 700);
+};
+
+/** Start (or change to another time of day, or retune the volume of) the garden bed. phase: 'day' | 'dusk' | 'night'. Never throws. */
+export const ambientPlay = ({ phase = 'day', volume } = {}) => {
+    try {
+        if (isQuietNow(settingsNow().notifications?.quiet) || mus.state === 'playing') return false;
+        if (!ensure()) return false;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        if (!amb.bus || amb.ctx !== ctx) {
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -6; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.3;
+            comp.connect(ctx.destination);
+            amb = { ctx, bus: comp, cur: null };
+        }
+        const level = ambLevel(volume);
+        if (amb.cur && amb.cur.phase === phase) { amb.cur.g.gain.setTargetAtTime(level, ctx.currentTime, 0.1); return true; }
+        if (amb.cur) ambFade(amb.cur, AMB_FADE.out);
+        const g = ctx.createGain();
+        g.gain.value = FLOOR;
+        g.connect(amb.bus);
+        const scape = buildSoundscape(ctx, `garden:${phase}`, g, { makeImpulse });
+        g.gain.linearRampToValueAtTime(level, ctx.currentTime + AMB_FADE.in);
+        amb.cur = { phase, g, scape };
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/** Fade the garden bed out (1.5 s) and let it go, or at once with { immediate: true }. */
+export const ambientStop = ({ immediate = false } = {}) => {
+    try {
+        const cur = amb.cur;
+        amb.cur = null;
+        if (!cur) return;
+        const secs = immediate ? 0.05 : AMB_FADE.out;
+        ambFade(cur, secs);
+        setTimeout(() => {
+            if (ctx && !amb.cur && mus.state === 'stopped' && Date.now() >= busyUntil && ctx.state === 'running') ctx.suspend().catch(() => {});
+        }, secs * 1000 + 900);
+    } catch { /* never throw */ }
+};
+
 /* ---------- Rendering to a file (offline) ---------- */
 
 /** Render one sound to an AudioBuffer with an OfflineAudioContext (no speakers needed). */
@@ -459,4 +529,4 @@ export const bufferToWav = (buf) => {
     return new Uint8Array(out.buffer);
 };
 
-export default { play, configureSound, renderSoundscapeBuffer, renderSoundBuffer, musicPlay, musicPause, musicStop, musicSetVolume, musicState, onMusicState };
+export default { play, configureSound, ambientPlay, ambientStop, ambientState, renderSoundscapeBuffer, renderSoundBuffer, musicPlay, musicPause, musicStop, musicSetVolume, musicState, onMusicState };

@@ -2,8 +2,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { addDays, differenceInCalendarDays, parseISO } from 'date-fns';
 import { dbQuery, deviceId } from '../platform';
 import { activeDaysFrom, computeAll } from '../utils/rewardStats';
-import { roomService } from './roomService';
-import { gardenService } from './gardenService';
 import {
     BADGES, ECONOMY, findItem, applyCap, badgeProgress, dayKey, rewardForFocus, rewardForHabit,
     rewardForTask, showUpStreak, dailyQuests, weeklyQuests,
@@ -153,7 +151,7 @@ const computeStats = async (activity, freezes, closedDays) => {
         dbQuery("SELECT created_at, CASE WHEN sketch IS NULL OR sketch = '' THEN 0 ELSE 1 END AS has_sketch FROM notes WHERE trashed_at IS NULL"),
         dbQuery('SELECT created_at FROM events'),
         dbQuery('SELECT COUNT(*) AS n FROM garden_plants'),
-        dbQuery('SELECT COUNT(*) AS n FROM room_items WHERE placed = 1'),
+        dbQuery('SELECT COUNT(*) AS n FROM room_props'),
         dbQuery('SELECT COUNT(*) AS n FROM goal_steps WHERE done = 0'),
     ]);
     const todayKey = dayKey();
@@ -424,8 +422,6 @@ export const rewardService = {
     buy: (itemId, opts = {}) => locked(async () => {
         const item = findItem(itemId);
         if (!item?.available) throw new Error('This reward is not available yet.');
-        if (item.garden) await gardenService.validatePurchase(item, opts); // fail before any coins move
-        if (item.id === 'room-second' && await roomService.owns('room-second')) throw new Error('You already have a second room.');
         const ledger = await readLedger();
         const balance = ledger.reduce((s, r) => s + (Number(r.coins) || 0), 0);
         if (balance < item.price) throw new Error('Not enough coins yet.');
@@ -436,8 +432,6 @@ export const rewardService = {
         }
         const { append } = await makeAppender();
         const row = await append({ day: dayKey(), source: 'spend', source_id: `${item.id}:${uuidv4()}`, coins: -item.price, xp: 0, note: `Bought: ${item.name}`, meta: { item: item.id } });
-        if (row && item.room) await roomService.addOwned(item.id); // lands in the room's storage
-        if (row && item.garden) await gardenService.addOwned(item, opts); // seeds go in the pouch, land becomes soil
         return row;
     }),
 

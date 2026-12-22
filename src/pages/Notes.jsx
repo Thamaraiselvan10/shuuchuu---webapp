@@ -14,7 +14,7 @@ import { useGoals } from '../context/GoalsContext';
 import { useSettings } from '../context/SettingsContext';
 import { noteService, captureToNote, htmlToText } from '../services/noteService';
 import { calendarService } from '../services/calendarService';
-import { onNotesChanged, setCaptureHotkey, capabilities, exportPdf } from '../platform';
+import { onNotesChanged, onSyncApplied, setCaptureHotkey, capabilities, exportPdf } from '../platform';
 import { goalStatus } from '../utils/goalInsights';
 import { NOTE_TEMPLATES, fillTemplate } from '../data/noteTemplates';
 import Modal from '../components/Modal';
@@ -160,12 +160,19 @@ const Notes = () => {
 
     const load = useCallback(async () => {
         const [n, l] = await Promise.all([noteService.getAll(), noteService.getLabels()]);
-        setNotes(n);
+        // Words typed in the last 600 ms are not saved yet: keep them on top of what was just read, so a reload never shows the older text.
+        const p = pending.current;
+        setNotes(p ? n.map(x => (x.id === p.id ? { ...x, ...p } : x)) : n);
         setLabels(l);
         setLoaded(true);
     }, []);
     useEffect(() => { load(); calendarService.getEvents().then(e => setEvents(e || [])); }, [load]);
     useEffect(() => onNotesChanged(load), [load]);
+    // Cloud sync brought notes in: refresh the list in place. The layout does not remount this page on sync (useSyncBridge),
+    // so the open note, the cursor and any unsaved typing stay where they are.
+    useEffect(() => onSyncApplied((tables) => {
+        if (Array.isArray(tables) && tables.some(t => ['notes', 'labels', 'note_labels', 'note_links', 'stickers'].includes(t))) load();
+    }), [load]);
 
     // Open a note from a link elsewhere (/notes?note=<id>).
     useEffect(() => {

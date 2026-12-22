@@ -12,12 +12,12 @@
  * [0.14, 0.30] (>= 3:1 against both). `readable()` enforces this for custom colors.
  */
 
-// Shuuchuu Ember is the default (D-33). Its id stays 'ember-forge' so saved choices keep working.
-export const DEFAULT_ACCENT = 'ember-forge';
+// Shuuchuu Blue is the default (D-33, revised 2026-12-22; it was Ember). Ids never change, so saved choices keep working.
+export const DEFAULT_ACCENT = 'shuuchuu';
 
 export const ACCENTS = [
-    { id: 'ember-forge', name: 'Shuuchuu Ember', vibe: 'The warm, glowing signature', primary: '#E0572F', secondary: '#F08A5D' },
     { id: 'shuuchuu', name: 'Shuuchuu Blue', vibe: 'The calm, focused original', primary: '#4988C4', secondary: '#569CD6' },
+    { id: 'ember-forge', name: 'Shuuchuu Ember', vibe: 'The warm, glowing signature', primary: '#E0572F', secondary: '#F08A5D' },
     { id: 'neon-rain', name: 'Neon Rain', vibe: 'A cyberpunk city after midnight rain', primary: '#D6336C', secondary: '#22B8CF' },
     { id: 'desert-spice', name: 'Desert Spice', vibe: 'Dunes, dust and a distant sun', primary: '#C27C2A', secondary: '#E0A458' },
     { id: 'emerald-court', name: 'Emerald Court', vibe: 'A quiet heist in a green-lit room', primary: '#2F9E6B', secondary: '#4CC38A' },

@@ -1,23 +1,21 @@
 // MIRRORS src/pages/Momentum.jsx @ 0f89363
 // WEB-ONLY. Momentum page logic (reward state, quests, claim/buy, "Your places" status) for the phone screen.
-// Same services and storage keys as the desktop page: rewardService / roomService / gardenService, `momentum_welcome_seen`.
+// Same services and storage keys as the desktop page: rewardService / cornerService / shuuchuuGardenService, `momentum_welcome_seen`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRewards } from '../../../../context/RewardsContext';
 import { useToast } from '../../../../context/ToastContext';
 import { rewardService } from '../../../../services/rewardService';
-import { roomService } from '../../../../services/roomService';
-import { gardenService } from '../../../../services/gardenService';
+import { cornerService } from '../../../../services/cornerService';
+import { shuuchuuGardenService } from '../../../../services/shuuchuuGardenService';
 import { useTimerContext } from '../../../../context/TimerContext';
 import { useSettings } from '../../../../context/SettingsContext';
-import { SHOP_ITEMS } from '../../../../data/roomItems';
-import { LAND, SEED_ITEMS, SPECIES_BY_ID } from '../../../../data/gardenItems';
 import { loadSnapshot } from '../../../../components/game/snapshot';
 import { isQuietNow } from '../../../../utils/quietHours';
 import { beatBadgeIds, buildBeats, planReveals } from '../../../../utils/revealRules';
 import { useArrivalOpen } from '../../../../hooks/useArrivalOpen';
 import { useOnboardingOpen } from '../../../../hooks/useOnboardingOpen';
 import { play as playSound } from '../../../../services/sound';
-import { dailyQuests, dayKey, levelFor, nextGoal, nextUp, weeklyQuests } from '../../../../utils/rewardRules';
+import { dailyQuests, dayKey, levelFor, nextUp, weeklyQuests } from '../../../../utils/rewardRules';
 
 const SEEN_DAY_KEY = 'momentum_streak_seen_day';
 const SEEN_XP_KEY = 'momentum_xp_seen';
@@ -30,16 +28,17 @@ export function useMomentumData() {
     const [state, setState] = useState(null);
     const [integrity, setIntegrity] = useState(null);
     const [busy, setBusy] = useState(null);
-    const [roomCount, setRoomCount] = useState(0);
+    const [room, setRoom] = useState({ things: 0, corners: 0 });
     const [gardenStatus, setGardenStatus] = useState(null);
-    const [landCount, setLandCount] = useState(0);
     const { isActive, mode: timerMode } = useTimerContext();
     const arrivalOpen = useArrivalOpen();
     const onboardingOpen = useOnboardingOpen();
     const { settings } = useSettings();
     const [welcomeHidden, setWelcomeHidden] = useState(() => localStorage.getItem('momentum_welcome_seen') === dayKey());
 
-    useEffect(() => { roomService.list().then((r) => setRoomCount(r.filter((x) => Number(x.placed)).length)).catch(() => {}); }, []);
+    useEffect(() => {
+        Promise.all([cornerService.countProps(), cornerService.list()]).then(([things, list]) => setRoom({ things, corners: list.length })).catch(() => {});
+    }, []);
 
     const load = useCallback(async () => {
         const st = await rewardService.getState();
@@ -51,8 +50,7 @@ export function useMomentumData() {
     const showedUp = Boolean(state?.stats.activeDays.includes(dayKey()));
     useEffect(() => {
         if (!state) return;
-        gardenService.status({ showedUp }).then(setGardenStatus).catch(() => {});
-        gardenService.listLand().then((l) => setLandCount(l.length)).catch(() => {});
+        shuuchuuGardenService.status({ showedUp }).then(setGardenStatus).catch(() => {});
     }, [state, showedUp]);
 
     // "Since last time" reveal (MOM-8): planned once from the first load, shown when nothing else is on screen.
@@ -135,17 +133,12 @@ export function useMomentumData() {
     // Display only (rule 5): never written anywhere.
     const xpToday = state ? state.ledger.reduce((n, r) => (r.day === dayKey() ? n + (Number(r.xp) || 0) : n), 0) : 0;
     const nextBadge = state ? (nextUp(state.badges, state.stats, 1)[0] || null) : null;
-    const coinGoal = state ? nextGoal(SHOP_ITEMS.filter((i) => i.price > 0), state.balance, state.pace) : null;
     const welcome = state ? state.ledger.find((r) => r.source === 'restart' && r.day === dayKey()) : null;
     const places = state ? {
-        room: { placed: roomCount, image: loadSnapshot('room'), goal: nextGoal(SHOP_ITEMS.filter((i) => i.price > 0), state.balance, state.pace) },
-        garden: {
-            status: gardenStatus, image: loadSnapshot('garden'),
-            nextName: gardenStatus?.next ? SPECIES_BY_ID[gardenStatus.next.species]?.name : '',
-            goal: nextGoal([...SEED_ITEMS, ...LAND.filter((l) => l.available && l.n === landCount + 1)], state.balance, state.pace),
-        },
+        room: { ...room, image: loadSnapshot('room') },
+        garden: { status: gardenStatus, image: loadSnapshot('garden') },
         focusing: isActive, quiet: isQuietNow(settings.notifications?.quiet),
     } : null;
 
-    return { rewards, state, integrity, busy, quests, level, xpToday, nextBadge, coinGoal, reveal, showReveal, persistBeat, revealDone, welcome, showWelcome: Boolean(welcome && !welcomeHidden), hideWelcome, places, claim, buy, refresh };
+    return { rewards, state, integrity, busy, quests, level, xpToday, nextBadge, reveal, showReveal, persistBeat, revealDone, welcome, showWelcome: Boolean(welcome && !welcomeHidden), hideWelcome, places, claim, buy, refresh };
 }

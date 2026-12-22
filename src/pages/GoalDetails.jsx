@@ -412,6 +412,9 @@ const GoalDetails = () => {
     return (
         <div className={`gl-page gl-c-${colorOf(goal)}`}>
             <div className="gl-scroll gl-detail">
+                <button type="button" className="gl-back" onClick={() => navigate('/goals')}>
+                    <ArrowLeft size={15} /> Goals
+                </button>
                 <header className={`gl-hero has-cover is-${status}`}>
                     <GoalCover goal={goal} />
                     <div className="gl-hero-scrim" aria-hidden="true" />

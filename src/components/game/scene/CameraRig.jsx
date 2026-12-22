@@ -164,7 +164,7 @@ export const CameraRig = ({ target, homePos, limits, bounds, enabled = true, res
                 camera.position.lerpVectors(p0, home.current.pos, e);
             }, 380);
         };
-        if (apiRef) apiRef.current = { rotate: rotateBy, zoom: zoomBy, reset };
+        if (apiRef) apiRef.current = { rotate: rotateBy, zoom: zoomBy, reset, setEnabled: (on) => { c.enabled = Boolean(on) && enabled; } }; // GAME-7: a tool drag (moving a prop) switches the camera off for its length
 
         const onKey = (e) => {
             if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || typing(document.activeElement)) return;

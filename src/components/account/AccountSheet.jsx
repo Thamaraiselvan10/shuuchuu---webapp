@@ -144,9 +144,16 @@ const AccountSheet = ({ initialView, status, onClose, onSignOut }) => {
         if (opts.purpose) setPurpose(opts.purpose);
     }, []);
 
-    // Focus the first field of each view (the dialog also does this on open).
+    // Focus the first field of each view (the dialog also does this on open). Never steal focus from a field
+    // the person is already typing in: a fast typist (or a password manager) would otherwise lose keystrokes
+    // into the first field.
     useEffect(() => {
-        const t = setTimeout(() => bodyRef.current?.querySelector('input:not([disabled])')?.focus(), 30);
+        const t = setTimeout(() => {
+            const body = bodyRef.current;
+            const active = document.activeElement;
+            if (body && active && body.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName)) return;
+            body?.querySelector('input:not([disabled])')?.focus();
+        }, 30);
         return () => clearTimeout(t);
     }, [view]);
 

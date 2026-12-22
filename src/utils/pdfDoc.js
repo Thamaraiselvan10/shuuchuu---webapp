@@ -59,7 +59,7 @@ export const BASE_CSS = `
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
-body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #26221d; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: 'DM Sans', system-ui, sans-serif; color: #26221d; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 #src { position: absolute; left: -9999px; top: 0; width: 210mm; }
 .page { position: relative; width: 210mm; height: 296.6mm; overflow: hidden; break-after: page; page-break-after: always; }
 .page:last-child { break-after: auto; page-break-after: auto; }

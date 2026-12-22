@@ -13,7 +13,11 @@ const BIGINT = {
     diary_entries: ['mood_score', 'word_count', 'encrypted'],
     diary_vault: ['auto_lock_min'],
     room_items: ['placed', 'x', 'z', 'rot'],
-    garden_plants: ['x', 'z', 'growth_ms', 'gathered'],
+    room_props: ['variant', 'mirror'],
+    garden_plants: ['x', 'z', 'growth_ms', 'gathered', 'essence'],
+    garden_fields: ['fx', 'fz'],
+    garden_tiles: ['x', 'z'],
+    garden_essence: ['amount'],
     garden_items: ['placed', 'x', 'z', 'rot'],
     garden_seeds: ['count'],
     tasks: ['priority', 'is_today_focus', 'estimated_minutes', 'is_recurring', 'planned_minutes'],
@@ -23,7 +27,7 @@ const BIGINT = {
     article_state: ['article_id', 'bookmarked'],
     reward_ledger: ['seq', 'coins', 'xp'],
 };
-const DOUBLE = { article_state: ['progress'] };
+const DOUBLE = { article_state: ['progress'], room_props: ['x', 'y', 'z', 'rot', 'scale'] };
 export const CLOUD_ONLY = ['user_id', 'synced_at', 'deleted_at'];
 // SOC-9: columns that exist only on this device (shared-goal bookkeeping, Grove). Never sent to the personal cloud.
 export const LOCAL_ONLY = {

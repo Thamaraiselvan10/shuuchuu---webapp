@@ -43,5 +43,5 @@ export const {
     ShoppingBag, ShoppingBasket, ShoppingCart, Shuffle, SkipForward, Sliders, SlidersHorizontal, Snowflake, Sparkles, Sprout, Square, Star, Sticker, StickyNote, Strikethrough, Sun, Sunrise, Sunset,
     Tag, Target, Timer, Trash2, Trees, Trophy, Type, Underline, Undo2, Upload, User, UserMinus, UserPlus, Users, Utensils,
     Volume2, VolumeX, Wallet, Wand2, Waves, Wifi, WifiOff, Wind, Wrench, X, Zap, ZoomIn, ZoomOut,
-    Smile, Meh, Frown, Footprints, PhoneOff, Battery, BatteryLow, CloudSun, CloudRain, MessageCircle, Apple, MapPin,
+    Sickle, Hoe, WateringCan, Compost, Wheelbarrow, FlipHorizontal, Smile, Meh, Frown, Footprints, PhoneOff, Battery, BatteryLow, CloudSun, CloudRain, MessageCircle, Apple, MapPin, Sofa, PaintRoller, Bed, Table,
 } = icons;

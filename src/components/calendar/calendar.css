@@ -785,3 +785,31 @@
 .cl-mtask { background: rgba(var(--primary-rgb), 0.08); color: color-mix(in srgb, var(--primary-color) 55%, var(--text-muted)); }
 .cl-select-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; cursor: pointer; font: inherit; }
 .cl-select-btn svg { color: var(--text-muted); flex-shrink: 0; }
+
+/* ---------- Timeline contrast: cards must stand out from the grid, in both themes ----------
+   The timeline gets its own, slightly recessed surface (--cl-surface) and the cards get a firmer fill and a coloured edge,
+   so a task or an event never melts into the page. Only the time grid changes; the rest of the calendar keeps the card colour. */
+:root {
+    --cl-surface: color-mix(in srgb, var(--card-bg) 80%, #000);
+    --cl-ev-mix: 36%;
+    --cl-task-mix: 27%;
+    --cl-ev-base: color-mix(in srgb, var(--card-bg) 90%, #fff);
+    --cl-ev-edge: 55%;
+}
+[data-theme='light'] {
+    --cl-surface: color-mix(in srgb, var(--card-bg) 92%, #5b6b86);
+    --cl-ev-mix: 24%;
+    --cl-task-mix: 17%;
+    --cl-ev-base: #ffffff;
+    --cl-ev-edge: 60%;
+}
+.cl-tg-cols { background-color: var(--cl-surface); }
+.cl-block {
+    background: color-mix(in srgb, var(--gl-c) var(--cl-ev-mix), var(--cl-ev-base));
+    border: 1px solid color-mix(in srgb, var(--gl-c) var(--cl-ev-edge), transparent);
+    box-shadow: inset 3px 0 0 var(--gl-c), 0 2px 6px -1px rgba(0, 0, 0, 0.28);
+    padding: 3px 7px 2px 8px; /* the 1px border takes the rest of the old padding */
+}
+.cl-block.cl-k-task { background: color-mix(in srgb, var(--gl-c) var(--cl-task-mix), var(--cl-ev-base)); border-style: dashed; }
+.cl-block:hover { box-shadow: inset 3px 0 0 var(--gl-c), 0 8px 16px -6px rgba(0, 0, 0, 0.5); }
+.cl-block-time { opacity: 0.85; }

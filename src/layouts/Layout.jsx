@@ -305,7 +305,7 @@ const Layout = () => {
                     sessionChip: mode === 'completed' && lastSession && endView === 'folded' && !onFocusPage
                         ? { label: (lastSession.type || 'focus') === 'focus' ? 'Session done' : 'Break over', onOpen: () => setEndView('open') }
                         : null,
-                    appreciation: { show: showAppreciation, message: appreciationMessage },
+                    appreciation: { show: false, message: "" }, // WEB-MOBILE: the desktop appreciation line was removed; keep the prop shape
                     sessionEnd: {
                         open: mode === 'completed' && !!lastSession && !onFocusPage && endView === 'open' && !arrivalOpen && !onboardingOpen,
                         onFold: () => setEndView('folded'),

@@ -57,6 +57,10 @@ export const CelebrationProvider = ({ children }) => {
                 playSound('goalAchieved');
                 setMoment({ title: 'Goal achieved', line: customData ? `You finished "${customData}".` : 'You did what you set out to do.' });
                 break;
+            case 'garden_level': // GAME-8 G-D: the tank was poured into the Garden Shrine. customData = { title, line } from utils/gardenTank levelMoment()
+                playSound('gardenLevel');
+                setMoment({ title: customData?.title || 'Garden level up', line: customData?.line || 'Your garden grew.' });
+                break;
             default:
                 break;
         }

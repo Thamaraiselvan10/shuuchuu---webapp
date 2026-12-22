@@ -1,23 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, Clock, Menu, Search } from '../components/icons';
+import { useNavigate } from 'react-router-dom';
+import { Check, Clock, Menu, Search } from '../components/icons';
 import { useProfile } from '../context/ProfileContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useRewards } from '../context/RewardsContext';
 import { useTimerContext } from '../context/TimerContext';
-import { useGoals } from '../context/GoalsContext';
-import { useHabits } from '../context/HabitsContext';
 import { setMiniTimer, capabilities } from '../platform';
 import { CoinPill, NotificationMenu, ProfileMenu } from './HeaderMenus';
 import CommandPalette from './CommandPalette';
 import SyncIndicator from './SyncIndicator';
-import { FOOTER_ITEMS, GROUPS } from './navItems';
+import NowNext from './NowNext';
 import './headerMenus.css';
 import './header.css';
 
 /*
- * Header (NAV-2): a quiet context bar. The page title (or a trail on deeper pages), a "Search or jump to"
+ * Header (NAV-2): a quiet context bar. No title or trail (each page names itself): the clock and next task, a "Search or jump to"
  * field that opens the command palette (Ctrl+K), the bell and a compact avatar menu. The coin and timer
  * pills only show when the sidebar is hidden, because the sidebar already carries both.
  * Brief: docs/phase-one/briefs/header-brand.md
@@ -37,13 +35,6 @@ const useNarrow = () => {
     return narrow;
 };
 
-const PAGE_TITLES = Object.fromEntries([
-    ...GROUPS.flatMap(g => g.items).map(i => [i.to, i.label]),
-    [FOOTER_ITEMS.profile.to, FOOTER_ITEMS.profile.label],
-    [FOOTER_ITEMS.grove.to, FOOTER_ITEMS.grove.label],
-    [FOOTER_ITEMS.settings.to, FOOTER_ITEMS.settings.label],
-]);
-
 /** An editor (TipTap or any contenteditable) owns Ctrl+K for links, so the palette stays closed there. */
 const inEditor = (el) => Boolean(el && (el.isContentEditable || el.closest?.('.ProseMirror, .tiptap, [contenteditable=""], [contenteditable="true"]')));
 
@@ -55,14 +46,11 @@ const Header = ({
     notifications, sessionChip,
 }) => {
     const navigate = useNavigate();
-    const { pathname } = useLocation();
     const { profile } = useProfile();
     const { settings } = useSettings();
     const { theme, setTheme } = useTheme();
     const rewards = useRewards();
     const { timeLeft, mode, formatTime } = useTimerContext();
-    const { goals } = useGoals();
-    const { habits } = useHabits();
     const narrow = useNarrow();
     const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -81,20 +69,6 @@ const Header = ({
         return () => window.removeEventListener('keydown', onKey);
     }, [clash]);
     const closePalette = useCallback(() => setPaletteOpen(false), []);
-
-    // Title or trail from the route.
-    const trail = useMemo(() => {
-        const parts = pathname.split('/').filter(Boolean);
-        const root = `/${parts[0] || ''}`;
-        const base = PAGE_TITLES[root === '/' ? '/' : root] || 'Shuuchuu';
-        if (parts.length < 2) return [{ label: base }];
-        const rest = parts[1];
-        let name;
-        if (root === '/goals') name = goals?.find(g => String(g.id) === rest)?.title;
-        else if (root === '/habits') name = habits?.find(h => String(h.id) === rest)?.title;
-        else if (root === '/momentum') name = rest.charAt(0).toUpperCase() + rest.slice(1);
-        return [{ label: base, to: root }, { label: name || (root === '/goals' ? 'Goal' : root === '/habits' ? 'Habit' : root === '/grove' ? 'Friend' : rest) }];
-    }, [pathname, goals, habits]);
 
     const hint = clash ? '' : 'Ctrl K';
 
@@ -118,21 +92,8 @@ const Header = ({
                 >
                     <Menu size={20} aria-hidden="true" />
                 </button>
-                {trail.length > 1 && trail[0].to && (
-                    <Link to={trail[0].to} className="hd-back" aria-label={`Back to ${trail[0].label}`} title={`Back to ${trail[0].label}`}>
-                        <ArrowLeft size={18} aria-hidden="true" />
-                    </Link>
-                )}
-                <nav className="hd-trail" aria-label="You are here">
-                    {trail.map((t, i) => (
-                        <React.Fragment key={t.label}>
-                            {i > 0 && <span className="hd-trail-sep" aria-hidden="true">/</span>}
-                            {t.to
-                                ? <Link to={t.to} className="hd-trail-link">{t.label}</Link>
-                                : <span className="hd-title" aria-current="page">{t.label}</span>}
-                        </React.Fragment>
-                    ))}
-                </nav>
+                {/* No title or trail here: each page names itself and has its own way back (user, 2026-12-22). */}
+                <NowNext />
             </div>
 
             <div className="hd-mid">

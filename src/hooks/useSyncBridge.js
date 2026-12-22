@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { sync, onSyncApplied, onSyncNeedsDecision } from '../platform';
 import { useTasks } from '../context/TasksContext';
 import { useGoals } from '../context/GoalsContext';
@@ -25,12 +26,19 @@ export const useSyncBridge = () => {
     const fns = useRef({});
     fns.current = { refreshTasks, refreshGoals, refreshHabits, refreshRewards: rewards.refresh };
 
+    // Pages where the person is writing must never be remounted by a sync: a remount resets the open note and drops
+    // them back to the list mid-sentence. These pages reload their own data on sync:applied instead (Notes does).
+    const { pathname } = useLocation();
+    const pathRef = useRef(pathname);
+    pathRef.current = pathname;
+
     useEffect(() => onSyncApplied((tables) => {
         if (!Array.isArray(tables) || !tables.length) return;
         const f = fns.current;
         [f.refreshTasks, f.refreshGoals, f.refreshHabits]
             .forEach(fn => { try { Promise.resolve(fn && fn()).catch(() => {}); } catch { /* keep going */ } });
         try { Promise.resolve(f.refreshRewards && f.refreshRewards({ quiet: true })).catch(() => {}); } catch { /* keep going */ }
+        if (pathRef.current.startsWith('/notes')) return;
         setVersion(v => v + 1);
     }), []);
 

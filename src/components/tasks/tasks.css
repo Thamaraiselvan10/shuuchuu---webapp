@@ -69,6 +69,9 @@
     line-height: 1.1;
     color: var(--text-color);
 }
+/* The page heading is the Shuuchuu wordmark (its label says "Shuuchuu Tasks" for screen readers). */
+.tk-title-mark { display: flex; align-items: center; }
+.tk-title-mark .wm { width: 116px; }
 
 .tk-date {
     margin: 6px 0 0;
@@ -1330,6 +1333,7 @@
 @media (max-width: 640px) {
     .tk-scroll { padding: 18px 16px 40px; gap: 20px; }
     .tk-title { font-size: 24px; }
+    .tk-title-mark .wm { width: 100px; }
     .tk-card { padding: 18px 16px; border-radius: 18px; }
     .tk-carry { flex-wrap: wrap; }
     .tk-carry-actions { width: 100%; justify-content: flex-end; }

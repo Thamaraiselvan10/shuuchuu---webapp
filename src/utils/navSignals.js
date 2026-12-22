@@ -83,15 +83,17 @@ export const habitsSignal = ({ habits = [], now = new Date() }) => {
     return { count: open.length, reason: open.length === 1 ? `${first} is waiting for a check-in` : `${first} and ${open.length - 1} more are waiting for a check-in` };
 };
 
-/** Momentum: a new badge, a claimable quest, thirsty plants, or an unclaimed gift. */
-export const momentumSignal = ({ enabled = true, unseenBadges = 0, claimableQuests = 0, thirstyPlants = 0, giftReady = false }) => {
+/** Momentum: a new badge, a claimable quest, thirsty plants, an unclaimed gift, a full essence tank or a field ready to open (Shuuchuu Garden). */
+export const momentumSignal = ({ enabled = true, unseenBadges = 0, claimableQuests = 0, thirstyPlants = 0, giftReady = false, tankFull = false, fieldReady = false }) => {
     if (!enabled) return null;
     const parts = [];
     let count = 0;
     if (unseenBadges > 0) { parts.push(unseenBadges === 1 ? 'A new badge is waiting' : `${unseenBadges} new badges are waiting`); count += unseenBadges; }
     if (claimableQuests > 0) { parts.push(claimableQuests === 1 ? 'A quest is ready to claim' : `${claimableQuests} quests are ready to claim`); count += claimableQuests; }
-    if (thirstyPlants > 0) { parts.push(thirstyPlants === 1 ? 'A plant in your garden is thirsty' : `${thirstyPlants} plants in your garden are thirsty`); count += thirstyPlants; }
-    if (giftReady) { parts.push("Today's seed is waiting in your garden"); count += 1; }
+    if (thirstyPlants > 0) { parts.push(thirstyPlants === 1 ? 'A plant in your Shuuchuu Garden is thirsty' : `${thirstyPlants} plants in your Shuuchuu Garden are thirsty`); count += thirstyPlants; }
+    if (tankFull) { parts.push('Your essence tank is full'); count += 1; }
+    if (fieldReady) { parts.push('A field in your Shuuchuu Garden is ready to open'); count += 1; }
+    if (giftReady) { parts.push("Today's seed is waiting in your Shuuchuu Garden"); count += 1; }
     return parts.length ? { count, reason: parts.join('. ') } : null;
 };
 

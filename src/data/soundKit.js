@@ -132,6 +132,56 @@ export const SOUNDS = {
         { n: 'E6', t: 0.22, d: 0.4, v: 0.3, voice: 'kalimba' },
     ] },
 
+    // Shuuchuu Garden tools (GAME-8, G-C). Soft and short, in the Wins category so they play by default; one cue per action, never per tile.
+    gardenClear: { cat: 'wins', pri: 1, len: 0.3, wet: 0.1, events: [
+        { sweep: [1100, 520], t: 0, d: 0.06, v: 0.22, shape: 'pop' },
+        { sweep: [900, 440], t: 0.06, d: 0.06, v: 0.2, shape: 'pop' },
+        { sweep: [1000, 480], t: 0.12, d: 0.07, v: 0.16, shape: 'pop' },
+    ] },
+    gardenTill: { cat: 'wins', pri: 1, len: 0.3, wet: 0.08, events: [
+        { sweep: [210, 85], t: 0, d: 0.16, v: 0.7, shape: 'thud' },
+        { n: 'A5', t: 0.02, d: 0.06, v: 0.08, voice: 'marimba' },
+    ] },
+    gardenCompost: { cat: 'wins', pri: 1, len: 0.3, wet: 0.08, events: [
+        { sweep: [280, 150], t: 0, d: 0.09, v: 0.4, shape: 'thud' },
+        { sweep: [250, 140], t: 0.08, d: 0.09, v: 0.34, shape: 'thud' },
+    ] },
+    gardenPlant: { cat: 'wins', pri: 1, len: 0.4, wet: 0.18, events: [
+        { sweep: [300, 820], t: 0, d: 0.12, v: 0.6, shape: 'pop' },
+        { n: 'C6', t: 0.05, d: 0.2, v: 0.4, voice: 'marimba' },
+    ] },
+    gardenWater: { cat: 'wins', pri: 1, len: 0.6, wet: 0.3, events: [
+        { n: 'E6', t: 0, d: 0.12, v: 0.22, voice: 'kalimba' },
+        { n: 'D6', t: 0.07, d: 0.12, v: 0.2, voice: 'kalimba' },
+        { n: 'E6', t: 0.14, d: 0.12, v: 0.18, voice: 'kalimba' },
+        { n: 'C6', t: 0.21, d: 0.16, v: 0.2, voice: 'kalimba' },
+        { n: 'D6', t: 0.3, d: 0.2, v: 0.14, voice: 'kalimba' },
+    ] },
+    gardenRefill: { cat: 'wins', pri: 1, len: 0.9, wet: 0.3, events: [
+        { sweep: [180, 520], t: 0, d: 0.34, v: 0.3, shape: 'rise' },
+        ...run(['G5', 'B5', 'D6', 'G6'], 'kalimba', 0.1, 0.2, 0.22, 0.2),
+    ] },
+    gardenSun: { cat: 'wins', pri: 1, len: 1.0, wet: 0.3, events: [
+        { n: 'C6', t: 0, d: 0.6, v: 0.5, voice: 'bell' },
+        { n: 'E6', t: 0.08, d: 0.6, v: 0.45, voice: 'bell' },
+        { n: 'G6', t: 0.16, d: 0.7, v: 0.45, voice: 'bell' },
+    ] },
+    gardenDissolve: { cat: 'wins', pri: 2, len: 1.5, wet: 0.35, events: [
+        ...run(['E6', 'G6', 'B6', 'D7', 'G7'], 'bell', 0.14, 0.5, 0.2),
+        { n: 'C5', t: 0, d: 1.2, v: 0.2, voice: 'soft' },
+    ] },
+    // GAME-8 G-D: the tank is poured into the shrine, and the garden levels up. Soft rise, then a few bells; never a fanfare.
+    gardenPour: { cat: 'wins', pri: 2, len: 2.4, wet: 0.4, events: [
+        { sweep: [160, 640], t: 0, d: 1.1, v: 0.3, shape: 'rise' },
+        ...run(['E5', 'G5', 'B5', 'E6'], 'bell', 0.28, 0.7, 0.3).map(e => ({ ...e, t: e.t + 0.9 })),
+    ] },
+    gardenLevel: { cat: 'wins', pri: 2, len: 1.8, wet: 0.35, events: [
+        { n: 'C5', t: 0, d: 1.4, v: 0.6, voice: 'bell' },
+        { n: 'G5', t: 0.1, d: 1.4, v: 0.55, voice: 'bell' },
+        { n: 'E6', t: 0.22, d: 1.4, v: 0.55, voice: 'bell' },
+        { n: 'C7', t: 0.4, d: 0.6, v: 0.16, voice: 'kalimba' },
+    ] },
+
     // ----- Notifications -----
     notify: { cat: 'notifications', pri: 2, len: 1.1, wet: 0.3, events: [
         { n: 'E5', t: 0, d: 0.7, v: 0.8, voice: 'bell' },
@@ -153,7 +203,7 @@ export const SOUNDS = {
 /** Settings categories: key, label, one line, and the sound used by "Play a sample". */
 export const SOUND_CATEGORIES = [
     { key: 'focus', label: 'Focus and calm', desc: 'Timer start, pause and resume, the end of a session or a break, and breathing tones.', sample: 'timerEnd' },
-    { key: 'wins', label: 'Wins', desc: 'Habit check-ins, finished tasks and goal steps, goals achieved and coins.', sample: 'habitsAllDone' },
+    { key: 'wins', label: 'Wins', desc: 'Habit check-ins, finished tasks and goal steps, goals achieved, coins and the Shuuchuu Garden tools.', sample: 'habitsAllDone' },
     { key: 'notifications', label: 'Notifications', desc: 'A gentle chime with Habits, Today\'s focus and Goals reminders, and a soft thud on errors.', sample: 'notify' },
     { key: 'ui', label: 'Interface clicks', desc: 'Tiny sounds for switches and Undo.', sample: 'undo' },
 ];

@@ -7,7 +7,7 @@ import { CSS } from '@dnd-kit/utilities';
 import Menu from './Menu';
 import EstimateChip from './EstimateChip';
 import DateTimePicker from '../DateTimePicker';
-import { Avatar, memberById } from './people';
+import { memberById } from './people';
 import StepDetail from './StepDetail';
 
 const TASK_STATUS = { pending: 'To do', progress: 'In progress', completed: 'Done' };
@@ -107,7 +107,7 @@ const StepRow = ({ step, members, shared, linkedTask, onToggle, onUpdate, onDele
                         </>
                     )}
 
-                    {/* Assignee: on a shared goal a picker over the people in it (NULL = you, '' = nobody); otherwise just you. */}
+                    {/* Assignee: on a shared goal a picker over the people in it (NULL = you, '' = nobody). A personal goal shows nothing: a lone face on every step can only be you, so it says nothing. */}
                     {shared ? (
                         <select className="gl-assign" aria-label={`Assign "${step.title}"`} value={assignValue} onChange={(e) => assignTo(e.target.value)}>
                             <option value="__none">Nobody</option>
@@ -115,11 +115,7 @@ const StepRow = ({ step, members, shared, linkedTask, onToggle, onUpdate, onDele
                             {partners.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                             {assignee?.left && <option value={assignee.id}>{assignee.name}</option>}
                         </select>
-                    ) : (
-                        <span className="gl-step-assignee" title={assignee ? `Assigned to ${assignee.isMe ? 'you' : assignee.name}.` : 'Unassigned'}>
-                            <Avatar person={assignee} size={20} title="" />
-                        </span>
-                    )}
+                    ) : null}
 
                     {step.task_id && (
                         <span className={`gl-in-tasks ${linkedTask?.status === 'completed' ? 'is-done' : ''}`} title="This step is in Tasks">

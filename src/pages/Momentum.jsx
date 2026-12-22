@@ -1,23 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Trophy } from '../components/icons';
+import { HelpCircle, Trophy } from '../components/icons';
+import Modal from '../components/Modal';
 import { useRewards } from '../context/RewardsContext';
 import { useToast } from '../context/ToastContext';
 import { rewardService } from '../services/rewardService';
-import { roomService } from '../services/roomService';
-import { gardenService } from '../services/gardenService';
+import { cornerService } from '../services/cornerService';
+import { shuuchuuGardenService } from '../services/shuuchuuGardenService';
 import { useTimerContext } from '../context/TimerContext';
 import { useSettings } from '../context/SettingsContext';
-import { SHOP_ITEMS } from '../data/roomItems';
-import { LAND, SEED_ITEMS, SPECIES_BY_ID } from '../data/gardenItems';
 import { loadSnapshot } from '../components/game/snapshot';
 import { isQuietNow } from '../utils/quietHours';
 import { beatBadgeIds, buildBeats, planReveals } from '../utils/revealRules';
 import { useArrivalOpen } from '../hooks/useArrivalOpen';
 import { useOnboardingOpen } from '../hooks/useOnboardingOpen';
-import { dailyQuests, dayKey, levelFor, nextGoal, nextUp, weeklyQuests } from '../utils/rewardRules';
+import { dailyQuests, dayKey, levelFor, nextUp, weeklyQuests } from '../utils/rewardRules';
 import {
-    ActivityLog, BadgeDetail, PlacesSection, BadgeShelf, CoinsCard, HowItWorks, LevelCard, Quests, RewardTimeline, StreakCard, WelcomeBack,
+    ActivityLog, BadgeDetail, BadgeShelf, CoinsCard, HowItWorks, LevelCard, PlacesSection, Quests, RecentActivity, StreakCard, WelcomeBack,
 } from '../components/momentum/MomentumParts';
 import Reveal from '../components/momentum/Reveal';
 import { play as playSound } from '../services/sound';
@@ -43,14 +42,16 @@ const Momentum = () => {
     const [integrity, setIntegrity] = useState(null);
     const [busy, setBusy] = useState(null);
     const [badge, setBadge] = useState(null);
-    const [roomCount, setRoomCount] = useState(0);
+    const [room, setRoom] = useState({ things: 0, corners: 0 });
+    const [sheet, setSheet] = useState(null); // 'how' | 'log'
     const [gardenStatus, setGardenStatus] = useState(null);
-    const [landCount, setLandCount] = useState(0);
     const { isActive, mode: timerMode } = useTimerContext();
     const arrivalOpen = useArrivalOpen();
     const onboardingOpen = useOnboardingOpen();
     const { settings } = useSettings();
-    useEffect(() => { roomService.list().then(r => setRoomCount(r.filter(x => Number(x.placed)).length)).catch(() => {}); }, []);
+    useEffect(() => {
+        Promise.all([cornerService.countProps(), cornerService.list()]).then(([things, list]) => setRoom({ things, corners: list.length })).catch(() => {});
+    }, []);
     const [welcomeHidden, setWelcomeHidden] = useState(() => localStorage.getItem('momentum_welcome_seen') === dayKey());
 
     const load = useCallback(async () => {
@@ -61,12 +62,11 @@ const Momentum = () => {
 
     useEffect(() => { load(); }, [load, rewards.version]);
 
-    // Garden status for "Your places" (thirsty plants, next bloom, gifts waiting).
+    // Shuuchuu Garden status for "Your places" (thirsty plants, the tank, a field ready to open).
     const showedUp = Boolean(state?.stats.activeDays.includes(dayKey()));
     useEffect(() => {
         if (!state) return;
-        gardenService.status({ showedUp }).then(setGardenStatus).catch(() => {});
-        gardenService.listLand().then(l => setLandCount(l.length)).catch(() => {});
+        shuuchuuGardenService.status({ showedUp }).then(setGardenStatus).catch(() => {});
     }, [state, showedUp]);
 
     // "Since last time" reveal (MOM-8): planned once from the first load, shown when nothing else is on screen.
@@ -168,35 +168,45 @@ const Momentum = () => {
                 <WelcomeBack entry={welcome} onClose={() => { localStorage.setItem('momentum_welcome_seen', dayKey()); setWelcomeHidden(true); }} />
             )}
 
-            <div className="mo-hero">
-                <LevelCard level={level} xpToday={xpToday} nextBadge={nextBadge} />
-                <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace}
-                    goal={nextGoal(SHOP_ITEMS.filter(i => i.price > 0), state.balance, state.pace)} />
+            <header className="mo-pagehead">
+                <div>
+                    <h1 className="mo-title">Momentum</h1>
+                    <p className="mo-summary">Level {level.level} · {state.stats.showUpStreak} {state.stats.showUpStreak === 1 ? 'day' : 'days'} in a row · {state.balance} {state.balance === 1 ? 'coin' : 'coins'}</p>
+                </div>
+                <button type="button" className="mo-howbtn" onClick={() => setSheet('how')}><HelpCircle size={15} aria-hidden="true" /> How it works</button>
+            </header>
+
+            <div className="mo-stats">
+                <LevelCard level={level} xpToday={xpToday} nextBadge={nextBadge} onOpenBadge={setBadge} />
+                <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace} />
                 <StreakCard streak={state.stats.showUpStreak} best={state.stats.bestShowUpStreak} freezes={state.freezes}
-                        activeDays={state.stats.activeDays} pendingFreeze={state.pendingFreeze} balance={state.balance} busy={busy === 'streak-freeze'}
-                        onBuyFreeze={() => buy({ id: 'streak-freeze', name: 'Streak freeze' })} />
+                    activeDays={state.stats.activeDays} pendingFreeze={state.pendingFreeze} balance={state.balance} busy={busy === 'streak-freeze'}
+                    onBuyFreeze={() => buy({ id: 'streak-freeze', name: 'Streak freeze' })} />
             </div>
 
             <PlacesSection
-                balance={state.balance} focusing={isActive} quiet={isQuietNow(settings.notifications?.quiet)}
-                room={{ placed: roomCount, image: loadSnapshot('room'), goal: nextGoal(SHOP_ITEMS.filter(i => i.price > 0), state.balance, state.pace) }}
-                garden={{
-                    status: gardenStatus, image: loadSnapshot('garden'),
-                    nextName: gardenStatus?.next ? SPECIES_BY_ID[gardenStatus.next.species]?.name : '',
-                    goal: nextGoal([...SEED_ITEMS, ...LAND.filter(l => l.available && l.n === landCount + 1)], state.balance, state.pace),
-                }}
+                focusing={isActive} quiet={isQuietNow(settings.notifications?.quiet)}
+                room={{ ...room, image: loadSnapshot('room') }}
+                garden={{ status: gardenStatus, image: loadSnapshot('garden') }}
                 onOpenRoom={() => navigate('/momentum/room')} onOpenGarden={() => navigate('/momentum/garden')} />
 
-            <div className="mo-grid">
+            <div className="mo-today">
                 <Quests daily={quests.daily} weekly={quests.weekly} values={quests.values} claimed={quests.claimed} onClaim={claim} busyKey={busy} />
-                <ActivityLog ledger={state.ledger} integrity={integrity} />
+                <RecentActivity ledger={state.ledger} integrity={integrity} onSeeAll={() => setSheet('log')} />
             </div>
-
-            <RewardTimeline balance={state.balance} pace={state.pace} onBuy={buy} busy={Boolean(busy)} />
 
             <BadgeShelf stats={state.stats} badges={state.badges} onOpen={setBadge} />
 
-            <HowItWorks startedAt={state.startedAt} />
+            <Modal isOpen={sheet === 'how'} onClose={() => setSheet(null)} title="How rewards work" size="md">
+                <HowItWorks startedAt={state.startedAt} />
+            </Modal>
+            <Modal isOpen={sheet === 'log'} onClose={() => setSheet(null)} title="Activity log" size="lg">
+                <div className="mo-log-sheet-head">
+                    <span className="mo-muted">Every coin and XP you earned, newest first.</span>
+                    {integrity && <span className={`mo-integrity ${integrity.ok ? 'is-ok' : 'is-bad'}`}>{integrity.ok ? 'Intact' : 'Some entries were changed outside the app'}</span>}
+                </div>
+                <ActivityLog ledger={state.ledger} />
+            </Modal>
 
             {reveal && !arrivalOpen && !onboardingOpen && timerMode !== 'completed' && (
                 <Reveal beats={reveal} state={state} persist={persistBeat} onDone={revealDone} />

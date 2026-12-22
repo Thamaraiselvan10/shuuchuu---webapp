@@ -16,30 +16,6 @@
 .hd-mid { flex: 0 1 380px; min-width: 0; display: flex; justify-content: center; }
 .hd-bar .hd-cluster { flex: 1 1 0; min-width: 0; justify-content: flex-end; gap: 6px; }
 
-/* ---------- Title and trail ---------- */
-
-.hd-trail { min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-.hd-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-family: var(--font-heading);
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--text-color);
-}
-.hd-trail-link {
-    font-family: var(--font-heading);
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--text-muted);
-    text-decoration: none;
-    border-radius: 6px;
-}
-.hd-trail-link:hover { color: var(--text-color); }
-.hd-trail-link:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 3px; }
-.hd-trail-sep { color: var(--text-muted); opacity: 0.6; font-size: 16px; }
-
 /* ---------- Search field (opens the palette) ---------- */
 
 .hd-search {
@@ -296,6 +272,57 @@
 }
 
 /* A clear way back on deeper pages (a goal, a habit): an arrow before the trail. */
-.hd-back { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; color: var(--text-muted); text-decoration: none; }
-.hd-back:hover { color: var(--text-color); background: var(--gl-hover, rgba(128, 128, 140, 0.14)); }
-.hd-back:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+/* ---------- Now and next: the time, then the next task that has a time (NowNext.jsx) ---------- */
+/* Quiet: muted, no seconds, no motion. The only accent is the task when it is under an hour away. */
+
+.hd-now { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; margin-left: 14px; }
+.hd-clock {
+    flex: 0 0 auto;
+    min-width: 4.4em; /* DM Sans digits are not fixed-width: a floor width stops the row from shifting each minute */
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: default;
+}
+.hd-next {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 10px;
+    border-left: 1px solid var(--border-color);
+    border-radius: 0 8px 8px 0;
+    padding-left: 12px;
+    align-self: center;
+    text-decoration: none;
+    color: var(--text-muted);
+    font-size: 13px;
+    white-space: nowrap;
+    transition: background 140ms ease, color 140ms ease;
+}
+.hd-next:hover { background: color-mix(in srgb, var(--text-color) 6%, transparent); color: var(--text-color); }
+.hd-next:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.hd-next-label { flex: 0 0 auto; font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; opacity: 0.75; }
+.hd-next-title { min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; color: var(--text-color); font-weight: 600; }
+.hd-next-when { flex: 0 0 auto; font-weight: 600; }
+.hd-next.is-soon .hd-next-when { color: var(--primary-color); }
+
+/* Not enough room: the clock stays, the task goes (it is one click away on Tasks and Today). */
+@media (max-width: 1100px) { .hd-next { display: none; } }
+@media (max-width: 719px) { .hd-now { display: none; } }
+
+/* Now and next, round 2: no page title any more, so the time leads. The current time is big and plain; the task's time is a
+   small accent pill, so the two can never be mistaken for each other (solid when the task is under an hour away). */
+.hd-now { margin-left: 4px; gap: 14px; }
+.hd-clock { min-width: 0; display: inline-flex; align-items: baseline; gap: 5px; font-family: var(--font-heading); color: var(--text-color); }
+.hd-clock-main { min-width: 3.6ch; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.hd-clock-ampm { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-muted); }
+.hd-next-when {
+    padding: 2px 9px; border-radius: 999px;
+    background: rgba(var(--primary-rgb), 0.15); color: var(--primary-color);
+    font-size: 12.5px; font-weight: 700;
+}
+.hd-next.is-soon .hd-next-when { background: var(--primary-color); color: #fff; }

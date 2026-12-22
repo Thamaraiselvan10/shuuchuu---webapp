@@ -1,36 +1,9 @@
 /*
- * Picking flowers (GAME-6). Pure: no React, no DB.
- * A bloom can be picked: it goes into the basket as a vase (a room_items row, unplaced) and the plant
- * regrows from Leafy, taking REGROW_FRACTION of its grow time to bloom again. Pays nothing (no coins, no seeds).
- * Replaces the pressed-flower album (GAME-5); old album pages migrate into the basket (albumPageToRow).
+ * Vase ids (GAME-6, kept after picking was removed in GAME-8 G-C, Q-4). Pure: no React, no DB.
+ * Flowers can no longer be picked, but vases already in the room and in Shuuchuu Corners ("From your garden") keep their ids
+ * 'vase:<species>[:rare]'. parseVaseId reads them and rareColor draws the rare colour.
  */
-import { growMs } from './gardenGrowth';
-
-export const REGROW_FRACTION = 0.35;
 export const VASE_PREFIX = 'vase:';
-
-/** FNV-1a: small, stable, same result on every device. */
-const hash = (s) => {
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return h >>> 0;
-};
-
-/** About 1 pick in 10 is a rare colour. Decided by the plant id and pick number, so it never changes. */
-export const variantFor = (plantId, n = 0) => (hash(`rare:${plantId}:${n}`) % 10 === 0 ? 'rare' : 'common');
-
-/** Can this plant row be picked right now? */
-export const canPick = (row, bloomed) => Boolean(row) && Boolean(bloomed);
-
-/** Row changes for a picked plant: back to Leafy, bloom cleared, watering window untouched. */
-export const pickPatch = (row, now = new Date()) => ({
-    growth_ms: Math.round(REGROW_FRACTION * growMs(row.species)),
-    bloomed_at: null,
-    last_tick: now.toISOString(),
-    gathered: (Number(row.gathered) || 0) + 1,
-});
-
-export const vaseItemId = (species, variant = 'common') => `${VASE_PREFIX}${species}${variant === 'rare' ? ':rare' : ''}`;
 
 /** 'vase:tulip:rare' -> { species: 'tulip', variant: 'rare' }; anything else -> null. */
 export const parseVaseId = (itemId) => {
@@ -66,11 +39,3 @@ export const rareColor = (hex) => {
     const [h, s, l] = hsl;
     return fromHsl((h - 38 + 360) % 360, Math.min(1, s * 1.12 + 0.03), Math.min(0.92, l + 0.05));
 };
-
-/** A GAME-5 album page { id: 'press:<plantId>', species, variant, pressedAt } as a basket row (stable id: migrating twice adds nothing). */
-export const albumPageToRow = (page) => ({
-    id: page.id,
-    item_id: vaseItemId(page.species, page.variant),
-    placed: 0,
-    created_at: page.pressedAt || new Date(0).toISOString(),
-});

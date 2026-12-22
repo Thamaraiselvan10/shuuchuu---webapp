@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { format, parseISO, isToday, isYesterday } from 'date-fns';
-import { useTabVisible } from '../game/GameShell';
+import { format, parseISO, isToday, isYesterday, startOfWeek, addDays } from 'date-fns';
 import {
-    ArrowRight, BookOpen, CalendarPlus, Check, CheckCircle, ChevronDown, Coffee, Flag, Flame, Flower2, Gift, Hourglass, Leaf, ListChecks, ListTodo,
+    ArrowRight, BookOpen, CalendarPlus, Check, CheckCircle, ChevronDown, Coffee, Coins, Flag, Flame, Flower2, Gift, Hourglass, Leaf, ListChecks, ListTodo,
     Moon, Mountain, Repeat, RotateCcw, ShieldCheck, ShieldAlert, Snowflake, Sparkles, Sprout, Star, StickyNote, Sunrise, Target, Timer, Trophy, Undo2, X,
 } from '../icons';
-import { BADGES, BADGE_GROUPS, CATALOG, ECONOMY, RARITY, badgeProgress, dayKey, daysToAfford, nextUp } from '../../utils/rewardRules';
+import { BADGES, BADGE_GROUPS, ECONOMY, RARITY, badgeProgress, dayKey, nextUp } from '../../utils/rewardRules';
 import { BadgeEmblem } from './BadgeEmblem';
 import { Emoji } from '../icons/Emoji';
+import { GardenCover, RoomCover } from './GameCovers';
 
 /* ==========================================================================
    Small pieces
@@ -15,216 +15,267 @@ import { Emoji } from '../icons/Emoji';
 
 export const Coin = ({ size = 18 }) => <span className="mo-coin" style={{ width: size, height: size }} aria-hidden="true" />;
 
+const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A number that eases up to its value once (and again, from where it was, when the value changes). Reduced motion: no easing. */
+const useCountUp = (target, ms = 700) => {
+    const [shown, setShown] = useState(() => (reducedMotion() ? target : 0));
+    const from = useRef(shown);
+    useEffect(() => {
+        if (reducedMotion() || from.current === target) { from.current = target; setShown(target); return undefined; }
+        const start = from.current;
+        const t0 = performance.now();
+        let raf = 0;
+        const tick = (now) => {
+            const k = Math.min(1, (now - t0) / ms);
+            const eased = 1 - (1 - k) * (1 - k) * (1 - k);
+            const v = Math.round(start + (target - start) * eased);
+            from.current = v;
+            setShown(v);
+            if (k < 1) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(raf);
+    }, [target, ms]);
+    return shown;
+};
+
+/** 0 on the first paint, then the real value on the next frame, so a CSS transition fills the ring or bar once. */
+const useFill = (value) => {
+    const [v, setV] = useState(() => (reducedMotion() ? value : 0));
+    useEffect(() => {
+        if (reducedMotion()) { setV(value); return undefined; }
+        const id = requestAnimationFrame(() => setV(value));
+        return () => cancelAnimationFrame(id);
+    }, [value]);
+    return v;
+};
+
 /* ==========================================================================
-   Hero: level, coins, streak
+   Stat row: level, coins, streak. One anatomy (MOM-10b): a wide card with a soft wash of its own colour and a large faint mark,
+   a top row (icon chip, label, one context pill), the hero (big value + one visual), and a footer row for its one next step.
    ========================================================================== */
 
-export const LevelCard = ({ level, xpToday = 0, nextBadge = null }) => {
-    const R = 52;
+const StatCard = ({ cls, Icon, tone, label, pill, footer, children }) => (
+    <section className={`mo-card mo-stat ${cls} is-${tone}`} aria-label={label}>
+        <span className="mo-stat-mark" aria-hidden="true"><Icon size={150} strokeWidth={1.1} /></span>
+        <header className="mo-stat-top">
+            <span className={`mo-chipicon is-${tone}`}><Icon size={16} aria-hidden="true" /></span>
+            <span className="mo-stat-label">{label}</span>
+            {pill && <span className="mo-stat-pill">{pill}</span>}
+        </header>
+        <div className="mo-stat-body">{children}</div>
+        <footer className="mo-stat-foot">{footer}</footer>
+    </section>
+);
+
+const Value = ({ n, unit, glyph }) => (
+    <div className="mo-stat-value">
+        {glyph}
+        <strong className="mo-num">{n}</strong>
+        {unit && <span className="mo-unit">{unit}</span>}
+    </div>
+);
+
+export const LevelCard = ({ level, xpToday = 0, nextBadge = null, onOpenBadge }) => {
+    const R = 34;
     const C = 2 * Math.PI * R;
+    const fill = useFill(level.progress);
+    const left = level.need - level.into;
+    const gid = `mo-ring-${React.useId().replace(/:/g, '')}`;
+    const bp = nextBadge ? Math.min(1, nextBadge.p.value / Math.max(1, nextBadge.p.target)) : 0;
     return (
-        <section className="mo-card mo-level" aria-label="Your level">
-            <div className="mo-level-main">
-                <svg className="mo-emblem" viewBox="0 0 128 128" role="img" aria-label={`Level ${level.level}`}>
-                    <circle cx="64" cy="64" r={R} className="mo-emblem-track" />
-                    <circle cx="64" cy="64" r={R} className="mo-emblem-fill" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - level.progress) }} />
-                    <polygon points="64,26 97,45 97,83 64,102 31,83 31,45" className="mo-emblem-hex" />
-                    <text x="64" y="62" className="mo-emblem-lv">LEVEL</text>
-                    <text x="64" y="86" className="mo-emblem-num">{level.level}</text>
-                </svg>
-                <div className="mo-level-text">
-                    <span className="mo-kicker">You are a</span>
-                    <h1>{level.title}</h1>
-                    <div className="mo-xpbar" aria-hidden="true"><i style={{ width: `${Math.round(level.progress * 100)}%` }} /></div>
-                    <p>{level.need - level.into} XP to <strong>{level.nextTitle}</strong>. You have {level.xp} XP in total.</p>
+        <StatCard cls="mo-stat-level" Icon={Sparkles} tone="primary" label="Level"
+            pill={xpToday > 0 ? <>+{xpToday} XP today</> : null}
+            footer={nextBadge ? (
+                <button type="button" className="mo-nextbadge" onClick={() => onOpenBadge?.(nextBadge.badge)} title={nextBadge.badge.desc}>
+                    <span className="mo-nextbadge-ico"><Trophy size={14} aria-hidden="true" /></span>
+                    <span className="mo-nextbadge-text">
+                        <small>Next badge</small>
+                        <span className="mo-nextbadge-name">{nextBadge.badge.name}</span>
+                    </span>
+                    <span className="mo-nextbadge-meter">
+                        <b>{nextBadge.p.value}/{nextBadge.p.target}</b>
+                        <i aria-hidden="true"><em style={{ width: `${bp * 100}%` }} /></i>
+                    </span>
+                    <ArrowRight size={14} aria-hidden="true" className="mo-nextbadge-go" />
+                </button>
+            ) : <span className="mo-stat-note">Finish a task or focus a while to earn XP today.</span>}>
+            <div className="mo-level-hero">
+                <div className="mo-ring" role="img" aria-label={`Level ${level.level}, ${Math.round(level.progress * 100)} percent to the next`}>
+                    <svg viewBox="0 0 84 84" aria-hidden="true">
+                        <defs>
+                            <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stopColor="var(--mo-ring-from)" />
+                                <stop offset="100%" stopColor="var(--primary-color)" />
+                            </linearGradient>
+                        </defs>
+                        <circle cx="42" cy="42" r={R} className="mo-ring-track" />
+                        <circle cx="42" cy="42" r={R} className="mo-ring-fill" stroke={`url(#${gid})`} style={{ strokeDasharray: C, strokeDashoffset: C * (1 - fill) }} />
+                    </svg>
+                    <span className="mo-ring-num"><small>LV</small><strong className="mo-num">{level.level}</strong></span>
+                </div>
+                <div className="mo-rank">
+                    <span className="mo-rank-name">{level.title}</span>
+                    <span className="mo-unit">{level.xp.toLocaleString()} XP in total</span>
+                    <span className="mo-stat-note"><b>{left.toLocaleString()} XP</b> to {level.nextTitle}</span>
                 </div>
             </div>
-            <div className="mo-chips">
-                <span className="mo-chip"><Sparkles size={13} aria-hidden="true" />Today +{xpToday} XP</span>
-                {nextBadge && (
-                    <span className="mo-chip" title={nextBadge.badge.name}>
-                        <Trophy size={13} aria-hidden="true" />
-                        <span className="mo-chip-text">Next badge: {nextBadge.badge.name}</span>
-                        <b>{nextBadge.p.value}/{nextBadge.p.target}</b>
-                    </span>
-                )}
-            </div>
-        </section>
+        </StatCard>
     );
 };
 
-export const CoinsCard = ({ balance, earnedToday, pace, goal = null }) => {
+export const CoinsCard = ({ balance, earnedToday, pace }) => {
     const cap = ECONOMY.dailyCoinCap;
     const full = earnedToday >= cap;
+    const got = Math.min(earnedToday, cap);
+    const n = useCountUp(balance);
+    const fill = useFill(Math.min(1, earnedToday / cap));
+    const note = full ? 'Daily limit reached. XP still counts, and tomorrow brings more.'
+        : pace ? <>About <b>{pace}</b> a day lately</>
+            : 'Finish a task or focus for a while to earn your first coins.';
     return (
-        <section className="mo-card mo-coins" aria-label="Coins">
-            <div className="mo-coins-top">
-                <Coin size={34} />
-                <div>
-                    <strong className="mo-big">{balance}</strong>
-                    <span className="mo-muted">coins to spend</span>
-                </div>
+        <StatCard cls="mo-stat-coins" Icon={Coins} tone="gold" label="Coins"
+            pill={full ? 'Limit reached' : got > 0 ? <>+{got} today</> : null}
+            footer={<span className="mo-stat-note">{note}</span>}>
+            <Value n={n} unit={balance === 1 ? 'coin' : 'coins'} glyph={<Coin size={30} />} />
+            <div className="mo-meter">
+                <div className="mo-meter-row"><span>Earned today</span><span><b>{got}</b> of {cap}</span></div>
+                <div className={`mo-capbar ${full ? 'is-full' : ''}`} role="progressbar" aria-label="Coins earned today" aria-valuemin={0} aria-valuemax={cap} aria-valuenow={got}><i style={{ width: `${fill * 100}%` }} /></div>
             </div>
-            <div className="mo-cap">
-                <div className="mo-cap-row"><span>Today</span><span><strong>{Math.min(earnedToday, cap)}</strong> of {cap}</span></div>
-                <div className="mo-capbar" aria-hidden="true"><i style={{ width: `${Math.min(100, (earnedToday / cap) * 100)}%` }} /></div>
-                <p className="mo-muted" title={full ? `Daily limit reached. Work still earns XP and badges. Tomorrow brings ${cap} more.` : undefined}>
-                    {full ? 'Daily limit reached · XP still counts' : `About ${pace || 0} a day lately.`}
-                </p>
-            </div>
-            <div className="mo-chips">
-                <span className="mo-chip" title={goal ? `${goal.item.name} costs ${goal.item.price} coins` : undefined}>
-                    <Coin size={12} />
-                    <span className="mo-chip-text">{goal
-                        ? `Saving for: ${goal.item.name}${goal.days ? ` · ~${goal.days} ${goal.days === 1 ? 'day' : 'days'}` : ''}`
-                        : 'Everything is within reach'}</span>
-                </span>
-            </div>
-        </section>
+        </StatCard>
     );
 };
 
 /**
- * Streak card (MOM-8). Calm motion only: a slow flame flicker and glow that grows with the streak,
- * a 7-day ember row (shown up = warm dot, frozen = ice, today ringed and breathing until you show up).
- * `ignite` (boolean): set it true once to play the one-time 600 ms ignite (the "since last time" reveal
- * uses this; it also plays by itself when today flips to shown up while the card is on screen).
- * `displayStreak` (optional number): show this number instead of `streak` (the reveal counts it up).
+ * Streak card: the number, this week as seven dots (M..S, today ringed, frozen days as a snowflake), and the freeze row:
+ * the freezes you hold as slots and the one action, Buy (the existing purchase in rewardService, through onBuyFreeze).
  */
-export const StreakCard = ({ streak, best, freezes, pendingFreeze, onBuyFreeze, balance, busy, activeDays = [], frozenDays, ignite = false, displayStreak }) => {
+export const StreakCard = ({ streak, best, freezes, pendingFreeze, onBuyFreeze, balance, busy, activeDays = [], frozenDays }) => {
     const held = freezes?.held || 0;
-    const canBuy = held < ECONOMY.freeze.maxHeld && balance >= ECONOMY.freeze.price;
-    const tabVisible = useTabVisible();
+    const price = ECONOMY.freeze.price;
+    const max = ECONOMY.freeze.maxHeld;
     const frozen = frozenDays || freezes?.frozenDays || [];
     const todayKey = dayKey();
-    const showedToday = activeDays.includes(todayKey);
-    const days = useMemo(() => {
+    const n = useCountUp(streak);
+    const week = useMemo(() => {
         const act = new Set(activeDays);
         const ice = new Set(frozen);
+        const start = startOfWeek(new Date(), { weekStartsOn: 1 });
         return Array.from({ length: 7 }, (_, i) => {
-            const d = new Date();
-            d.setDate(d.getDate() - (6 - i));
+            const d = addDays(start, i);
             const k = dayKey(d);
-            return { k, label: format(d, 'EEE'), today: i === 6, up: act.has(k), ice: ice.has(k) && !act.has(k) };
+            const today = k === todayKey;
+            return { k, letter: format(d, 'EEEEE'), name: format(d, 'EEEE'), today, future: k > todayKey, up: act.has(k), ice: ice.has(k) && !act.has(k) };
         });
     }, [activeDays, frozen, todayKey]);
 
-    const [popped, setPopped] = useState(false);
-    const prevShowed = useRef(showedToday);
-    useEffect(() => {
-        const flipped = showedToday && !prevShowed.current;
-        prevShowed.current = showedToday;
-        if (!flipped) return undefined;
-        setPopped(true);
-        const t = setTimeout(() => setPopped(false), 700);
-        return () => clearTimeout(t);
-    }, [showedToday]);
-    const [igniteOn, setIgniteOn] = useState(false);
-    useEffect(() => {
-        if (!ignite) return undefined;
-        setIgniteOn(true);
-        const t = setTimeout(() => setIgniteOn(false), 700);
-        return () => clearTimeout(t);
-    }, [ignite]);
+    const isFull = held >= max;
+    const short = Math.max(0, price - balance);
+    const hint = pendingFreeze && held > 0 ? 'You missed yesterday. Do one thing today and a freeze covers it.'
+        : isFull ? `You hold the most you can (${max})`
+            : short > 0 ? `${short} more ${short === 1 ? 'coin' : 'coins'} to buy one`
+                : 'Covers one missed day';
 
-    const heat = Math.min(1, Math.max(0, streak) / 30);
-    const shown = displayStreak ?? streak;
     return (
-        <section className={`mo-card mo-streak ${tabVisible ? '' : 'is-paused'} ${popped || igniteOn ? 'is-igniting' : ''}`}
-            style={{ '--mo-heat': heat }} aria-label="Show-up streak">
-            <div className="mo-coins-top">
-                <span className={`mo-flame ${streak > 0 ? 'is-on' : ''}`}><Flame size={22} /></span>
-                <div>
-                    <strong className="mo-big">{shown}</strong>
-                    <span className="mo-muted">{streak === 1 ? 'day' : 'days'} in a row · best {best}</span>
+        <StatCard cls="mo-stat-streak" Icon={Flame} tone="ember" label="Streak"
+            pill={best > 0 ? <>Best {best}</> : streak === 0 ? 'Start today' : null}
+            footer={(
+                <div className="mo-freeze">
+                    <span className="mo-freeze-slots" role="img" aria-label={`Streak freezes: ${held} of ${max}`}>
+                        {Array.from({ length: max }, (_, i) => (
+                            <span key={i} className={`mo-freeze-slot ${i < held ? 'is-on' : ''}`} aria-hidden="true"><Snowflake size={13} strokeWidth={2.4} /></span>
+                        ))}
+                    </span>
+                    <span className="mo-freeze-text">
+                        <span className="mo-freeze-title">Freezes <b>{held}/{max}</b></span>
+                        <small className={pendingFreeze && held > 0 ? 'is-warn' : ''}>{hint}</small>
+                    </span>
+                    {!isFull && (
+                        <button type="button" className="mo-freeze-buy" onClick={onBuyFreeze} disabled={busy || short > 0}
+                            title={short > 0 ? `A freeze costs ${price} coins. You need ${short} more.` : `Buy a streak freeze for ${price} coins`}>
+                            Buy <Coin size={14} /> {price}
+                        </button>
+                    )}
                 </div>
-            </div>
-            <ol className="mo-ember-row" aria-label="Last 7 days">
-                {days.map(d => (
-                    <li key={d.k} className={`mo-ember ${d.up ? 'is-up' : ''} ${d.ice ? 'is-ice' : ''} ${d.today ? 'is-today' : ''}`}
-                        title={`${d.label}: ${d.up ? 'showed up' : d.ice ? 'covered by a freeze' : d.today ? 'not yet today' : 'no activity'}`}>
-                        <i aria-hidden="true">{d.ice && <Snowflake size={9} />}</i>
-                        <span>{d.label.slice(0, 2)}</span>
-                        <span className="mo-sr">{d.up ? 'showed up' : d.ice ? 'freeze' : d.today ? 'not yet' : 'missed'}</span>
+            )}>
+            <Value n={n} unit={streak === 1 ? 'day' : 'days'} glyph={<span className={`mo-flame ${streak > 0 ? 'is-lit' : ''}`} aria-hidden="true"><Flame size={26} strokeWidth={2.2} /></span>} />
+            <ol className="mo-week" aria-label="This week">
+                {week.map(d => (
+                    <li key={d.k} className={`mo-day-dot ${d.up ? 'is-up' : ''} ${d.ice ? 'is-ice' : ''} ${d.today ? 'is-today' : ''} ${d.future ? 'is-future' : ''}`}
+                        title={`${d.name}: ${d.up ? 'showed up' : d.ice ? 'covered by a freeze' : d.today ? 'not yet today' : d.future ? 'still to come' : 'no activity'}`}>
+                        <i aria-hidden="true">{d.ice && <Snowflake size={11} />}{d.up && <Check size={11} strokeWidth={3.2} />}</i>
+                        <span aria-hidden="true">{d.letter}</span>
+                        <span className="mo-sr">{d.name}: {d.up ? 'showed up' : d.ice ? 'covered by a freeze' : d.today ? 'not yet' : d.future ? 'to come' : 'missed'}</span>
                     </li>
                 ))}
             </ol>
-            <div className="mo-freezes">
-                <span className="mo-freeze-label" title="Show up = finish a task, focus 5+ minutes, or check in a habit. A freeze covers a missed day; you earn one every 7 days in a row.">Streak freezes</span>
-                <div className="mo-ice">
-                    {Array.from({ length: ECONOMY.freeze.maxHeld }).map((_, i) => (
-                        <span key={i} className={`mo-cube ${i < held ? 'is-held' : ''}`} title={i < held ? 'Ready to cover a missed day' : 'Empty slot'}><Snowflake size={14} /></span>
-                    ))}
-                </div>
-                <button type="button" className="mo-link" onClick={onBuyFreeze} disabled={!canBuy || busy}
-                    title={held >= ECONOMY.freeze.maxHeld ? 'You hold the most freezes you can' : `Costs ${ECONOMY.freeze.price} coins`}>
-                    Buy one for {ECONOMY.freeze.price}
-                </button>
-            </div>
-            {pendingFreeze && held > 0 && (
-                <p className="mo-muted">You missed yesterday. Do one thing today and a freeze covers it.</p>
-            )}
-        </section>
+        </StatCard>
     );
 };
 
-const GoalChip = ({ goal, balance }) => {
-    if (!goal) return <div className="mo-place-goal"><span><b>Everything here is within reach</b></span></div>;
-    const left = Math.max(0, goal.item.price - balance);
-    const eta = goal.days ? ` · about ${goal.days} ${goal.days === 1 ? 'day' : 'days'}` : '';
-    return (
-        <div className="mo-place-goal">
-            <span><b>Saving for {goal.item.name}</b><em>{left} {left === 1 ? 'coin' : 'coins'} to go{eta}</em></span>
-            <div className="mo-place-bar" aria-hidden="true"><i style={{ width: `${Math.round(goal.ratio * 100)}%` }} /></div>
-        </div>
-    );
-};
+/* ==========================================================================
+   Your places: the two games, each with a drawn cover (GameCovers), one real status line and one button
+   ========================================================================== */
 
-const PlaceCard = ({ kind, title, emoji, image, status, goal, balance, dot, button, onOpen }) => (
-    <article className="mo-place" aria-label={title} onClick={(e) => { if (!e.target.closest('button')) onOpen(); }}>
-        <div className={`mo-place-art is-${kind}`}>
-            {image ? <img src={image} alt={`Your ${kind}, last time you visited`} /> : <span className="mo-place-emoji" aria-hidden="true"><Emoji e={emoji} /></span>}
+const PlaceCard = ({ kind, title, Cover, snapshot, snapshotLabel, status, dot, button, onOpen }) => (
+    <article className={`mo-place is-${kind}`} aria-label={title} onClick={(e) => { if (!e.target.closest('button')) onOpen(); }}>
+        <div className="mo-cover">
+            <div className="mo-cover-art"><Cover /></div>
             {dot && <span className="mo-place-dot" role="img" aria-label="Something is waiting here" />}
-            <div className="mo-place-cap">
+            {snapshot && (
+                <figure className="mo-snap">
+                    <img src={snapshot} alt={`Your ${kind}, as you left it`} />
+                    <figcaption>{snapshotLabel}</figcaption>
+                </figure>
+            )}
+            <div className="mo-cover-text">
                 <h3>{title}</h3>
                 <p className="mo-place-status">{status}</p>
             </div>
         </div>
         <div className="mo-place-body">
-            <GoalChip goal={goal} balance={balance} />
             <button type="button" className="mo-place-open" onClick={onOpen}>{button} <ArrowRight size={14} /></button>
         </div>
     </article>
 );
 
 /**
- * "Your places": the Room and the Garden, side by side, right under the hero.
- * room: { placed, goal, image }, garden: { status (gardenService.status), goal, image }.
+ * "Your places": the Room and the Garden side by side.
+ * room: { things, corners, image }, garden: { status (shuuchuuGardenService.status), image }.
  * The soft dot is quiet during focus and quiet hours.
  */
-export const PlacesSection = ({ balance, room, garden, focusing, quiet, onOpenRoom, onOpenGarden }) => {
+export const PlacesSection = ({ room, garden, focusing, quiet, onOpenRoom, onOpenGarden }) => {
     const g = garden.status;
     const parts = [];
-    if (!g?.started) parts.push('A starter pouch and a little plot are waiting.');
+    if (!g) parts.push('Your garden');
+    else if (!g.started) parts.push('A starter pouch and a little garden are waiting');
     else {
-        if (g.thirsty) parts.push(`${g.thirsty} ${g.thirsty === 1 ? 'flower would' : 'flowers would'} love water`);
+        if (g.thirsty) parts.push(`${g.thirsty} ${g.thirsty === 1 ? 'plant would' : 'plants would'} love water`);
         else if (g.plants) parts.push(`${g.plants} ${g.plants === 1 ? 'plant' : 'plants'}, all happy`);
-        if (g.next) parts.push(`${garden.nextName} ${g.next.text.toLowerCase()}`);
+        else parts.push('Nothing planted yet');
+        if (g.tank?.canPour) parts.push('essence ready to pour');
+        else if (g.fieldReady) parts.push('a field is ready to open');
     }
+    const things = room.things || 0;
+    const corners = room.corners || 0;
+    const roomStatus = things
+        ? `${things} ${things === 1 ? 'thing' : 'things'} in ${corners || 1} ${(corners || 1) === 1 ? 'corner' : 'corners'}`
+        : corners ? `${corners} ${corners === 1 ? 'empty corner' : 'empty corners'}, ready to decorate` : 'Pick a world and make your first corner';
     return (
-        <section className="mo-card mo-places" aria-label="Your places">
-            <header className="mo-head"><h2><Sparkles size={16} /> Your places</h2><span className="mo-muted">Spend your coins slowly, somewhere calm</span></header>
+        <section className="mo-places" aria-labelledby="mo-places-h">
+            <h2 id="mo-places-h" className="mo-section-title">Your places</h2>
             <div className="mo-places-grid">
-                <PlaceCard kind="room" title="Your cozy room" emoji="🛋️" image={room.image} balance={balance}
-                    status={room.placed ? `${room.placed} ${room.placed === 1 ? 'thing' : 'things'} placed.` : 'A little cactus is already waiting.'}
-                    goal={room.goal} button="Open your room" onOpen={onOpenRoom} />
-                <PlaceCard kind="garden" title="Your cozy garden" emoji="🌻" image={garden.image} balance={balance}
-                    status={parts.join(' · ')} goal={garden.goal} dot={Boolean(g?.waiting) && !focusing && !quiet}
-                    button="Visit your garden" onOpen={onOpenGarden} />
+                <PlaceCard kind="room" title="Shuuchuu Corners" Cover={RoomCover} snapshot={room.image} snapshotLabel="Your room"
+                    status={roomStatus} button="Open Shuuchuu Corners" onOpen={onOpenRoom} />
+                <PlaceCard kind="garden" title="Shuuchuu Garden" Cover={GardenCover} snapshot={garden.image} snapshotLabel="Your garden"
+                    status={parts.join(' · ')} dot={Boolean(g?.waiting) && !focusing && !quiet}
+                    button="Visit the garden" onOpen={onOpenGarden} />
             </div>
         </section>
     );
 };
+
 
 export const WelcomeBack = ({ entry, onClose }) => (
     <section className="mo-welcome" role="status">
@@ -237,9 +288,7 @@ export const WelcomeBack = ({ entry, onClose }) => (
     </section>
 );
 
-/* ==========================================================================
-   Quests
-   ========================================================================== */
+/* Quests */
 
 const QUEST_ICON = {
     CheckCircle, ListChecks, Flag, Target, Timer, Hourglass, Repeat, Sunrise, Sprout, Leaf, Flower2, Coffee, BookOpen, StickyNote, ListTodo, Moon,
@@ -273,70 +322,35 @@ const QuestRow = ({ q, values, claimed, onClaim, busyKey }) => {
     );
 };
 
-export const Quests = ({ daily, weekly, values, claimed, onClaim, busyKey }) => {
-    const row = (q) => <QuestRow key={q.key} q={q} values={values} claimed={claimed} onClaim={onClaim} busyKey={busyKey} />;
-    const list = Array.isArray(weekly) ? weekly : [weekly];
-    return (
-        <section className="mo-card" aria-label="Quests">
-            <header className="mo-head"><h2><Sparkles size={16} /> Today's quests</h2><span className="mo-muted">New ones every morning</span></header>
-            <ul className="mo-quests">{daily.map(row)}</ul>
-            <header className="mo-head mo-head-sub"><h2><Star size={16} /> {list.length > 1 ? 'Missions this week' : 'Mission this week'}</h2><span className="mo-muted">Resets on Monday</span></header>
-            <ul className="mo-quests">{list.map(row)}</ul>
-        </section>
-    );
-};
-
 /* ==========================================================================
-   Reward timeline (MOM-1)
+   Quests: one list at a time (Today / This week)
    ========================================================================== */
 
-export const RewardTimeline = ({ balance, pace, onBuy, busy }) => {
-    const items = useMemo(() => [...CATALOG].sort((a, b) => a.price - b.price), []);
-    // Fill: whole nodes you can afford, plus the fraction toward the next one.
-    // Nodes sit at even spacing (node i at i / (n - 1)), so the fill runs node to node.
-    const idx = items.findIndex(i => i.price > balance);
-    let fill = 100;
-    if (idx === 0) fill = 0;
-    else if (idx > 0) {
-        const a = items[idx - 1].price;
-        const frac = (balance - a) / Math.max(1, items[idx].price - a);
-        fill = ((idx - 1 + frac) / (items.length - 1)) * 100;
-    }
-
+export const Quests = ({ daily, weekly, values, claimed, onClaim, busyKey }) => {
+    const [tab, setTab] = useState('today');
+    const row = (q) => <QuestRow key={q.key} q={q} values={values} claimed={claimed} onClaim={onClaim} busyKey={busyKey} />;
+    const week = Array.isArray(weekly) ? weekly : [weekly];
+    const list = tab === 'today' ? daily : week;
+    const waiting = (qs) => qs.filter(q => (values[q.key] || 0) >= q.target && !claimed.has(q.key)).length;
     return (
-        <section className="mo-card mo-timeline" aria-label="Reward timeline">
+        <section className="mo-card mo-quests-card" aria-label="Quests">
             <header className="mo-head">
-                <h2><Gift size={16} /> Reward timeline</h2>
-                <span className="mo-muted">Small things every day or two, big ones in a week or more</span>
-            </header>
-            <div className="mo-track-wrap">
-                <div className="mo-track" style={{ '--n': items.length }}>
-                    <div className="mo-line"><i style={{ width: `${Math.min(100, Math.max(0, fill))}%` }} /></div>
-                    {items.map(it => {
-                        const owned = balance >= it.price;
-                        const days = daysToAfford(it.price, balance, pace);
-                        return (
-                            <div key={it.id} className={`mo-node ${owned ? 'is-reached' : ''} ${it.available ? 'is-live' : ''}`}>
-                                <span className="mo-node-dot" aria-hidden="true"><Emoji e={it.emoji} /></span>
-                                <span className="mo-node-name">{it.name}</span>
-                                <span className="mo-node-price"><Coin size={12} /> {it.price}</span>
-                                <span className="mo-node-where">{it.where}</span>
-                                {it.available ? (
-                                    <button type="button" className="tk-btn tk-btn-soft mo-node-buy" disabled={!owned || busy} onClick={() => onBuy(it)}>
-                                        {owned ? 'Buy' : `${it.price - balance} to go`}
-                                    </button>
-                                ) : (
-                                    <span className="mo-node-when">{owned ? 'Affordable now' : days ? `About ${days} ${days === 1 ? 'day' : 'days'}` : `${it.price - balance} to go`}<em className="gl-soon">Soon</em></span>
-                                )}
-                            </div>
-                        );
-                    })}
+                <h2>Quests</h2>
+                <div className="mo-seg" role="radiogroup" aria-label="Which quests">
+                    {[['today', 'Today', daily], ['week', 'This week', week]].map(([id, label, qs]) => (
+                        <button key={id} type="button" role="radio" aria-checked={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
+                            {label}{waiting(qs) > 0 && <span className="mo-seg-dot" role="img" aria-label="a reward is ready" />}
+                        </button>
+                    ))}
                 </div>
-            </div>
-            <p className="mo-muted mo-foot">Cozy room items are live: buying one puts it in your room's storage. Garden seed packs are live too and land in your garden's pouch. The rest of the garden and the Diary stickers open as they arrive.</p>
+            </header>
+            <ul className="mo-quests">{list.map(row)}</ul>
+            <p className="mo-muted mo-quests-note">{tab === 'today' ? 'New quests every morning.' : 'Missions reset on Monday.'}</p>
         </section>
     );
 };
+
+/* Badge collection (MOM-2) */
 
 /* ==========================================================================
    Badge collection (MOM-2)
@@ -399,9 +413,9 @@ export const BadgeShelf = ({ stats, badges, onOpen }) => {
     return (
         <section className="mo-card" aria-label="Badge collection">
             <header className="mo-head">
-                <h2><Trophy size={16} /> Your collection <span className="mo-count">{count} of {BADGES.length}</span></h2>
+                <h2>Your collection <span className="mo-count">{count} of {BADGES.length} earned</span></h2>
                 <div className="mo-seg" role="radiogroup" aria-label="Show badges">
-                    {[['all', 'All'], ['got', 'Collected'], ['next', 'To unlock']].map(([id, label]) => (
+                    {[['all', 'All'], ['got', 'Earned'], ['next', 'Not yet']].map(([id, label]) => (
                         <button key={id} type="button" role="radio" aria-checked={status === id} className={status === id ? 'is-on' : ''} onClick={() => setStatus(id)}>{label}</button>
                     ))}
                 </div>
@@ -477,9 +491,7 @@ export const BadgeDetail = ({ badge, stats, unlocked, onClose }) => {
     );
 };
 
-/* ==========================================================================
-   Activity log
-   ========================================================================== */
+/* Activity log rows */
 
 const SOURCE = {
     task: { icon: CheckCircle, text: (m) => `Finished "${m.title || 'a task'}"` },
@@ -496,103 +508,114 @@ const SOURCE = {
 
 const dayLabel = (k) => { const d = parseISO(k); return isToday(d) ? 'Today' : isYesterday(d) ? 'Yesterday' : format(d, 'EEEE, MMM d'); };
 
-export const ActivityLog = ({ ledger, integrity }) => {
-    // MOM-5: group by day with a map (ledger order can interleave days), newest day and newest row first.
-    const [dayLimit, setDayLimit] = useState(2);
+/* ==========================================================================
+   Activity: the last five rows on the page, the full log in a sheet
+   ========================================================================== */
+
+const newestFirst = (a, b) => {
+    const ta = String(a.created_at ?? ''), tb = String(b.created_at ?? '');
+    if (ta !== tb) return ta < tb ? 1 : -1;
+    return Number(b.id) - Number(a.id) || 0;
+};
+
+const Integrity = ({ integrity }) => integrity && (
+    <span className={`mo-integrity ${integrity.ok ? 'is-ok' : 'is-bad'}`} title="Every entry is chained to the one before it, so edits made outside the app show up here.">
+        {integrity.ok ? <ShieldCheck size={14} aria-hidden="true" /> : <ShieldAlert size={14} aria-hidden="true" />}
+        {integrity.ok ? 'Intact' : 'Some entries were changed outside the app'}
+    </span>
+);
+
+const LogRow = ({ r }) => {
+    const s = SOURCE[r.source] || { icon: Check, text: () => r.note };
+    const Icon = s.icon;
+    const meta = (() => { try { return JSON.parse(r.meta || '{}'); } catch { return {}; } })();
+    const extra = r.source === 'quest' || r.source === 'badge' || r.source === 'restart' || r.source === 'spend' ? '' : r.note;
+    return (
+        <li className={`mo-log is-${r.source}`} title={extra || undefined}>
+            <span className="mo-log-icon"><Icon size={14} aria-hidden="true" /></span>
+            <span className="mo-log-text"><span>{s.text(meta, r)}</span></span>
+            <span className="mo-log-amt">
+                {r.coins !== 0 && <span className={r.coins < 0 ? 'is-neg' : ''}><Coin size={12} /> {r.coins > 0 ? '+' : ''}{r.coins}</span>}
+                {r.xp !== 0 && <em>{r.xp > 0 ? '+' : ''}{r.xp} XP</em>}
+            </span>
+        </li>
+    );
+};
+
+export const RecentActivity = ({ ledger, integrity, onSeeAll }) => {
+    const rows = useMemo(() => [...ledger].sort(newestFirst).slice(0, 5), [ledger]);
+    return (
+        <section className="mo-card mo-recent" aria-label="Recent activity">
+            <header className="mo-head">
+                <h2>Recent activity</h2>
+                <Integrity integrity={integrity} />
+            </header>
+            {rows.length === 0
+                ? <p className="mo-muted mo-recent-empty">Nothing yet. Finish a task, focus for 10 minutes or check in a habit, and it shows up here.</p>
+                : <ul className="mo-log-list">{rows.map(r => <LogRow key={r.id} r={r} />)}</ul>}
+            <div className="mo-recent-foot">
+                {ledger.length > 0 && <button type="button" className="mo-link" onClick={onSeeAll}>See all <ArrowRight size={13} aria-hidden="true" /></button>}
+            </div>
+        </section>
+    );
+};
+
+/** The full log, grouped by day (MOM-5). It lives inside a sheet, so it has no card of its own. */
+export const ActivityLog = ({ ledger }) => {
+    const [dayLimit, setDayLimit] = useState(5);
     const allGroups = useMemo(() => {
         const byDay = new Map();
         for (const r of ledger) {
             if (!byDay.has(r.day)) byDay.set(r.day, []);
             byDay.get(r.day).push(r);
         }
-        const cmp = (a, b) => {
-            const ta = String(a.created_at ?? ''), tb = String(b.created_at ?? '');
-            if (ta !== tb) return ta < tb ? 1 : -1;
-            return Number(b.id) - Number(a.id) || 0;
-        };
         return [...byDay.entries()]
             .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
             .map(([day, list]) => ({
                 day,
-                rows: [...list].sort(cmp),
+                rows: [...list].sort(newestFirst),
                 coins: list.reduce((s, r) => s + (Number(r.coins) || 0), 0),
                 xp: list.reduce((s, r) => s + (Number(r.xp) || 0), 0),
             }));
     }, [ledger]);
-    const groups = useMemo(() => allGroups.slice(0, dayLimit), [allGroups, dayLimit]);
+    const groups = allGroups.slice(0, dayLimit);
     const signed = (n) => `${n > 0 ? '+' : ''}${n}`;
-
+    if (groups.length === 0) return <p className="mo-muted">Finish a task, focus for 10 minutes or check in a habit, and it shows up here.</p>;
     return (
-        <section className="mo-card mo-log-card" aria-label="Activity log">
-            <header className="mo-head">
-                <h2><CheckCircle size={16} /> Activity log</h2>
-                {integrity && (
-                    <span className={`mo-integrity ${integrity.ok ? 'is-ok' : 'is-bad'}`} title="Every entry is chained to the one before it, so edits made outside the app show up here.">
-                        {integrity.ok ? <ShieldCheck size={14} /> : <ShieldAlert size={14} />}
-                        {integrity.ok ? 'Intact' : 'Some entries were changed outside the app'}
-                    </span>
-                )}
-            </header>
-            {groups.length === 0 ? <p className="mo-muted">Finish a task, focus for 10 minutes or check in a habit, and it shows up here.</p> : <div className="mo-log-scroll">{groups.map(g => (
+        <div className="mo-log-full">
+            {groups.map(g => (
                 <div key={g.day} className="mo-day">
                     <h3>
                         <span>{dayLabel(g.day)}</span>
                         <span className="mo-day-total">{signed(g.coins)} coins · {signed(g.xp)} XP</span>
                     </h3>
-                    <ul>
-                        {g.rows.map(r => {
-                            const s = SOURCE[r.source] || { icon: Check, text: () => r.note };
-                            const Icon = s.icon;
-                            const meta = (() => { try { return JSON.parse(r.meta || '{}'); } catch { return {}; } })();
-                            const extra = r.source === 'quest' || r.source === 'badge' || r.source === 'restart' || r.source === 'spend' ? '' : r.note;
-                            return (
-                                <li key={r.id} className={`mo-log is-${r.source}`} title={extra || undefined}>
-                                    <span className="mo-log-icon"><Icon size={14} /></span>
-                                    <span className="mo-log-text">
-                                        <span>{s.text(meta, r)}</span>
-                                    </span>
-                                    <span className="mo-log-amt">
-                                        {r.coins !== 0 && <span className={r.coins < 0 ? 'is-neg' : ''}><Coin size={12} /> {r.coins > 0 ? '+' : ''}{r.coins}</span>}
-                                        {r.xp !== 0 && <em>{r.xp > 0 ? '+' : ''}{r.xp} XP</em>}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                    <ul className="mo-log-list">{g.rows.map(r => <LogRow key={r.id} r={r} />)}</ul>
                 </div>
-            ))}</div>}
-            {allGroups.length > dayLimit && <button type="button" className="mo-link" onClick={() => setDayLimit(l => l + 5)}><ChevronDown size={14} /> Show earlier days</button>}
-        </section>
+            ))}
+            {allGroups.length > dayLimit && <button type="button" className="mo-link" onClick={() => setDayLimit(l => l + 5)}><ChevronDown size={14} aria-hidden="true" /> Show earlier days</button>}
+        </div>
     );
 };
 
 /* ==========================================================================
-   How it works (transparency builds trust)
+   How it works (transparency builds trust). Shown in a sheet.
    ========================================================================== */
 
 export const HowItWorks = ({ startedAt }) => {
-    const [open, setOpen] = useState(false);
     const E = ECONOMY;
     return (
-        <section className="mo-card mo-how">
-            <button type="button" className="mo-how-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
-                <span>How rewards work</span><ChevronDown size={16} className={open ? 'is-open' : ''} />
-            </button>
-            {open && (
-                <div className="mo-how-body">
-                    <ul>
-                        <li><strong>Tasks:</strong> {E.task.coins} coins, +{E.task.focusBonus} from Today's Focus, +{E.task.priorityBonus} for high priority. The first {E.taskFullUntil} a day pay in full, then half, and after {E.taskHalfUntil} XP only. A task added and finished within {E.taskMinAgeMinutes} minutes earns {E.quickTaskCoins} coin.</li>
-                        <li><strong>Focus:</strong> 1 coin per 5 minutes (up to {E.focus.maxCoins}), +{E.focus.fullSessionBonus} for a full {E.focus.fullSessionMinutes}-minute session. Sessions under {E.focus.minMinutes} minutes don't earn.</li>
-                        <li><strong>Habits:</strong> {E.habit.done} coins a check-in, {E.habit.more} when you did more. Once per habit per day.</li>
-                        <li><strong>Quests:</strong> {E.quest.daily.coins} coins each for daily quests, {E.quest.weekly.coins} for the weekly one.</li>
-                        <li><strong>Daily limit:</strong> {E.dailyCoinCap} coins a day, from everything together. Past it, your work still earns XP and badges.</li>
-                        <li><strong>Badges and levels</strong> give XP, never coins.</li>
-                        <li><strong>Undo is fair:</strong> marking something not done takes its coins back; doing it again gives them back once. Nothing can be farmed by toggling.</li>
-                        <li><strong>Streak freezes:</strong> you start with one, earn one every {E.freeze.earnEveryStreakDays} days in a row, or buy one for {E.freeze.price} coins. You can hold {E.freeze.maxHeld}.</li>
-                    </ul>
-                    {startedAt && <p className="mo-muted">Coins count from {format(parseISO(startedAt), 'MMMM d, yyyy')}. Badges also count everything you did before that.</p>}
-                </div>
-            )}
-        </section>
+        <div className="mo-how-body">
+            <ul>
+                <li><strong>Tasks:</strong> {E.task.coins} coins, +{E.task.focusBonus} from Today's Focus, +{E.task.priorityBonus} for high priority. The first {E.taskFullUntil} a day pay in full, then half, and after {E.taskHalfUntil} XP only. A task added and finished within {E.taskMinAgeMinutes} minutes earns {E.quickTaskCoins} coin.</li>
+                <li><strong>Focus:</strong> 1 coin per 5 minutes (up to {E.focus.maxCoins}), +{E.focus.fullSessionBonus} for a full {E.focus.fullSessionMinutes}-minute session. Sessions under {E.focus.minMinutes} minutes don't earn.</li>
+                <li><strong>Habits:</strong> {E.habit.done} coins a check-in, {E.habit.more} when you did more. Once per habit per day.</li>
+                <li><strong>Quests:</strong> {E.quest.daily.coins} coins each for daily quests, {E.quest.weekly.coins} for the weekly one.</li>
+                <li><strong>Daily limit:</strong> {E.dailyCoinCap} coins a day, from everything together. Past it, your work still earns XP and badges.</li>
+                <li><strong>Badges and levels</strong> give XP, never coins.</li>
+                <li><strong>Undo is fair:</strong> marking something not done takes its coins back; doing it again gives them back once. Nothing can be farmed by toggling.</li>
+                <li><strong>Streak freezes:</strong> you start with one, earn one every {E.freeze.earnEveryStreakDays} days in a row, or buy one for {E.freeze.price} coins. You can hold {E.freeze.maxHeld}.</li>
+            </ul>
+            {startedAt && <p className="mo-muted">Coins count from {format(parseISO(startedAt), 'MMMM d, yyyy')}. Badges also count everything you did before that.</p>}
+        </div>
     );
 };

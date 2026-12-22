@@ -17,7 +17,7 @@ export function pdfPaginateRuntime() {
     window.__pdfReady = async () => {
         await new Promise((r) => requestAnimationFrame(r));
         try {
-            await Promise.all(['16px "Plus Jakarta Sans"', '700 16px "Plus Jakarta Sans"', '22px Caveat', '700 22px Caveat', '12px "JetBrains Mono"'].map((f) => document.fonts.load(f)));
+            await Promise.all(['16px "DM Sans"', '700 16px "DM Sans"', '22px Caveat', '700 22px Caveat', '12px "JetBrains Mono"'].map((f) => document.fonts.load(f)));
         } catch (e) { /* fonts are best effort */ }
         await document.fonts.ready;
         const GRID = Number(document.body.dataset.grid) || 0;

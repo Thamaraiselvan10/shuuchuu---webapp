@@ -78,6 +78,14 @@ export const noiseBuffer = (ctx, color) => {
 
 /* ---------- Recipes ---------- */
 
+/** Garden beds by time of day (GAME-8 G-E): shares of wind, stream, birds and crickets. */
+const GARDEN_MIX = {
+    day: { wind: 1, stream: 0.8, birds: 1, crickets: 0 },
+    dusk: { wind: 1, stream: 0.8, birds: 0.4, crickets: 0.35 },
+    night: { wind: 0.7, stream: 0.8, birds: 0, crickets: 1 },
+};
+
+
 export const buildSoundscape = (ctx, id, out, { makeImpulse, renderSecs = 0, startBar = 2 } = {}) => {
     const bus = ctx.createGain();
     bus.connect(out);
@@ -209,6 +217,57 @@ export const buildSoundscape = (ctx, id, out, { makeImpulse, renderSecs = 0, sta
                 longs.push(a, b);
             });
         });
+    } else if (id.startsWith('garden:')) {
+        // Shuuchuu Garden ambience (GAME-8 G-E): wind in the trees and the stream always, birds by day, crickets at night (a few of each at dusk).
+        // Same levels as data/gardenRelax ambientMix, quiet on purpose (about -26 dBFS before the garden volume).
+        const mix = GARDEN_MIX[id.slice(7)] || GARDEN_MIX.day;
+        const wind = loopSource('pink');
+        const wlp = filter('lowpass', 900); const wg = gain(0.14 * mix.wind);
+        wind.connect(wlp); wlp.connect(wg); wg.connect(bus);
+        lfo(0.06, 0.07 * mix.wind, wg.gain); lfo(0.04, 380, wlp.frequency);
+        const flow = loopSource('pink');
+        const fhp = filter('highpass', 700); const flp = filter('lowpass', 3400); const fg = gain(0.05 * mix.stream);
+        flow.connect(fhp); fhp.connect(flp); flp.connect(fg); fg.connect(bus);
+        lfo(0.23, 0.012 * mix.stream, fg.gain);
+        let brook = ctx.currentTime + 0.1;
+        addTick((upTo) => {
+            while (brook < upTo) {
+                burst(brook, { dur: between(0.03, 0.08), freq: between(500, 1500), q: 5, peak: between(0.012, 0.03) * mix.stream, pan: between(0.2, 0.7) });
+                brook += between(0.09, 0.28);
+            }
+        });
+        const verb = reverbSend(1.8, 0.35);
+        const tone = (t, f0, f1, dur, peak, pan = 0) => {
+            const o = ctx.createOscillator(); o.type = 'sine';
+            o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            o.connect(g);
+            if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(bus); p.connect(verb); } else { g.connect(bus); g.connect(verb); }
+            o.start(t); o.stop(t + dur + 0.03);
+        };
+        if (mix.birds > 0) {
+            let next = ctx.currentTime + between(0.5, 2);
+            addTick((upTo) => {
+                while (next < upTo) {
+                    const base = between(2400, 4200); const pan = between(-0.8, 0.8); const n = 2 + Math.floor(Math.random() * 3);
+                    for (let i = 0; i < n; i += 1) tone(next + i * 0.13, base * between(0.95, 1.1), base * between(1.1, 1.4), between(0.07, 0.12), 0.03 * mix.birds, pan);
+                    next += between(3, 8) / Math.max(0.3, mix.birds);
+                }
+            });
+        }
+        if (mix.crickets > 0) {
+            [4300, 4650].forEach((hz, k) => {
+                let next = ctx.currentTime + between(0.2, 1.2) + k * 0.4;
+                const pan = k ? 0.5 : -0.5;
+                addTick((upTo) => {
+                    while (next < upTo) {
+                        for (let i = 0; i < 3; i += 1) tone(next + i * 0.055, hz, hz * 0.99, 0.03, 0.011 * mix.crickets, pan);
+                        next += between(0.9, 1.5);
+                    }
+                });
+            });
+        }
     } else if (id === 'builtin:lofi') {
         const pad = filter('lowpass', 1100);
         const padGain = gain(1);

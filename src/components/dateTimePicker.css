@@ -35,7 +35,7 @@
 .dtp-chip.is-on { background: rgba(var(--primary-rgb), 0.16); border-color: rgba(var(--primary-rgb), 0.6); color: var(--text-color); font-weight: 600; }
 
 .dtp-month { display: flex; align-items: center; justify-content: space-between; }
-.dtp-month-name { font-size: 13.5px; font-weight: 700; font-family: 'Space Grotesk', inherit; }
+.dtp-month-name { font-size: 13.5px; font-weight: 700; }
 .dtp-nav { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; }
 .dtp-nav:hover { background: rgba(var(--primary-rgb), 0.1); color: var(--text-color); }
 

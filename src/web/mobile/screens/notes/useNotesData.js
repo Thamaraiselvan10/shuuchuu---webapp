@@ -12,7 +12,7 @@ import { useTasks } from '../../../../context/TasksContext';
 import { useGoals } from '../../../../context/GoalsContext';
 import { noteService, captureToNote, htmlToText } from '../../../../services/noteService';
 import { calendarService } from '../../../../services/calendarService';
-import { onNotesChanged, exportPdf } from '../../../../platform';
+import { onNotesChanged, onSyncApplied, exportPdf } from '../../../../platform';
 import { goalStatus } from '../../../../utils/goalInsights';
 import { useFrame } from '../../hooks/useStack';
 
@@ -74,7 +74,9 @@ export function useNotesData() {
     const load = useCallback(async () => {
         const [n, l] = await Promise.all([noteService.getAll(), noteService.getLabels()]);
         if (!alive.current) return;
-        setNotes(n);
+        // Words typed in the last 600 ms are not saved yet: keep them on top of what was just read (mirror of the desktop page).
+        const p = pending.current;
+        setNotes(p ? n.map((x) => (x.id === p.id ? { ...x, ...p } : x)) : n);
         setLabels(l);
         setLoaded(true);
     }, []);
@@ -82,6 +84,10 @@ export function useNotesData() {
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
     useEffect(() => { load(); calendarService.getEvents().then((e) => { if (alive.current) setEvents(e || []); }); }, [load]);
     useEffect(() => onNotesChanged(load), [load]);
+    // Cloud sync brought notes in: refresh the list in place (mirror of the desktop page).
+    useEffect(() => onSyncApplied((tables) => {
+        if (Array.isArray(tables) && tables.some((t) => ['notes', 'labels', 'note_labels', 'note_links', 'stickers'].includes(t))) load();
+    }), [load]);
     useEffect(() => {
         let t = null;
         const on = (e) => { if (e.detail?.from === pending) return; clearTimeout(t); t = setTimeout(load, 250); };

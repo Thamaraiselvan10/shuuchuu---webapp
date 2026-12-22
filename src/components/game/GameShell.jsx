@@ -8,7 +8,7 @@ import '../momentum/momentum.css';
 import './game.css';
 
 /*
- * Shared frame for the Momentum games (cozy room, cozy garden). It owns the parts every game
+ * Shared frame for the Momentum games (Shuuchuu Corners, Shuuchuu Garden). It owns the parts every game
  * needs: the rewards-off card, the header (back to Momentum, title, wallet), the stage with the
  * focus-pause card, a slot for the contextual toolbar, a tabbed side panel, and first-visit
  * coach marks. Games only supply their own stage, toolbar and tab content.
@@ -44,8 +44,11 @@ const CoachMarks = ({ id, steps, onFinish }) => {
  * Props: title, status (one line), pausedTitle (e.g. "Your room waits while you focus."), offText,
  * stage (the 3D scene), toolbar (node), tabs [{ id, label, icon, badge }], tab, onTab, side (node),
  * coachId + coach [{ title, body }], note (node over the stage), onLeave (called before going back).
+ * GAME-8: `cameraCoach` false skips the shared "Look around" card (a game with its own camera help). `calm` (G-E, Sit and watch) hides the header,
+ * toolbar and side panel and lets the stage fill the page (the game hides its own overlays).
+ * GAME-7: `plain` (node) replaces stage + side with one full-width scrolling page (Shuuchuu Corners lists and pickers).
  */
-export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar, tabs, tab, onTab, side, coachId, coach, note, onLeave }) => {
+export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar, tabs, tab, onTab, side, coachId, coach, note, onLeave, plain, cameraCoach = true, calm = false }) => {
     const navigate = useNavigate();
     const [tourDone, setTourDone] = useState(() => !coachId || readCoach(coachId));
     const rewards = useRewards();
@@ -62,7 +65,7 @@ export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar,
     const back = () => { onLeave?.(); navigate('/momentum'); };
 
     return (
-        <div className="gm-page">
+        <div className={`gm-page ${calm ? 'is-calm' : ''}`}>
             <header className="gm-head">
                 <button type="button" className="gm-back" onClick={back}><ArrowLeft size={16} /> Momentum</button>
                 <div className="gm-title">
@@ -72,6 +75,18 @@ export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar,
                 <span className="gm-wallet" title="Coins to spend"><span className="mo-coin" style={{ width: 20, height: 20 }} /> {rewards.balance}</span>
             </header>
 
+            {plain ? (
+                <div className="gm-plain">
+                    {isActive ? (
+                        <div className="gm-paused">
+                            <Timer size={28} />
+                            <strong>{pausedTitle}</strong>
+                            <p>It'll be right here when the session ends.</p>
+                            <button type="button" className="tk-btn tk-btn-ghost" onClick={() => navigate('/focus')}>Back to focus</button>
+                        </div>
+                    ) : plain}
+                </div>
+            ) : (
             <div className="gm-body">
                 <div className="gm-stage">
                     {isActive ? (
@@ -86,14 +101,14 @@ export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar,
                             {stage}
                             {note}
                             {coachId && <CoachMarks id={coachId} steps={coach} onFinish={() => setTourDone(true)} />}
-                            {tourDone && <CoachMarks id={`camera:${title}`} steps={CAMERA_COACH} />}
+                            {tourDone && cameraCoach && <CoachMarks id={`camera:${title}`} steps={CAMERA_COACH} />}
                         </>
                     )}
                     {!isActive && toolbar}
                 </div>
 
                 <aside className="gm-side">
-                    <div className="mo-seg gm-tabs" role="tablist">
+                    {tabs && tabs.length > 0 && <div className="mo-seg gm-tabs" role="tablist">
                         {tabs.map(t => {
                             const Icon = t.icon;
                             return (
@@ -102,10 +117,11 @@ export const GameShell = ({ title, status, pausedTitle, offText, stage, toolbar,
                                 </button>
                             );
                         })}
-                    </div>
+                    </div>}
                     {side}
                 </aside>
             </div>
+            )}
         </div>
     );
 };

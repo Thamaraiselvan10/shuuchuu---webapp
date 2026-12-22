@@ -5,13 +5,7 @@
 .mx-mo-stack { display: flex; flex-direction: column; gap: 14px; }
 .mx-mo-loading { padding: 24px 4px; }
 .mx-mo .mo-card { margin: 0; }
-.mx-mo-snap {
-  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
-  margin: 0 calc(-1 * var(--mx-pad)); padding: 0 var(--mx-pad); scroll-padding: 0 var(--mx-pad);
-}
-.mx-mo-snap::-webkit-scrollbar { display: none; }
-.mx-mo-snap-item { flex: 0 0 min(86%, 340px); scroll-snap-align: start; display: flex; }
-.mx-mo-snap-item > * { flex: 1 1 auto; min-width: 0; }
+.mx-mo .mo-freeze-buy { min-height: 40px; }
 .mx-mo .mo-track-wrap { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
 .mx-mo .mo-quest-reward .tk-btn, .mx-mo .mo-node-buy, .mx-mo .mo-how-toggle, .mx-mo .mo-link { min-height: 44px; }
 .mx-mo .mo-badge { min-height: 44px; }
@@ -26,7 +20,7 @@
   position: relative; width: 100%; height: 100%; overflow: hidden; color: var(--text-color); background: var(--bg-color);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.mx-mo-fixed { position: fixed; inset: 0; z-index: 500; background: var(--bg-color); }
+.mx-mo-fixed { position: fixed; inset: 0; z-index: 500; background: var(--bg-color); overflow: auto; overscroll-behavior: none; }
 .mx-mo-stage { position: absolute; inset: 0; touch-action: none; overscroll-behavior: none; }
 .mx-mo-stage canvas { display: block; touch-action: none; }
 .mx-mo-paused { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--text-muted); }
@@ -158,7 +152,6 @@ body:has(.mx-mo-game) .toast-container { top: calc(var(--sa-t) + 72px) !importan
 .mx-mo-almanac { padding-bottom: 8px; }
 .mx-mo-tablet-wait { position: fixed; inset: 0; z-index: 500; background: var(--bg-color); }
 
-@media (prefers-reduced-motion: reduce) { .mx-mo-snap { scroll-behavior: auto; } }
 
 /* Compact hero on phones: badge + title side by side, the two chips on their own row underneath. */
 .mx-mo .mo-level { flex-direction: column; text-align: left; align-items: stretch; gap: 14px; padding: 16px; overflow: hidden; }
@@ -198,3 +191,6 @@ body[data-device] .mx-mo-game .gm-cam {
 body[data-device] .mx-mo-game .gm-cam-btn { width: 40px; height: 40px; }
 /* The hint is a single quiet line: it never wraps over more than two lines or grows past the dock. */
 .mx-mo-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* The games (desktop pages) take the whole screen on phones: no tab bar over them. */
+body:has(.mx-mo-fixed) .mx-tabbar { display: none; }

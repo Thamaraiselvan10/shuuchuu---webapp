@@ -1,13 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCard, StreakCard } from './MomentumParts';
+import { format } from 'date-fns';
+import { BadgeCard } from './MomentumParts';
+import { Check, Snowflake, Sparkles } from '../icons';
+import { dayKey } from '../../utils/rewardRules';
 import { arrivalStyle, countUp } from '../../utils/revealRules';
 
 import { play } from '../../services/sound';
 
 /*
  * "Since last time" reveal (MOM-8, Momentum page only). A calm, skippable queue: your streak lights,
- * your XP ring fills, each new badge comes out of a crate. Code-drawn (CSS/SVG), sounds through
+ * your XP ring fills, each new badge arrives as a sealed card and flips over. Code-drawn (CSS/SVG), sounds through
  * services/sound.js. Presentational: coins are never touched here (rule 5). Reduced motion gets a
  * static summary instead. Brief: docs/phase-one/briefs/momentum.md
  */
@@ -16,85 +19,199 @@ const reducedMotion = () => { try { return window.matchMedia('(prefers-reduced-m
 const noop = () => {};
 
 /* ---------- Beat 1: streak ---------- */
+/* A two-tone flame on a warm glow, the days in a row counting up, a "best" pill and the last seven days as embers that
+   light one after another. Warm amber, never red (brief). Own look for the reveal; the Momentum page keeps its streak card. */
+const Flame2 = ({ id }) => (
+    <svg className="mo-sf-flame" viewBox="0 0 72 84" aria-hidden="true">
+        <defs>
+            <linearGradient id={`sf-o-${id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style={{ stopColor: '#ffd27a' }} />
+                <stop offset="0.55" style={{ stopColor: '#f59a4a' }} />
+                <stop offset="1" style={{ stopColor: '#e0702a' }} />
+            </linearGradient>
+            <linearGradient id={`sf-i-${id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style={{ stopColor: '#fff4cf' }} />
+                <stop offset="1" style={{ stopColor: '#ffc15e' }} />
+            </linearGradient>
+        </defs>
+        <path d="M36 3C38 17 61 27 63 52C64 68 53 81 36 81C19 81 8 68 9 52C9 42 14 35 20 28C21 35 25 40 30 41C26 27 28 13 36 3Z" fill={`url(#sf-o-${id})`} />
+        <path d="M36 41C38 51 50 55 50 66C50 74 44 80 36 80C28 80 22 74 22 66C22 60 26 56 30 51C31 54 33 55 35 55C33 50 33 45 36 41Z" fill={`url(#sf-i-${id})`} />
+    </svg>
+);
+
 const StreakBeat = ({ beat, state }) => {
+    const gid = useId().replace(/:/g, '');
     const [ignite, setIgnite] = useState(false);
     const [shown, setShown] = useState(0);
+    const [lit, setLit] = useState(-1); // embers light left to right
+    const activeDays = state.stats.activeDays || [];
+    const frozen = state.freezes?.frozenDays || [];
+    const days = useMemo(() => {
+        const act = new Set(activeDays);
+        const ice = new Set(frozen);
+        return Array.from({ length: 7 }, (_, i) => {
+            const d = new Date();
+            d.setDate(d.getDate() - (6 - i));
+            const k = dayKey(d);
+            return { k, label: format(d, 'EEE'), today: i === 6, up: act.has(k), ice: ice.has(k) && !act.has(k) };
+        });
+    }, [activeDays, frozen]);
     useEffect(() => {
-        const t1 = setTimeout(() => { setIgnite(true); play('streakIgnite'); }, 350);
+        const timers = [setTimeout(() => { setIgnite(true); play('streakIgnite'); }, 300)];
+        days.forEach((_, i) => timers.push(setTimeout(() => setLit(i), 700 + i * 110)));
         let raf; let t0 = 0;
-        const t2 = setTimeout(() => {
+        timers.push(setTimeout(() => {
             const tick = (now) => {
                 t0 = t0 || now;
-                const t = (now - t0) / 1100;
+                const t = (now - t0) / 1000;
                 setShown(countUp(0, beat.streak, t));
                 if (t < 1) raf = requestAnimationFrame(tick);
             };
             raf = requestAnimationFrame(tick);
-        }, 450);
-        return () => { clearTimeout(t1); clearTimeout(t2); cancelAnimationFrame(raf); };
-    }, [beat.streak]);
+        }, 450));
+        return () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf); };
+    }, [beat.streak, days]);
+    const best = Math.max(state.stats.bestShowUpStreak || 0, beat.streak);
     return (
-        <div className="mo-reveal-streak">
-            <StreakCard streak={beat.streak} best={state.stats.bestShowUpStreak} freezes={state.freezes} pendingFreeze={false}
-                onBuyFreeze={noop} balance={0} busy activeDays={state.stats.activeDays} ignite={ignite} displayStreak={shown} />
+        <div className={`mo-reveal-streak ${ignite ? 'is-lit' : ''}`}>
+            <div className="mo-sf-stage">
+                <i className="mo-sf-glow" aria-hidden="true" />
+                <Flame2 id={gid} />
+            </div>
+            <div className="mo-sf-count">
+                <span className="mo-sr">{beat.streak} {beat.streak === 1 ? 'day' : 'days'} in a row</span>
+                <b aria-hidden="true">{shown}</b>
+                <span aria-hidden="true">{beat.streak === 1 ? 'day' : 'days'} in a row</span>
+            </div>
+            <span className="mo-sf-best">{best > beat.streak ? `Best ${best}` : beat.streak > 1 ? 'Your best so far' : 'A new start'}</span>
+            <ol className="mo-sf-days" aria-label="Last 7 days">
+                {days.map((d, i) => (
+                    <li key={d.k} className={`${d.up && i <= lit ? 'is-up' : ''} ${d.ice ? 'is-ice' : ''} ${d.today ? 'is-today' : ''}`}>
+                        <i aria-hidden="true">{d.up && i <= lit ? <Check size={11} strokeWidth={3} /> : d.ice ? <Snowflake size={10} /> : null}</i>
+                        <span aria-hidden="true">{d.label.slice(0, 2)}</span>
+                        <span className="mo-sr">{d.up ? 'showed up' : d.ice ? 'covered by a freeze' : d.today ? 'not yet today' : 'no activity'}</span>
+                    </li>
+                ))}
+            </ol>
             <p className="mo-reveal-line">{beat.showedToday ? 'You showed up today. That is what keeps it going.' : 'Your streak is alive. Showing up today keeps it going.'}</p>
         </div>
     );
 };
 
 /* ---------- Beat 2: XP ---------- */
-const R = 52;
+/* A glowing gradient ring with a bright end-cap (it travels with the fill), a faceted level badge, the gained XP counting up,
+   a rank ribbon and how far the next rank is. A level-up adds one short ripple and a few sparkles; nothing loops. */
+const R = 56;
 const C = 2 * Math.PI * R;
+const TICKS = Array.from({ length: 48 }, (_, k) => k);
+const SPARKS = [0, 1, 2, 3, 4, 5, 6, 7];
 const XpBeat = ({ beat }) => {
     const { before, after, levelUp } = beat;
+    const gid = useId().replace(/:/g, '');
     const [ring, setRing] = useState({ level: before.level, progress: before.progress, instant: true });
     const [chip, setChip] = useState(false);
     const [upLine, setUpLine] = useState(false);
+    const [gain, setGain] = useState(0);
     useEffect(() => {
         const timers = [];
+        let raf;
         timers.push(setTimeout(() => { setChip(true); play('xpFill'); setRing({ level: before.level, progress: levelUp ? 1 : after.progress, instant: false }); }, 350));
+        // The gained XP counts up while the ring fills.
+        timers.push(setTimeout(() => {
+            let t0 = 0;
+            const tick = (now) => {
+                t0 = t0 || now;
+                const t = (now - t0) / 1100;
+                setGain(countUp(0, beat.gain, t));
+                if (t < 1) raf = requestAnimationFrame(tick);
+            };
+            raf = requestAnimationFrame(tick);
+        }, 350));
         if (levelUp) {
             timers.push(setTimeout(() => setRing({ level: after.level, progress: 0, instant: true }), 1650));
             timers.push(setTimeout(() => { setUpLine(true); play('levelUp'); setRing({ level: after.level, progress: after.progress, instant: false }); }, 1750));
         }
-        return () => timers.forEach(clearTimeout);
-    }, [before, after, levelUp]);
+        return () => { timers.forEach(clearTimeout); cancelAnimationFrame(raf); };
+    }, [before, after, levelUp, beat.gain]);
     const into = levelUp && ring.level === after.level ? after : before;
+    const left = Math.max(0, Math.round(after.need - after.into));
+    const ease = ring.instant ? 'none' : 'stroke-dashoffset 1.2s cubic-bezier(.3,.7,.3,1)';
     return (
-        <div className="mo-reveal-xp">
-            <svg className="mo-emblem mo-reveal-ring" viewBox="0 0 128 128" role="img" aria-label={`Level ${ring.level}`}>
-                <circle cx="64" cy="64" r={R} className="mo-emblem-track" />
-                <circle cx="64" cy="64" r={R} className="mo-emblem-fill"
-                    style={{ strokeDasharray: C, strokeDashoffset: C * (1 - ring.progress), transition: ring.instant ? 'none' : 'stroke-dashoffset 1.2s cubic-bezier(.3,.7,.3,1)' }} />
-                <polygon points="64,26 97,45 97,83 64,102 31,83 31,45" className="mo-emblem-hex" />
-                <text x="64" y="62" className="mo-emblem-lv">LEVEL</text>
-                <text x="64" y="86" className="mo-emblem-num">{ring.level}</text>
-            </svg>
-            <span className={`mo-reveal-chip ${chip ? 'is-on' : ''}`}>+{beat.gain} XP</span>
-            <p className="mo-reveal-line">
-                {upLine ? <>You reached <strong>{after.title}</strong>.</> : <>You are a <strong>{into.title}</strong>.</>}
+        <div className={`mo-reveal-xp ${upLine ? 'is-up' : ''}`}>
+            <div className="mo-xp-stage">
+                <i className="mo-xp-glow" aria-hidden="true" />
+                {upLine && <i className="mo-xp-ripple" aria-hidden="true" />}
+                {upLine && <i className="mo-xp-ripple is-late" aria-hidden="true" />}
+                {upLine && SPARKS.map(k => <i key={k} className="mo-xp-spark" style={{ '--a': `${k * 45 + 12}deg`, '--d': `${k % 2 ? 96 : 112}px` }} aria-hidden="true" />)}
+                <svg className="mo-reveal-ring" viewBox="0 0 136 136" role="img" aria-label={`Level ${ring.level}`}>
+                    <defs>
+                        <linearGradient id={`mo-g-${gid}`} x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" style={{ stopColor: "var(--mo-ring-a)" }} />
+                            <stop offset="1" style={{ stopColor: "var(--primary-color)" }} />
+                        </linearGradient>
+                        <linearGradient id={`mo-h-${gid}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" style={{ stopColor: "var(--primary-color)", stopOpacity: 0.42 }} />
+                            <stop offset="1" style={{ stopColor: "var(--primary-color)", stopOpacity: 0.12 }} />
+                        </linearGradient>
+                    </defs>
+                    <g className="mo-xp-ticks" aria-hidden="true">
+                        {TICKS.map(k => <line key={k} x1="68" y1="3" x2="68" y2={k % 4 === 0 ? 8 : 6} transform={`rotate(${k * 7.5} 68 68)`} />)}
+                    </g>
+                    <circle cx="68" cy="68" r={R} className="mo-xp-track" />
+                    <circle cx="68" cy="68" r={R} className="mo-xp-fill" stroke={`url(#mo-g-${gid})`}
+                        style={{ strokeDasharray: C, strokeDashoffset: C * (1 - ring.progress), transition: ease }} />
+                    <g className="mo-xp-cap" style={{ transform: `rotate(${ring.progress * 360}deg)`, transition: ring.instant ? 'none' : 'transform 1.2s cubic-bezier(.3,.7,.3,1)' }}>
+                        <circle cx="68" cy={68 - R} r="6.5" className="mo-xp-cap-halo" />
+                        <circle cx="68" cy={68 - R} r="3.4" className="mo-xp-cap-dot" />
+                    </g>
+                    <polygon points="68,28 103,48 103,88 68,108 33,88 33,48" className="mo-xp-hex" fill={`url(#mo-h-${gid})`} />
+                    <polygon points="68,36 96,52 96,84 68,100 40,84 40,52" className="mo-xp-hex-in" />
+                    <text x="68" y="64" className="mo-xp-lv">LEVEL</text>
+                    <text x="68" y="90" className="mo-xp-num">{ring.level}</text>
+                </svg>
+            </div>
+            <div className={`mo-xp-gain ${chip ? 'is-on' : ''}`}>
+                <span className="mo-sr">Plus {beat.gain} XP</span>
+                <b aria-hidden="true">+{gain}</b><span aria-hidden="true">XP</span>
+            </div>
+            <div className="mo-xp-rank">
+                <span className="mo-xp-rank-label">{upLine ? 'New rank' : 'Your rank'}</span>
+                <strong className={`mo-xp-ribbon ${upLine ? 'is-new' : ''}`}>{upLine ? after.title : into.title}</strong>
+            </div>
+            <p className="mo-reveal-line mo-xp-next">
+                {left > 0 ? <><strong>{left} XP</strong> to {after.nextTitle}</> : <>You are at the top rank.</>}
             </p>
         </div>
     );
 };
 
-/* ---------- Beat 3: a crate ---------- */
+/* ---------- Beat 3: a sealed card ----------
+ * The badge arrives face down, in the same frame as every badge card (rarity border, dark glass,
+ * soft rarity glow). It opens by flipping over, with a glow and a few sparks; rare and up get light rays.
+ * No overlapping parts: one card, two faces. */
 const CrateBeat = ({ beat, opened }) => {
     const { badge } = beat;
     const st = arrivalStyle(badge.rarity);
+    const rarity = String(badge.rarity || 'common');
     return (
-        <div className={`mo-crate-stage is-${badge.rarity} ${opened ? 'is-open' : ''}`}>
-            <div className={`mo-reveal-card ${st.flip ? 'is-flip' : ''} ${st.glow ? 'is-glow' : ''}`} aria-hidden={!opened}>
-                <BadgeCard badge={badge} stats={{}} unlocked={{ unlocked_at: badge.unlocked_at }} isNew={false} onOpen={noop} />
+        <div className={`mo-crate-stage is-${rarity} ${opened ? 'is-open' : ''} ${st.glow ? 'is-glow' : ''} ${st.foil ? 'is-foil' : ''}`}>
+            <i className="mo-seal-burst" aria-hidden="true" />
+            {st.flip && <i className="mo-seal-rays" aria-hidden="true" />}
+            <div className="mo-seal">
+                <div className="mo-seal-face mo-seal-back" aria-hidden={opened}>
+                    <div className="mo-seal-frame">
+                        <span className="mo-seal-pill">{rarity.charAt(0).toUpperCase() + rarity.slice(1)}</span>
+                        <span className="mo-seal-mark"><Sparkles size={30} strokeWidth={1.6} /></span>
+                        <span className="mo-seal-hint">A new badge</span>
+                    </div>
+                </div>
+                <div className="mo-seal-face mo-seal-front" aria-hidden={!opened}>
+                    <BadgeCard badge={badge} stats={{}} unlocked={{ unlocked_at: badge.unlocked_at }} isNew={false} onOpen={noop} />
+                </div>
             </div>
-            <div className={`mo-crate is-back ${opened ? 'is-open' : ''}`} aria-hidden="true">
-                <i className="mo-crate-glow" />
-                <i className="mo-crate-inner" />
-                <i className="mo-crate-lid"><b /></i>
-            </div>
-            <div className={`mo-crate is-fore ${opened ? 'is-open' : ''}`} aria-hidden="true">
-                <i className="mo-crate-front"><b /><b /><b className="mo-crate-latch" /></i>
-            </div>
+            <span className="mo-seal-sparks" aria-hidden="true">
+                {SPARKS.map(k => <i key={k} style={{ '--a': `${k * 45 + 20}deg` }} />)}
+            </span>
         </div>
     );
 };

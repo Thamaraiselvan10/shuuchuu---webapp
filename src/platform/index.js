@@ -87,6 +87,9 @@ export const hydrateTracks = trackHydrate;
 /** True when onboarding and Arrival should behave like a development build (nothing starts by itself). */
 export const isDevBuild = () => Boolean(import.meta.env.DEV);
 
+/** True only in a smoke-test run (SHUUCHUU_TEST=1). Never on the web build. */
+export const isTestRun = () => false;
+
 /* ---------- Database ---------- */
 
 /** Run a SQL statement against the local SQLite database. */
@@ -244,6 +247,24 @@ export const saveTextFile = async ({ defaultName, content, mime = 'text/plain' }
 };
 
 /* ---------- PDF export (NOTE-12, DIARY-7) ---------- */
+
+/**
+ * Save a picture (a PNG or JPEG data URL) as a file (GAME-7 "Save picture"). Both builds use a download link:
+ * the desktop app's download handler shows the Save dialog. Resolves { saved }.
+ */
+export const saveImageFile = async ({ defaultName, dataUrl }) => {
+    if (!dataUrl) return { saved: false };
+    try {
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = defaultName || 'picture.png';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => a.remove(), 500);
+        return { saved: true };
+    } catch { return { saved: false }; }
+};
+
 
 /** Wait until the document in `win` is ready to print: fonts, the page layout script (__pdfReady), one frame.
  * (The desktop browser fallback prints before __pdfReady and comes out unpaginated, so this is not shared with it.) */

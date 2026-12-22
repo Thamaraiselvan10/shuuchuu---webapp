@@ -1,16 +1,16 @@
-// WEB-ONLY. Phone Momentum: level, coins + streak (swipe row), your places, quests, reward timeline, badges (detail sheet),
-// activity log, how it works. Logic in useMomentumData (mirror of the desktop page). Tablet: desktop page, games full-bleed.
+// WEB-ONLY. Phone Momentum (MOM-10): level, coins + streak (swipe row), your places, quests, recent activity (full log in a sheet), badges
+// (detail sheet), how it works (sheet). Logic in useMomentumData (mirror of the desktop page). Tablet: desktop page, games full-bleed.
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
-import { Trophy } from '../../../../components/icons';
+import { HelpCircle, Trophy } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import EmptyHero from '../../components/EmptyHero';
 import { Sheet } from '../../components/Sheet';
 import { useMomentumData } from './useMomentumData';
 import { ECONOMY, RARITY, badgeProgress } from '../../../../utils/rewardRules';
 import {
-    ActivityLog, BadgeShelf, CoinsCard, HowItWorks, LevelCard, PlacesSection, Quests, RewardTimeline, StreakCard, WelcomeBack,
+    ActivityLog, BadgeShelf, CoinsCard, HowItWorks, LevelCard, PlacesSection, Quests, RecentActivity, StreakCard, WelcomeBack,
 } from '../../../../components/momentum/MomentumParts';
 import { BadgeEmblem } from '../../../../components/momentum/BadgeEmblem';
 import Reveal from '../../../../components/momentum/Reveal';
@@ -52,6 +52,7 @@ export default function MomentumScreen() {
     const navigate = useNavigate();
     const d = useMomentumData();
     const [badge, setBadge] = useState(null);
+    const [sheet, setSheet] = useState(null); // 'how' | 'log'
     const { rewards, state } = d;
 
     if (!rewards.enabled) {
@@ -72,18 +73,18 @@ export default function MomentumScreen() {
             <div className="mo-page mx-mo-stack">
                 {d.showWelcome && <WelcomeBack entry={d.welcome} onClose={d.hideWelcome} />}
 
-                <LevelCard level={d.level} xpToday={d.xpToday} nextBadge={d.nextBadge} />
+                <header className="mo-pagehead">
+                    <p className="mo-summary">Level {d.level.level} · {state.stats.showUpStreak} {state.stats.showUpStreak === 1 ? 'day' : 'days'} in a row · {state.balance} {state.balance === 1 ? 'coin' : 'coins'}</p>
+                    <button type="button" className="mo-howbtn" onClick={() => setSheet('how')}><HelpCircle size={15} aria-hidden="true" /> How it works</button>
+                </header>
 
-                <div className="mx-mo-snap" role="group" aria-label="Coins and streak">
-                    <div className="mx-mo-snap-item">
-                        <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace} goal={d.coinGoal} />
-                    </div>
-                    <div className="mx-mo-snap-item">
-                        <StreakCard streak={state.stats.showUpStreak} best={state.stats.bestShowUpStreak} freezes={state.freezes}
-                            activeDays={state.stats.activeDays} pendingFreeze={state.pendingFreeze} balance={state.balance} busy={d.busy === 'streak-freeze'}
-                            onBuyFreeze={() => d.buy({ id: 'streak-freeze', name: 'Streak freeze' })} />
-                    </div>
-                </div>
+                <LevelCard level={d.level} xpToday={d.xpToday} nextBadge={d.nextBadge} onOpenBadge={setBadge} />
+
+                {/* The compact MOM-10b cards stack on phones, so the Streak card and its freeze row are never hidden off screen. */}
+                <CoinsCard balance={state.balance} earnedToday={state.earnedToday} pace={state.pace} />
+                <StreakCard streak={state.stats.showUpStreak} best={state.stats.bestShowUpStreak} freezes={state.freezes}
+                    activeDays={state.stats.activeDays} pendingFreeze={state.pendingFreeze} balance={state.balance} busy={d.busy === 'streak-freeze'}
+                    onBuyFreeze={() => d.buy({ id: 'streak-freeze', name: 'Streak freeze' })} />
 
                 <PlacesSection balance={state.balance} focusing={d.places.focusing} quiet={d.places.quiet}
                     room={d.places.room} garden={d.places.garden}
@@ -91,15 +92,23 @@ export default function MomentumScreen() {
 
                 <Quests daily={d.quests.daily} weekly={d.quests.weekly} values={d.quests.values} claimed={d.quests.claimed} onClaim={d.claim} busyKey={d.busy} />
 
-                <RewardTimeline balance={state.balance} pace={state.pace} onBuy={d.buy} busy={Boolean(d.busy)} />
+                <RecentActivity ledger={state.ledger} integrity={d.integrity} onSeeAll={() => setSheet('log')} />
 
                 <BadgeShelf stats={state.stats} badges={state.badges} onOpen={setBadge} />
-
-                <ActivityLog ledger={state.ledger} integrity={d.integrity} />
-
-                <HowItWorks startedAt={state.startedAt} />
             </div>
             {d.showReveal && <Reveal beats={d.reveal} state={state} persist={d.persistBeat} onDone={d.revealDone} />}
+            <Sheet open={sheet === 'how'} onClose={() => setSheet(null)} title="How rewards work" detents={['large']}>
+                <div className="mo-page mx-mo-sheetbody"><HowItWorks startedAt={state.startedAt} /></div>
+            </Sheet>
+            <Sheet open={sheet === 'log'} onClose={() => setSheet(null)} title="Activity log" detents={['large']}>
+                <div className="mo-page mx-mo-sheetbody">
+                    <div className="mo-log-sheet-head">
+                        <span className="mo-muted">Every coin and XP you earned, newest first.</span>
+                        {d.integrity && <span className={`mo-integrity ${d.integrity.ok ? 'is-ok' : 'is-bad'}`}>{d.integrity.ok ? 'Intact' : 'Some entries were changed outside the app'}</span>}
+                    </div>
+                    <ActivityLog ledger={state.ledger} />
+                </div>
+            </Sheet>
             <BadgeSheet badge={badge} stats={state.stats} unlocked={badge ? state.badges[badge.id] : null} onClose={() => setBadge(null)} />
         </Screen>
     );

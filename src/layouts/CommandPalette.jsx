@@ -34,7 +34,7 @@ const ALIASES = {
     notes: 'inbox capture write',
     diary: 'journal reflect mood',
     wellness: 'breathe rest break health',
-    momentum: 'coins rewards level garden room',
+    momentum: 'coins rewards level garden shuuchuu essence room',
     extensions: 'plugins add-ons tools',
     profile: 'me account',
     grove: 'friends people social buddies grow',

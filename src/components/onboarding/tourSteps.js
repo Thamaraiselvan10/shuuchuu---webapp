@@ -32,7 +32,7 @@ export const TOUR_STEPS = [
     {
         id: 'momentum', route: '/momentum', target: 'nav-momentum', side: 'right',
         title: 'Momentum',
-        text: 'Real work earns coins, up to 60 a day. Spend them in your cozy room and garden.',
+        text: 'Real work earns coins, up to 60 a day. Your Shuuchuu Corners and the Shuuchuu Garden are free: seeds come from focus and from the garden itself.',
     },
     {
         id: 'search', route: '/momentum', target: 'search', side: 'bottom',
