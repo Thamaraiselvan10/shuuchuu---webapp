@@ -1,17 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-    ArrowRight, BookOpen, CalendarDays, Check, CheckCircle, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Flame, Moon,
-    PenLine, Play, Plus, RefreshCw, Repeat, Sparkles, StickyNote, Sun, Sunrise, Target, Timer, Users, X,
+    ArrowRight, BookOpen, CalendarDays, Check, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Flame, Moon,
+    PenLine, Play, Plus, RefreshCw, Repeat, Sparkles, Sun, Sunrise, Timer, Users, X,
 } from '../icons';
-import ArticleCover from '../wellness/ArticleCover';
-import { extrasFor } from '../../data/articleExtras';
-import { PRACTICES, suggestFor } from '../../data/practices';
 import { PREFS, fmtTime, describeParsed, parseQuickAdd } from '../../utils/calendarInsights';
-import { fmtMins, freeMinutes, plainText } from '../../utils/dashboardInsights';
+import { fmtMins, freeMinutes } from '../../utils/dashboardInsights';
+import { hourLabelOf } from '../../utils/daySky';
+import { SkyScene } from './SkyScene';
 import { Emoji } from '../icons/Emoji';
 
 /* ==========================================================================
-   Today hero: the Now card with the sun path and the day strip.
+   Today hero (DASH-4 Living sky): the Now card over the sky, the day strip on the ground band.
    ========================================================================== */
 
 const PHASE_ICON = { morning: Sunrise, day: Sun, evening: Moon };
@@ -28,73 +27,73 @@ const KIND_TAG = {
     clear: { label: 'All clear', icon: Check },
 };
 
-/** The sun (or moon) on its arc: where you are in your day. */
-const SunPath = ({ phase, progress }) => {
-    const p = Math.min(1, Math.max(0, progress));
-    // Half-ellipse from (10,70) over (110,10) to (210,70).
-    const a = Math.PI * (1 - p);
-    const x = 110 + 100 * Math.cos(a);
-    const y = 70 - 58 * Math.sin(a);
-    return (
-        <svg className="db-sunpath" viewBox="0 0 220 84" aria-hidden="true" focusable="false">
-            <path d="M10 70 A100 58 0 0 1 210 70" className="db-sun-track" />
-            <path d="M10 70 A100 58 0 0 1 210 70" className="db-sun-done" pathLength="1" style={{ strokeDasharray: `${p} 1` }} />
-            <line x1="0" y1="70" x2="220" y2="70" className="db-sun-horizon" />
-            {phase === 'evening'
-                ? <g transform={`translate(${x} ${y})`}><circle r="11" className="db-moon" /><circle r="9" cx="5" cy="-4" className="db-moon-cut" /></g>
-                : <g transform={`translate(${x} ${y})`}><circle r="17" className="db-sun-glow" /><circle r="10" className="db-sun" /></g>}
-        </svg>
-    );
-};
-
-export const NowCard = ({ phase, greeting, name, mission, date, candidates, index, onNext, onAction, strip, children, editing }) => {
+/*
+ * DASH-4: Living sky. The hero: a code-drawn sky (SkyScene) behind the greeting and the one next step,
+ * with the day timeline on the ground band below. Brief: docs/phase-one/briefs/dashboard-living-sky.md (4.5).
+ * sky / arc / still / closed come from Dashboard.jsx (utils/daySky, hooks/useAmbientMotion).
+ * `strip` is still passed (the timeline data) but the sun now reads `arc`.
+ * children = the day timeline; under it one row on the ground band: `capture` (HeroCapture) on the left,
+ * `glance` (the three stats) on the right,
+ * `suggestion` = today's Wellness read (TodaySuggestion), a chip on the sky's lower right.
+ */
+export const NowCard = ({ phase, greeting, name, mission, date, candidates, index, onNext, onAction, children, capture = null, glance = null, customize = null, suggestion = null, editing, sky = 'day', arc, still = false, closed = false }) => {
     const c = candidates[index % candidates.length];
     const Icon = PHASE_ICON[phase] || Sun;
-    const progress = strip ? (strip.nowPct ?? (phase === 'morning' ? 0 : 100)) / 100 : 0.5;
     const actionIcon = { focusTask: Play, openFocus: Play, checkHabit: Check, plan: Plus, closeDay: Moon, openCalendar: CalendarDays, reopenDay: RefreshCw }[c.action];
     const ActionIcon = actionIcon || ArrowRight;
 
     return (
-        <section data-tour="today-now" className={`db-now is-${phase} is-${c.kind}`} aria-label="Right now">
-            <div className="db-now-top">
-                <div className="db-hello">
-                    <span className="db-hello-line"><Icon size={16} /> {greeting}{name ? `, ${name}` : ''}</span>
-                    <span className="db-date">{date}</span>
-                    {mission && <p className="db-mission" title={mission}>{mission}</p>}
-                </div>
-                <SunPath phase={phase} progress={progress} />
-            </div>
+        <section data-tour="today-now" className={`db-now db-hero is-${phase} is-sky-${sky} is-${c.kind}`} aria-label="Right now">
+            <div className={`db-hero-sky ${suggestion ? 'has-tip' : ''}`}>
+                {/* Inside the sky area, so the hills end exactly where the ground band starts. */}
+                <SkyScene sky={sky} arc={arc} still={still} closed={closed} />
+                {customize && <div className="db-hero-tools">{customize}</div>}
+                <div className="db-hero-copy">
+                    <div className="db-hello">
+                        <span className="db-hello-line"><Icon size={16} /> {greeting}{name ? `, ${name}` : ''}</span>
+                        <span className="db-date">{date}</span>
+                        {/* DASH-4 P4: the why as its own quiet card on the sky (label, then the words in heading type). Wraps in full (DASH-2). */}
+                        {mission && (
+                            <div className="db-why">
+                                <span className="db-why-label">Your why</span>
+                                {/* Line breaks as typed in Profile (white-space: pre-line); only blank lines at the ends go. */}
+                                <p className="db-mission">{mission.replace(/^\s*\n|\n\s*$/g, '')}</p>
+                            </div>
+                        )}
+                    </div>
 
-            <div className="db-now-body" aria-live="polite">
-                <span className="db-eyebrow">
-                    {KIND_TAG[c.kind] && (() => { const T = KIND_TAG[c.kind]; return <span className={`db-kind is-${c.kind}`}><T.icon size={12} /> {T.label}</span>; })()}
-                    {c.eyebrow}
-                </span>
-                <h1 className="db-now-title" title={c.title}>{c.title}</h1>
-                <p className="db-now-detail" title={c.detail}>{c.detail}</p>
-                <div className="db-now-actions">
-                    {c.action && (
-                        <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => onAction(c)} disabled={editing}>
-                            <ActionIcon size={16} /> {c.actionLabel}
-                        </button>
-                    )}
-                    {candidates.length > 1 && (
-                        <button type="button" className="db-else" onClick={onNext} disabled={editing} title="See the next thing that could be worth doing now">
-                            Next suggestion <span className="db-else-count">{(index % candidates.length) + 1} of {candidates.length}</span>
-                        </button>
-                    )}
+                    <div className="db-now-body" aria-live="polite">
+                        <span className="db-eyebrow">
+                            {KIND_TAG[c.kind] && (() => { const T = KIND_TAG[c.kind]; return <span className={`db-kind is-${c.kind}`}><T.icon size={12} /> {T.label}</span>; })()}
+                            {c.eyebrow}
+                        </span>
+                        <h1 className="db-now-title" title={c.title}>{c.title}</h1>
+                        <p className="db-now-detail" title={c.detail}>{c.detail}</p>
+                        <div className="db-now-actions">
+                            {c.action && (
+                                <button type="button" className="tk-btn tk-btn-primary tk-btn-lg" onClick={() => onAction(c)} disabled={editing}>
+                                    <ActionIcon size={16} /> {c.actionLabel}
+                                </button>
+                            )}
+                            {candidates.length > 1 && (
+                                <button type="button" className="db-else" onClick={onNext} disabled={editing} title="See the next thing that could be worth doing now">
+                                    Next suggestion <span className="db-else-count">{(index % candidates.length) + 1} of {candidates.length}</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
                 </div>
+                {suggestion}
             </div>
-            {children}
+            <div className="db-hero-ground">
+                {children}
+                {(capture || glance) && <div className="db-ground-row">{capture}{glance}</div>}
+            </div>
         </section>
     );
 };
 
-const hourLabel = (m) => {
-    const h = Math.floor(m / 60) % 24;
-    if (!PREFS.hour12) return String(h).padStart(2, '0');
-    return `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'a' : 'p'}`;
-};
+const hourLabel = (m) => hourLabelOf(m, PREFS.hour12); // DASH-4: shared with the sky arc
 
 export const DayStrip = ({ strip, allDay, dueToday, onFree, onOpenCalendar, onOpenTasks }) => {
     const free = freeMinutes(strip);
@@ -179,15 +178,15 @@ export const Card = ({ id, title, icon: Icon, action, summary, collapsed, onFold
             <header className={`db-card-head ${onFold && !editing && !hidden ? 'is-foldable' : ''}`} onClick={!folded && onFold && !editing && !hidden ? (e) => { if (e.target === e.currentTarget) onFold(id); } : undefined}>
                 {onFold && !editing && !hidden ? (
                     <button type="button" className="db-fold" onClick={(e) => { e.stopPropagation(); onFold(id); }} aria-expanded={!folded} aria-label={`${folded ? 'Show' : 'Hide'} details of ${title}`}>
-                        <h2><Icon size={16} /> {title}</h2>
+                        <h2><Icon size={16} /><span className="db-card-title">{title}</span></h2>
                         {folded && summary && <span className="db-summary">{summary}</span>}
                         <ChevronDown size={15} className="db-fold-chev" />
                     </button>
-                ) : <h2><Icon size={16} /> {title}</h2>}
+                ) : <h2><Icon size={16} /><span className="db-card-title">{title}</span></h2>}
                 {editing ? (
                     <div className="db-tools">
-                        <button type="button" onClick={() => onMove(id, -1)} disabled={first} aria-label={`Move ${title} up`}><ChevronUp size={15} /></button>
-                        <button type="button" onClick={() => onMove(id, 1)} disabled={last} aria-label={`Move ${title} down`}><ChevronDown size={15} /></button>
+                        <button type="button" onClick={() => onMove(id, -1)} disabled={first} aria-label={`Move ${title} earlier`} title="Move left (earlier)"><ChevronLeft size={15} /></button>
+                        <button type="button" onClick={() => onMove(id, 1)} disabled={last} aria-label={`Move ${title} later`} title="Move right (later)"><ChevronRight size={15} /></button>
                         <button type="button" onClick={() => onToggle(id)} aria-label={hidden ? `Show ${title}` : `Hide ${title}`} className={hidden ? 'is-off' : ''}>
                             {hidden ? <EyeOff size={15} /> : <Eye size={15} />}
                         </button>
@@ -225,7 +224,7 @@ export const TodayThree = ({ progress, suggestions, moreOpen = 0, doneTasks = []
                         <li key={t.id} className={`db-task ${leaving === t.id ? 'is-leaving is-done' : ''}`}>
                             <button type="button" className="tk-check" onClick={() => complete(t)} disabled={leaving === t.id} aria-label={`Mark "${t.title}" done`}><Check size={13} strokeWidth={3} /></button>
                             <span className="db-task-text">
-                                <span className="db-task-title">{t.title}</span>
+                                <span className="db-task-title" title={t.title}>{t.title}</span>
                                 {(t.estimated_minutes > 0 || t.due_at) && (
                                     <span className="db-task-meta">
                                         {t.estimated_minutes > 0 && <span>{fmtMins(t.estimated_minutes)}</span>}
@@ -239,7 +238,7 @@ export const TodayThree = ({ progress, suggestions, moreOpen = 0, doneTasks = []
                     {showDone && doneTasks.map(t => (
                         <li key={t.id} className="db-task is-done">
                             <button type="button" className="tk-check is-on" onClick={() => onReopen?.(t)} aria-label={`Undo: "${t.title}" is done. Mark it not done`} title="Mark as not done"><Check size={13} strokeWidth={3} /></button>
-                            <span className="db-task-text"><span className="db-task-title">{t.title}</span></span>
+                            <span className="db-task-text"><span className="db-task-title" title={t.title}>{t.title}</span></span>
                         </li>
                     ))}
                 </ul>
@@ -255,7 +254,7 @@ export const TodayThree = ({ progress, suggestions, moreOpen = 0, doneTasks = []
                 <div className="db-pick">
                     <p className="db-pick-lead">{open.length === 0 && done === 0 ? 'Pick up to 3 things that would make today count.' : 'Add one more?'}</p>
                     {suggestions.length === 0 ? (
-                        <p className="db-empty">No open tasks. <button type="button" className="db-link" onClick={onOpenTasks}>Add some in Tasks</button> or use quick capture below.</p>
+                        <p className="db-empty">No open tasks. <button type="button" className="db-link" onClick={onOpenTasks}>Add some in Tasks</button> or capture one in the field above.</p>
                     ) : (
                         <ul className="db-list">
                             {suggestions.map(t => (
@@ -315,7 +314,7 @@ export const HabitsToday = ({ habits, onCheck, onOpen }) => {
                                 {on ? <Check size={14} strokeWidth={3} /> : <span className="db-habit-emoji" aria-hidden="true">{h.emoji ? <Emoji e={h.emoji} /> : '•'}</span>}
                             </button>
                             <span className="db-task-text">
-                                <span className="db-task-title">{h.title}</span>
+                                <span className="db-task-title" title={h.title}>{h.title}</span>
                                 <span className={`db-task-meta ${h.stats?.missedLast && !on ? 'is-amber' : ''}`}>
                                     {on ? 'Done for today'
                                         : h.stats?.missedLast ? 'Missed last time. Don\'t miss twice.'
@@ -338,63 +337,12 @@ export const HabitsToday = ({ habits, onCheck, onOpen }) => {
 };
 
 /* ==========================================================================
-   Focus progress
-   ========================================================================== */
-
-export const FocusProgress = ({ minutes, goalHours, onSetGoal, week }) => {
-    const [editing, setEditing] = useState(false);
-    const [val, setVal] = useState(goalHours);
-    const goal = Math.max(1, goalHours * 60);
-    const p = Math.min(1, minutes / goal);
-    const R = 38;
-    const C = 2 * Math.PI * R;
-    const left = Math.max(0, goal - minutes);
-
-    return (
-        <div className="db-focus">
-            <div className="db-ring-row">
-                <svg className="db-ring" viewBox="0 0 92 92" role="img" aria-label={`${minutes} of ${Math.round(goal)} minutes focused today`}>
-                    <circle cx="46" cy="46" r={R} className="db-ring-bg" />
-                    <circle cx="46" cy="46" r={R} className="db-ring-fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - p) }} />
-                    <text x="46" y="44" className="db-ring-num">{fmtMins(minutes)}</text>
-                    <text x="46" y="60" className="db-ring-sub">of {fmtMins(goal)}</text>
-                </svg>
-                <div className="db-focus-text">
-                    <strong>{p >= 1 ? 'Daily focus goal reached' : minutes === 0 ? 'No focus yet today' : `${fmtMins(left)} to your goal`}</strong>
-                    <span>{p >= 1 ? 'Anything more is a bonus. Rest counts too.' : minutes === 0 ? 'One 25-minute session is a great start.' : 'Steady beats intense.'}</span>
-                    {editing ? (
-                        <span className="db-goal-edit">
-                            <input type="number" min="0.5" max="12" step="0.5" value={val} onChange={(e) => setVal(e.target.value)} aria-label="Daily focus goal in hours" />
-                            <span>hours</span>
-                            <button type="button" className="tk-btn tk-btn-soft" onClick={() => { const v = parseFloat(val); if (v > 0) onSetGoal(Math.min(12, v)); setEditing(false); }}>Save</button>
-                        </span>
-                    ) : (
-                        <button type="button" className="db-link" onClick={() => { setVal(goalHours); setEditing(true); }}>Change goal</button>
-                    )}
-                </div>
-            </div>
-            <div className="db-week">
-                <span className="db-week-label">Showed up {week.count} of {week.elapsed} {week.elapsed === 1 ? 'day' : 'days'} this week</span>
-                <div className="db-week-days">
-                    {week.days.map(d => (
-                        <span key={d.key} className={`db-wd ${d.showed ? 'is-on' : ''} ${d.isToday ? 'is-today' : ''} ${d.future ? 'is-future' : ''}`}
-                            title={`${d.long}: ${d.future ? 'still ahead' : d.showed ? 'you showed up' : 'a rest day'}`}>
-                            {d.label}
-                        </span>
-                    ))}
-                </div>
-            </div>
-        </div>
-    );
-};
-
-/* ==========================================================================
    Goal next steps
    ========================================================================== */
 
 export const GoalSteps = ({ goals, onDoToday, onOpen, onOpenAll, busyId }) => {
     if (goals.length === 0) {
-        return <p className="db-empty">No active goals. <button type="button" className="db-link" onClick={onOpenAll}>Set one in Goals</button> when you're ready.</p>;
+        return <p className="db-empty">No active goals yet. <button type="button" className="db-link" onClick={onOpenAll}>Plan a goal</button></p>;
     }
     return (
         <ul className="db-list db-goals">
@@ -402,13 +350,13 @@ export const GoalSteps = ({ goals, onDoToday, onOpen, onOpenAll, busyId }) => {
                 <li key={goal.id} className={`db-goal gl-c-${goal.color || 'blue'}`}>
                     <button type="button" className="db-goal-head" onClick={() => onOpen(goal)}>
                         <span className="db-goal-emoji" aria-hidden="true"><Emoji e={goal.emoji || '🎯'} /></span>
-                        <span className="db-goal-title">{goal.title}</span>
+                        <span className="db-goal-title" title={goal.title}>{goal.title}</span>
                         <span className="db-goal-pct">{Math.round(progress * 100)}%</span>
                     </button>
                     <span className="db-goal-bar"><i style={{ width: `${Math.round(progress * 100)}%` }} /></span>
                     {step ? (
                         <div className="db-goal-step">
-                            <span><em>Next:</em> {step.title}</span>
+                            <span title={step.title}><em>Next:</em> {step.title}</span>
                             {inToday
                                 ? <span className="db-tag is-ok"><Check size={12} /> In today</span>
                                 : <button type="button" className="tk-btn tk-btn-soft" onClick={() => onDoToday(goal, step)} disabled={busyId === step.id}>Do it today</button>}
@@ -424,115 +372,71 @@ export const GoalSteps = ({ goals, onDoToday, onOpen, onOpenAll, busyId }) => {
 };
 
 /* ==========================================================================
-   Wellness corner
+   Today's suggestion (DASH-4 P4): today's Wellness read as one quiet chip on the sky.
+   Replaces the Wellness card. Opens the article in the Wellness reader (same route as before).
    ========================================================================== */
 
-const ENERGY = [{ id: 'low', label: 'Low', emoji: '🪫' }, { id: 'ok', label: 'Okay', emoji: '🔋' }, { id: 'high', label: 'High', emoji: '⚡' }];
-const STRESS = [{ id: 'calm', label: 'Calm', emoji: '🌤️' }, { id: 'tense', label: 'Tense', emoji: '🌥️' }, { id: 'over', label: 'Overwhelmed', emoji: '⛈️' }];
-export const WellnessCorner = ({ checkin, onCheckin, article, onOpenArticle, onOpenWellness }) => {
-    const doneIn = checkin.energy && checkin.stress;
-    const s = doneIn ? suggestFor(checkin.energy, checkin.stress) : null;
-    const pr = s ? PRACTICES[s.id] : null;
+export const TodaySuggestion = ({ article, onOpen, disabled = false }) => {
+    if (!article) return null;
+    const meta = [article.readTime, article.category].filter(Boolean).join(' · ');
     return (
-        <div className="db-well">
-            {doneIn && pr ? (
-                <div className={`db-well-result gl-c-${pr.color}`}>
-                    <span className="db-well-emoji" aria-hidden="true"><Emoji e={pr.emoji} /></span>
-                    <span className="db-task-text">
-                        <span className="db-read-label">Try this, {pr.minutes} min</span>
-                        <strong>{pr.title}</strong>
-                        <span className="db-task-meta">{s.why}</span>
-                        <span className="db-well-links">
-                            <button type="button" className="tk-btn tk-btn-soft" onClick={() => onOpenWellness(`practice=${pr.id}`)}><Play size={13} /> Start</button>
-                            <button type="button" className="db-link is-muted" onClick={() => onCheckin({ energy: null, stress: null })}>Check in again</button>
-                        </span>
-                    </span>
-                </div>
-            ) : (
-                <div className="db-well-ask">
-                    <span className="db-sub">How are you right now?</span>
-                    <div className="db-choice" role="group" aria-label="Energy">
-                        {ENERGY.map(o => <button key={o.id} type="button" className={checkin.energy === o.id ? 'is-on' : ''} onClick={() => onCheckin({ energy: o.id })}><span aria-hidden="true"><Emoji e={o.emoji} /></span> {o.label}</button>)}
-                    </div>
-                    <div className="db-choice" role="group" aria-label="Stress">
-                        {STRESS.map(o => <button key={o.id} type="button" className={checkin.stress === o.id ? 'is-on' : ''} onClick={() => onCheckin({ stress: o.id })}><span aria-hidden="true"><Emoji e={o.emoji} /></span> {o.label}</button>)}
-                    </div>
-                </div>
-            )}
-            {article && (
-                <button type="button" className="db-read" onClick={onOpenArticle}>
-                    <span className="db-read-cover" style={{ background: `linear-gradient(135deg, ${extrasFor(article.id).colors[0]}, ${extrasFor(article.id).colors[1]})` }}>
-                        <ArticleCover id={article.id} color={extrasFor(article.id).colors[1]} />
-                    </span>
-                    <span className="db-task-text">
-                        <span className="db-read-label"><BookOpen size={12} /> Today's read</span>
-                        <span className="db-task-title">{article.title}</span>
-                        <span className="db-task-meta">{article.readTime}</span>
-                    </span>
-                </button>
-            )}
-        </div>
+        <aside className="db-tip" aria-label="For you today">
+            <BookOpen size={15} className="db-tip-icon" aria-hidden="true" />
+            <span className="db-tip-text">
+                <span className="db-tip-label">For you today</span>
+                <span className="db-tip-title" title={article.title}>{article.title}</span>
+                {meta && <span className="db-tip-meta">{meta}</span>}
+            </span>
+            <button type="button" className="db-tip-go" onClick={onOpen} disabled={disabled} aria-label={`Read "${article.title}"`}>
+                Read <ArrowRight size={13} />
+            </button>
+        </aside>
     );
 };
 
 /* ==========================================================================
-   Quick capture + recent notes
+   Quick capture in the hero (DASH-4 P5): the field on the ground band, left of the three stats.
+   Replaces the Quick capture and notes card. Same behaviour as the card's field: Task or Note,
+   a task's date and time are read from the text ("friday 3pm", parseQuickAdd), Enter adds.
+   Feedback is a toast (Dashboard.jsx: a task gets Undo); a found date shows as a small chip in the field.
    ========================================================================== */
 
-export const QuickCapture = ({ notes, onAddTask, onAddNote, onOpenNotes }) => {
+export const HeroCapture = ({ onAddTask, onAddNote, disabled = false }) => {
     const [text, setText] = useState('');
     const [kind, setKind] = useState('task');
-    const [saved, setSaved] = useState('');
+    const [busy, setBusy] = useState(false);
     const parsed = useMemo(() => (kind === 'task' && text.trim() ? parseQuickAdd(text) : null), [text, kind]);
+    const when = parsed?.hasDate ? describeParsed(parsed) : '';
 
     const submit = async (e) => {
         e.preventDefault();
         const v = text.trim();
-        if (!v) return;
-        if (kind === 'task') await onAddTask(parsed?.title ? parsed : { title: v });
-        else await onAddNote(v);
-        setText('');
-        setSaved(kind === 'task' ? 'Task added.' : 'Saved to your Notes inbox.');
-        setTimeout(() => setSaved(''), 2200);
+        if (!v || busy) return;
+        setBusy(true);
+        try {
+            if (kind === 'task') await onAddTask(parsed?.title ? parsed : { title: v });
+            else await onAddNote(v);
+            setText('');
+        } finally {
+            setBusy(false);
+        }
     };
 
     return (
-        <div className="db-capture">
-            <form onSubmit={submit} className="db-capture-form">
-                <div className="db-seg" role="radiogroup" aria-label="Capture as">
-                    <button type="button" role="radio" aria-checked={kind === 'task'} className={kind === 'task' ? 'is-on' : ''} onClick={() => setKind('task')}>Task</button>
-                    <button type="button" role="radio" aria-checked={kind === 'note'} className={kind === 'note' ? 'is-on' : ''} onClick={() => setKind('note')}>Note</button>
-                </div>
-                <input
-                    className="db-capture-input" value={text} onChange={(e) => setText(e.target.value)}
-                    placeholder={kind === 'task' ? 'Call the bank tomorrow 10am' : 'An idea, before it slips away'}
-                    aria-label={kind === 'task' ? 'New task' : 'New note'}
-                />
-                <button type="submit" className="db-icon-btn is-solid" disabled={!text.trim()} aria-label="Add"><Plus size={16} /></button>
-            </form>
-            <p className="db-capture-hint" aria-live="polite">
-                {saved || (parsed ? (parsed.hasDate ? describeParsed(parsed) : 'No date: it goes to your task list.') : 'Press Enter to save. Dates like "friday 3pm" are understood.')}
-            </p>
-            <div className="db-notes-head">
-                <span className="db-sub">Recent notes</span>
-                <button type="button" className="db-link" onClick={onOpenNotes}>All notes <ArrowRight size={13} /></button>
+        <form onSubmit={submit} className="db-capture" aria-label="Quick capture">
+            <div className="db-seg" role="radiogroup" aria-label="Capture as">
+                <button type="button" role="radio" aria-checked={kind === 'task'} className={kind === 'task' ? 'is-on' : ''} onClick={() => setKind('task')} disabled={disabled}>Task</button>
+                <button type="button" role="radio" aria-checked={kind === 'note'} className={kind === 'note' ? 'is-on' : ''} onClick={() => setKind('note')} disabled={disabled}>Note</button>
             </div>
-            {notes.length === 0 ? <p className="db-empty">Nothing yet. Notes you write show up here.</p> : (
-                <ul className="db-list">
-                    {notes.map(n => (
-                        <li key={n.id}>
-                            <button type="button" className="db-note" onClick={() => onOpenNotes(n)}>
-                                <StickyNote size={14} />
-                                <span className="db-task-text">
-                                    <span className="db-task-title">{n.title || plainText(n.content, 40) || 'Untitled'}</span>
-                                    {n.title && plainText(n.content) && <span className="db-task-meta">{plainText(n.content)}</span>}
-                                </span>
-                            </button>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </div>
+            <input
+                className="db-capture-input" value={text} onChange={(e) => setText(e.target.value)} disabled={disabled}
+                placeholder={kind === 'task' ? 'Capture a task, try "friday 3pm"' : 'Capture a note'}
+                aria-label={kind === 'task' ? 'Capture a task' : 'Capture a note'}
+                title={kind === 'task' ? 'Enter adds it. A date or time in the text plans it.' : 'Enter saves it to your Notes inbox.'}
+            />
+            {when && <span className="db-capture-when" title={when}><CalendarDays size={12} /> {when}</span>}
+            <button type="submit" className="db-capture-add" disabled={disabled || busy || !text.trim()} aria-label={kind === 'task' ? 'Add task' : 'Save note'}><Plus size={16} /></button>
+        </form>
     );
 };
 

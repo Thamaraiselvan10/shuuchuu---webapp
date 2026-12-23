@@ -103,7 +103,7 @@ const Arrival = () => {
         });
         if (!show) { if (!force) touchActive(); return; }
 
-        const phase = dayPhase({ now: t, workEnd: L.settings.calendar?.workEnd });
+        const phase = dayPhase({ now: t, workEnd: L.settings.calendar?.workEnd, workStart: L.settings.calendar?.workStart });
         const prog = getFocusProgress({ tasks: L.tasks, completions: L.completions, now: t });
         const mode = chooseMode({
             now: t, phase, lastActiveDay: latestActiveDay(), openCount: prog.open.length, doneCount: prog.done,

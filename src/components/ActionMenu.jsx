@@ -7,7 +7,7 @@ import './actionMenu.css';
  * Shared action menu (UI-2). Brief: docs/phase-one/briefs/menus.md
  *
  * Two ways to use it:
- *   <ActionMenu items label />                      its own "..." button (uncontrolled)
+ *   <ActionMenu items label />                      its own "..." button (uncontrolled; optional triggerTitle, disabled)
  *   <ActionMenu items anchor={{ x, y }} onClose />  open at a point (right-click)
  *   <ActionMenu items anchor={{ rect }} onClose />  open beside a rect (a "..." button elsewhere)
  *
@@ -41,6 +41,8 @@ const ActionMenu = ({
     caption,
     triggerClassName = 'tk-icon-btn',
     triggerIcon,
+    triggerTitle,
+    disabled = false,
     align = 'right',
 }) => {
     const controlled = Boolean(anchor);
@@ -254,6 +256,8 @@ const ActionMenu = ({
                 type="button"
                 className={triggerClassName}
                 aria-label={label}
+                title={triggerTitle}
+                disabled={disabled}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={(e) => {

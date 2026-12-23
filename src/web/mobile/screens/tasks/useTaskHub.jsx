@@ -1,5 +1,5 @@
 // WEB-ONLY. Everything the Tasks page does besides drawing windows: categories, task actions, new-task flow, menus.
-// MIRRORS src/pages/Tasks.jsx @ 3ddd965
+// MIRRORS src/pages/Tasks.jsx @ ffb0d06
 // Same services, same storage keys (task_categories_v2, task_categories_hidden_v1, task_default_categories_pruned,
 // tasks_nudges_dismissed, tasks_carryover_dismissed_day, tasks_done_today_open): a phone and a desktop share their data.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -449,9 +449,10 @@ export function useFocusPane(hub) {
 
     const focusProgress = useMemo(() => getFocusProgress({ tasks, completions, now }), [tasks, completions, now]);
     const workEnd = useSettings().settings.calendar?.workEnd; // TASK-23: time left today ends at the working hours end
+    const workStart = useSettings().settings.calendar?.workStart; // TASK-24: an end before the start runs past midnight
     const nudges = useMemo(
-        () => buildNudges({ focusTasks: focusProgress.open, now, dismissedIds: dismissedNudges, dayEnd: workEnd }).slice(0, MAX_VISIBLE_NUDGES),
-        [focusProgress.open, now, dismissedNudges, workEnd],
+        () => buildNudges({ focusTasks: focusProgress.open, now, dismissedIds: dismissedNudges, dayEnd: workEnd, dayStart: workStart }).slice(0, MAX_VISIBLE_NUDGES),
+        [focusProgress.open, now, dismissedNudges, workEnd, workStart],
     );
     const carryOverAll = useMemo(() => getCarryOverCandidates(tasks, now), [tasks, now]);
     const carryOver = carryDismissedDay === today ? [] : carryOverAll;

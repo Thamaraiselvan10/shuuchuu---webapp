@@ -44,7 +44,7 @@ const FocusPicker = ({ isOpen, onClose, tasks, categories, carryOverIds, openFoc
 
     const selectedTasks = available.filter((t) => selected.includes(t.id));
     const selectedMinutes = selectedTasks.reduce((s, t) => s + (Number(t.estimated_minutes) || 0), 0);
-    const loadMessage = pickerLoadMessage({ openFocusCount, selectedTasks, now, dayEnd: settings.calendar?.workEnd });
+    const loadMessage = pickerLoadMessage({ openFocusCount, selectedTasks, now, dayEnd: settings.calendar?.workEnd, dayStart: settings.calendar?.workStart });
 
     const toggle = (id) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 

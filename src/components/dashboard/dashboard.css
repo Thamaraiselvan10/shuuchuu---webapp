@@ -1,14 +1,15 @@
 /* ===================================================================
    Dashboard = Today (DASH-1). Prefix: db-.
-   Brief: docs/phase-one/briefs/dashboard.md
-   One bold element: the Now card, whose light follows the time of day
-   (dawn, daylight, dusk) and whose sun moves along your working hours.
-   Everything below it stays calm: quiet cards, one accent for state.
+   Briefs: docs/phase-one/briefs/dashboard.md, docs/phase-one/briefs/dashboard-living-sky.md (DASH-4)
+   One bold element: the hero (DASH-4 Living sky), a code-drawn sky whose colours follow the clock
+   (dawn, day, dusk, night) and whose sun or moon moves along your working hours, with the Now card
+   and today's Wellness read ("For you today") on it, and on its ground band the day timeline, then one
+   row: the quick capture field (left) and "Today at a glance" (three quiet stats, right; the focus one
+   holds the week). Then three cards, flat and minimal (What matters today, Habits due today, Goal next
+   steps) in one row. One accent for state.
    ========================================================================== */
 
 .db-page {
-    --db-dawn: #f2a65e;
-    --db-dusk: #6a5acd;
     --db-line: var(--gl-line, rgba(255, 255, 255, 0.08));
     --db-line-strong: var(--gl-line-strong, rgba(255, 255, 255, 0.14));
     --db-ink-soft: var(--text-muted);
@@ -24,63 +25,136 @@
     max-width: 1560px; /* DASH-3: wide, with breathing room at the sides */
     margin: 0 auto;
     /* DASH-3: the shell already pads 20px, so 32px to 56px in total at the sides */
-    padding: clamp(4px, 1.5vh, 12px) clamp(12px, 2.4vw, 36px) 48px;
+    /* DASH-4 P4: no top padding: the hero starts right under the shell's own 20 px (Customize lives in the hero). */
+    padding: 0 clamp(12px, 2.4vw, 36px) 48px;
     display: flex;
     flex-direction: column;
     gap: var(--db-gap);
     color: var(--text-color);
 }
 
-/* ---------- Now card ---------- */
+/* ---------- Now card = the hero (DASH-4: Living sky) ----------
+   The sky area holds the scene (SkyScene.jsx, inset 0 inside .db-hero-sky) and the copy;
+   the ground band below holds the day timeline. Colours: the palette blocks at the end of this file. */
 
 .db-now {
-    --db-sky: rgba(var(--primary-rgb), 0.22);
-    --db-sky-2: rgba(var(--primary-rgb), 0.05);
     position: relative;
     overflow: hidden;
     border-radius: 26px;
     border: 1px solid var(--db-line-strong);
-    background:
-        radial-gradient(120% 140% at 100% 0%, var(--db-sky) 0%, var(--db-sky-2) 45%, transparent 70%),
-        var(--card-bg);
+    background: var(--db-ground, var(--card-bg));
     box-shadow: var(--db-shadow);
-    padding: var(--db-pad-hero) var(--db-pad-hero-x) 0;
-    /* DASH-1: same frame at every moment: header / body / strip rows */
     display: grid;
-    grid-template-rows: minmax(76px, auto) 186px auto;
+    grid-template-rows: auto auto;
+    /* Land height and the clearance the copy keeps above the hills on its side (see .db-land). */
+    --db-land-h: clamp(112px, 11vw, 150px);
 }
-.db-now.is-morning { --db-sky: color-mix(in srgb, var(--db-dawn) 30%, transparent); --db-sky-2: rgba(var(--primary-rgb), 0.07); }
-.db-now.is-evening { --db-sky: color-mix(in srgb, var(--db-dusk) 34%, transparent); --db-sky-2: color-mix(in srgb, var(--db-dusk) 8%, transparent); }
+.db-hero {
+    --db-ground: color-mix(in srgb, var(--card-bg) 88%, var(--db-hill-near));
+}
+[data-theme='light'] .db-hero { --db-ground: color-mix(in srgb, var(--card-bg) 92%, var(--db-hill-near)); }
 
-.db-now-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.db-hello { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.db-hello-line { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--text-color); }
-.db-hello-line svg { color: var(--primary-color); }
-.db-now.is-morning .db-hello-line svg { color: var(--db-dawn); }
-.db-now.is-evening .db-hello-line svg { color: color-mix(in srgb, var(--db-dusk) 70%, #fff); }
+.db-hero-sky {
+    position: relative;
+    z-index: 1;
+    /* DASH-4 P4: was clamp(300px, 26vw, 360px), which left empty sky under the button at 1440;
+       the copy's own clearance above the hills (padding-bottom below) sets the height now. */
+    min-height: clamp(232px, 18vw, 280px);
+    padding: var(--db-pad-hero) var(--db-pad-hero-x) 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+/* The copy keeps clear of the hills: on its side they rise at most 40% of the land height. */
+.db-hero-copy {
+    position: relative;
+    z-index: 1;
+    max-width: min(640px, 58%);
+    min-width: 0;
+    padding-bottom: calc(var(--db-land-h) * 0.34 + 8px); /* DASH-4 P4: tighter, still clear of the low hills on this side */
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    animation: db-hero-in 220ms ease-out both;
+}
+@keyframes db-hero-in { from { opacity: 0; transform: translateY(6px); } }
+
+.db-hello { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.db-hello-line { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: var(--db-ink); text-shadow: 0 1px 2px var(--db-scrim); }
+.db-hello-line svg { color: var(--db-sun); flex-shrink: 0; }
+.db-hero.is-evening .db-hello-line svg { color: var(--db-ink); }
 .db-date { font-size: 13px; color: var(--db-ink-soft); }
-.db-mission { margin: 6px 0 0; max-width: 640px; font-size: 13.5px; line-height: 20px; color: var(--db-ink-soft); overflow-wrap: anywhere; } /* DASH-2: wraps, never cut off */
-.db-mission::before { content: 'Your why: '; font-weight: 700; color: var(--text-color); }
+/* DASH-4 P4: "Your why" is a frosted card on the sky: a small label, the words in heading type, a thin accent
+   bar (the only accent, decorative). Second to the Now title and button; wraps in full, never cut off (DASH-2). */
+.db-why {
+    position: relative;
+    align-self: flex-start;
+    max-width: min(100%, 600px);
+    box-sizing: border-box;
+    margin: 8px 0 0;
+    padding: 8px 16px 9px 18px;
+    border-radius: 14px;
+    background: var(--db-chip);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--db-ink) 12%, transparent);
+    animation: db-why-in 280ms 80ms ease-out both;
+}
+.db-why::before { content: ''; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary-color); }
+.db-why-label { display: block; margin-bottom: 2px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--db-ink); }
+.db-mission { margin: 0; font-family: var(--font-heading); font-size: 16.5px; line-height: 24px; font-weight: 500; letter-spacing: -0.005em; color: var(--db-ink); overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-line; } /* DASH-4 P4: keeps the line breaks typed in Profile */
+@keyframes db-why-in { from { opacity: 0; transform: translateY(4px); } }
 
-.db-sunpath { width: 200px; height: 76px; flex-shrink: 0; margin-top: -4px; overflow: visible; }
-.db-sun-track { fill: none; stroke: var(--db-line-strong); stroke-width: 1.5; stroke-dasharray: 3 5; }
-.db-sun-done { fill: none; stroke: var(--primary-color); stroke-width: 2; stroke-linecap: round; opacity: 0.55; }
-.db-now.is-morning .db-sun-done { stroke: var(--db-dawn); }
-.db-now.is-evening .db-sun-done { stroke: color-mix(in srgb, var(--db-dusk) 75%, #fff); }
-.db-sun-horizon { stroke: var(--db-line-strong); stroke-width: 1; }
-.db-sun { fill: var(--primary-color); }
-.db-now.is-morning .db-sun { fill: var(--db-dawn); }
-.db-sun-glow { fill: var(--primary-color); opacity: 0.18; }
-.db-now.is-morning .db-sun-glow { fill: var(--db-dawn); }
-.db-moon { fill: #e9e6ff; }
-.db-moon-cut { fill: var(--card-bg); }
+/* DASH-4 P4: today's Wellness read ("For you today", TodaySuggestion) as one frosted chip on the sky, like
+   "Your why": lower right, above the hills, away from the copy. Quieter than the Now title and button
+   (small type, a ghost Read link). Under 900 px it joins the flow under the Now actions (full width);
+   under 560 px only the title and Read. */
+.db-tip {
+    position: absolute; z-index: 1;
+    right: var(--db-pad-hero-x);
+    bottom: calc(var(--db-land-h) * 0.78 + 10px);
+    width: min(300px, 32%);
+    box-sizing: border-box;
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px 9px 12px;
+    border-radius: 14px;
+    /* The chip twice: it sits low on the sky, where dawn and dusk are brightest; this keeps every line at
+       4.5:1 or better on all eight sky blocks (dark dawn/day/dusk about 7:1). */
+    background: linear-gradient(var(--db-chip), var(--db-chip)), var(--db-chip);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--db-ink) 12%, transparent);
+    color: var(--db-ink);
+    animation: db-why-in 280ms 120ms ease-out both;
+}
+.db-tip-icon { flex-shrink: 0; color: var(--db-ink); }
+.db-tip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.db-tip-label { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--db-ink); }
+.db-tip-title { font-size: 13.5px; font-weight: 700; line-height: 1.3; color: var(--db-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-tip-meta { font-size: 12px; color: var(--db-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-tip-go {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
+    height: 28px; padding: 0 10px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--db-ink) 28%, transparent);
+    background: transparent; color: var(--db-ink); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+.db-tip-go:hover:not(:disabled) { background: color-mix(in srgb, var(--db-ink) 12%, transparent); border-color: color-mix(in srgb, var(--db-ink) 45%, transparent); }
+.db-tip-go:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 900px) {
+    .db-hero-sky.has-tip .db-hero-copy { padding-bottom: 10px; }
+    .db-tip { position: relative; right: auto; bottom: auto; width: auto; align-self: stretch; margin: 0 0 calc(var(--db-land-h) * 0.6 + 6px); }
+}
+@media (max-width: 560px) {
+    .db-tip { margin-bottom: calc(var(--db-land-h) * 0.82 + 8px); padding: 7px 8px 7px 12px; }
+    .db-tip-label, .db-tip-meta, .db-tip-icon { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .db-tip { animation: none; } }
 
-.db-now-body { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 8px 0; max-width: 760px; overflow: hidden; }
-.db-eyebrow { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; color: var(--primary-color); }
-.db-now.is-morning .db-eyebrow { color: color-mix(in srgb, var(--db-dawn) 85%, var(--text-color)); }
-.db-now.is-evening .db-eyebrow { color: color-mix(in srgb, var(--db-dusk) 60%, var(--text-color)); }
+.db-now-body { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 4px 0; max-width: 760px; overflow: hidden; }
+.db-hero-sky .db-eyebrow { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; color: var(--db-ink); }
 .db-now-title {
-    margin: 6px 0 8px;
+    margin: 4px 0 4px;
     font-family: var(--font-heading);
     font-size: clamp(24px, 2.6vw, 32px);
     line-height: 38px;
@@ -89,25 +163,43 @@
     text-overflow: ellipsis;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--text-color);
+    color: var(--db-ink);
+    text-shadow: 0 1px 2px var(--db-scrim);
 }
-.db-now-detail { margin: 0 0 14px; max-width: 560px; height: 46px; font-size: 14.5px; line-height: 23px; color: var(--db-ink-soft); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.db-now-actions { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; height: 44px; }
-.db-else { display: inline-flex; align-items: center; gap: 8px; padding: 6px 4px; border: none; background: none; color: var(--text-color); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; opacity: 0.8; }
+.db-now-detail { margin: 0 0 12px; max-width: 560px; min-height: 23px; max-height: 46px; /* DASH-4 P4: one line takes one line (no empty second line) */ font-size: 14.5px; line-height: 23px; color: var(--db-ink-soft); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.db-now-actions { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; height: 44px; min-width: 0; }
+.db-else { display: inline-flex; align-items: center; gap: 8px; padding: 6px 4px; border: none; background: none; color: var(--db-ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; opacity: 0.85; white-space: nowrap; }
 .db-else:hover:not(:disabled) { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 .db-else:disabled { opacity: 0.4; cursor: default; }
 .db-else-count { font-size: 12px; font-weight: 600; color: var(--db-ink-soft); }
-.db-now.is-evening .tk-btn-primary { background: color-mix(in srgb, var(--db-dusk) 85%, var(--primary-color)); box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--db-dusk) 80%, transparent); }
+/* The primary button keeps the accent fill; a thin ink edge keeps it readable on every sky and accent. */
+.db-hero .tk-btn-primary { flex-shrink: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--db-ink) 18%, transparent), 0 6px 18px -8px rgba(0, 0, 0, 0.35); }
 
-/* DASH-2: type tag, so every suggestion says what it is */
+/* DASH-2: type tag, so every suggestion says what it is. DASH-4: on the sky it is a soft chip in ink. */
 .db-kind { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: rgba(var(--primary-rgb), 0.14); color: var(--primary-color); }
-.db-kind.is-habit { background: color-mix(in srgb, #3ecf8e 16%, transparent); color: color-mix(in srgb, #3ecf8e 70%, var(--text-color)); }
-.db-kind.is-event { background: color-mix(in srgb, #8b72e8 18%, transparent); color: color-mix(in srgb, #8b72e8 70%, var(--text-color)); }
-.db-kind.is-timer, .db-kind.is-close, .db-kind.is-closed { background: var(--tk-track, rgba(255, 255, 255, 0.07)); color: var(--text-color); }
+.db-hero-sky .db-kind { background: var(--db-chip); color: var(--db-ink); }
+.db-hero-sky .db-kind svg { color: var(--primary-color); }
+
+/* Focus rings: ink on the sky (the accent can vanish on it), accent on the ground band. */
+.db-hero-sky :focus-visible,
+.db-hero-sky .tk-btn:focus-visible,
+.db-hero-sky .db-else:focus-visible { outline: 2px solid var(--db-ink); outline-offset: 2px; }
+
+/* The ground band: the day timeline, in the page's own text colours. Empty, it is a thin strip of ground. */
+.db-hero-ground {
+    position: relative;
+    z-index: 1;
+    min-height: 18px;
+    background: var(--db-ground);
+    --db-ink-soft: var(--text-muted);
+    color: var(--text-color);
+}
+/* Light theme: the tinted ground takes the muted grey under 4.5:1, so it leans a little toward the text colour. */
+[data-theme='light'] .db-hero-ground { --db-ink-soft: color-mix(in srgb, var(--text-muted) 80%, var(--text-color)); }
 
 /* ---------- Day strip ---------- */
 
-.db-strip { margin: 0 calc(-1 * var(--db-pad-hero-x)); padding: 16px var(--db-pad-hero-x) 20px; border-top: 1px solid var(--db-line); background: color-mix(in srgb, var(--card-bg) 70%, transparent); }
+.db-strip { padding: 8px var(--db-pad-hero-x) 20px; } /* DASH-4: sits on the hero's ground band, no border or background of its own */
 .db-strip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 24px; }
 .db-strip-cap { font-size: 13px; font-weight: 600; color: var(--text-color); }
 .db-track { position: relative; height: 34px; border-radius: 10px; overflow: visible; background: var(--tk-track, rgba(255, 255, 255, 0.06)); }
@@ -162,18 +254,137 @@
 .db-legend .is-session { height: 8px; background: color-mix(in srgb, var(--tk-success, #3ecf8e) 40%, transparent); }
 .db-legend .is-free { border: 1.5px dashed rgba(var(--primary-rgb), 0.6); box-sizing: border-box; }
 
+/* ---------- Today at a glance (DASH-4, TodayGlance.jsx) ----------
+   DASH-4 P4 "Ground strip": three signposts on the hero's ground band, under the timeline (focus with
+   this week's focus days and the goal pencil, tasks, habits). No boxes,
+   borders or shadows; a soft pill on hover, the accent ring on keyboard focus. Text uses the ground
+   band's colours (--text-color, --db-ink-soft = the band's muted grey). */
+
+/* DASH-4 P5: one row under the timeline: the capture field on the left, the stats cluster on the right,
+   on one vertical centre. When both do not fit (ground band under 980 px) they stack: the field full
+   width, the stats below it. */
+.db-hero-ground { container-type: inline-size; }
+.db-ground-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 32px;
+    padding: 12px var(--db-pad-hero-x) 14px;
+}
+/* Under the timeline: a hairline, like the edge of a path, then the row. */
+.db-strip + .db-ground-row { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent); margin-top: -4px; }
+.db-glance {
+    /* One compact cluster, right-aligned: content-sized stats, a fixed gap and a thin divider
+       between them (no three columns floating across a wide band). */
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 4px 36px;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0 -10px 0 0; /* the stats' own 10 px padding: their text lines up with the band's edge */
+}
+@container (max-width: 979px) {
+    .db-ground-row { flex-direction: column; align-items: stretch; }
+    .db-ground-row .db-capture { flex: 0 0 auto; max-width: none; }
+    .db-glance { justify-content: flex-start; margin: 0 -10px; }
+}
+.db-glance > * { position: relative; flex: 0 1 auto; min-width: 0; max-width: 340px; }
+.db-glance > * + *::before {
+    content: ''; position: absolute; left: -18px; top: 20%; bottom: 20%; width: 1px;
+    background: var(--db-line-strong);
+}
+.db-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, transform 120ms ease;
+}
+.db-stat:hover { background: color-mix(in srgb, var(--text-color) 5%, var(--db-ground, var(--card-bg))); }
+.db-stat:active { transform: translateY(1px); }
+.db-stat:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.db-stat-vis { position: relative; flex-shrink: 0; min-width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
+.db-stat-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.db-stat-value { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-heading); font-size: 19px; font-weight: 700; line-height: 1.2; color: var(--text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-stat-label { font-size: 12.5px; line-height: 1.35; color: var(--db-ink-soft); text-wrap: balance; }
+.db-stat-tick { flex-shrink: 0; color: var(--primary-color); }
+
+/* The focus stat: the stat button and, beside it (never inside), the small goal pencil. */
+.db-stat-wrap { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.db-stat-wrap > .db-stat { flex: 0 1 auto; min-width: 0; }
+.db-stat-goal {
+    flex-shrink: 0;
+    width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); cursor: pointer;
+    opacity: 0; transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.db-stat-wrap:hover .db-stat-goal, .db-stat-goal:focus-visible, .db-stat-goal[aria-expanded='true'] { opacity: 1; }
+.db-stat-goal:hover:not(:disabled) { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 8%, transparent); }
+.db-stat-goal:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.db-stat-goal:disabled { cursor: default; opacity: 0 !important; }
+@media (hover: none), (max-width: 900px) { .db-stat-goal { opacity: 1; } }
+/* This week's focus days, under the focus label: lit = focused, ring = today, faint = still ahead. */
+.db-wkd { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; }
+.db-wkd-dot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--db-ink-soft) 40%, transparent); animation: db-stat-pop 320ms ease-out backwards; animation-delay: calc(var(--i) * 40ms + 100ms); }
+.db-wkd-dot.is-on { background: var(--primary-color); }
+.db-wkd-dot.is-future { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--db-ink-soft) 55%, transparent); }
+.db-wkd-dot.is-today { box-shadow: 0 0 0 1.5px var(--card-bg), 0 0 0 3px var(--primary-color); }
+
+/* The glyphs: one 32 px line-art set, 1.6 px round strokes in the band's soft ink, accent only for progress. */
+.db-mark { display: block; width: 30px; height: 30px; overflow: visible; }
+.db-mark .db-line { fill: none; stroke: var(--db-ink-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.db-mark .db-line.is-faint { stroke-opacity: 0.45; }
+.db-mark .db-line.is-dashed { stroke-dasharray: 0.1 3.2; stroke-width: 1.4; }
+.db-sand.is-low { fill: var(--primary-color); transform-box: fill-box; transform-origin: 50% 100%; animation: db-stat-grow 700ms 120ms ease-out backwards; }
+.db-sand.is-top { fill: var(--db-ink-soft); fill-opacity: 0.3; }
+.db-stone { fill: none; stroke: var(--db-ink-soft); stroke-width: 1.6; animation: db-stat-pop 360ms ease-out backwards; animation-delay: calc(var(--i) * 70ms + 100ms); transform-box: fill-box; transform-origin: center; }
+.db-stone.is-on { fill: var(--primary-color); stroke: var(--primary-color); }
+.db-seed { fill: var(--db-ink-soft); }
+.db-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: db-stat-grow 600ms 120ms ease-out backwards; }
+.db-stem { fill: none; stroke: var(--primary-color); stroke-width: 1.6; stroke-linecap: round; }
+.db-leaf { fill: rgba(var(--primary-rgb), 0.3); stroke: var(--primary-color); stroke-width: 1.5; stroke-linejoin: round; }
+.db-bud { fill: var(--primary-color); }
+
+@keyframes db-stat-pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes db-stat-grow { from { opacity: 0.2; transform: scaleY(0.4); } }
+/* Fills play once on mount; never during a focus session (still) or with reduced motion. */
+.db-glance.is-still .db-stat * { animation: none !important; }
+
 /* ---------- Customize bar ---------- */
 
 .db-bar { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; height: 32px; min-height: 32px; margin: calc(-0.5 * var(--db-gap)) 0; }
 .db-bar .db-sub { margin: 0 auto 0 0; }
+/* DASH-4 P3: while customizing the bar holds presets and two toggles; it wraps onto more rows in small windows. */
+.db-bar.is-editing { height: auto; margin: 0; row-gap: 8px; }
 .db-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .db-toggle input { accent-color: var(--primary-color); width: 15px; height: 15px; }
 
 /* ---------- Cards ---------- */
 
-/* DASH-3: Now card left, the cards that matter most beside it, the rest below */
-.db-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr); /* about 67 / 33: the timeline card gets the room */ gap: var(--db-gap); align-items: start; }
-.db-col { display: flex; flex-direction: column; gap: var(--db-gap); min-width: 0; }
+/* DASH-4 P5: the three cards (What matters today, Habits due today, Goal next steps) in one grid in the
+   saved order. Columns follow the width of the card area (container query), never the window: 3 across
+   from 1000 px (a window of about 1160 px with the rail), 2 + 1 with the third spanning the full width from
+   740 px (about 900 px), one column below. No lone narrow card. Bottoms line up per row. */
+.db-cards { container-type: inline-size; min-width: 0; }
+.db-cols.is-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--db-gap); align-items: stretch; }
+@container (min-width: 740px) {
+    .db-cols.is-grid:not(.is-n1) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .db-cols.is-grid.is-n3 > :last-child { grid-column: 1 / -1; }
+}
+@container (min-width: 1000px) {
+    .db-cols.is-grid.is-n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .db-cols.is-grid.is-n3 > :last-child { grid-column: auto; }
+}
 .db-more { align-self: flex-start; margin: 2px 0 0; }
 .db-card {
     display: flex;
@@ -184,13 +395,21 @@
     border-radius: 20px;
     border: 1px solid var(--db-line);
     background: var(--card-bg);
-    box-shadow: var(--db-shadow);
+    box-shadow: none; /* DASH-4 P4 minimal: flat, a thin line only (the hero is the one bold element) */
 }
 .db-card.is-editing { border-style: dashed; border-color: var(--db-line-strong); }
 .db-card.is-hidden { opacity: 0.55; }
 .db-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.db-card-head h2 { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-heading); font-size: 16px; font-weight: 700; color: var(--text-color); }
-.db-card-head h2 svg { color: var(--primary-color); }
+.db-card-head h2 { flex-shrink: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-heading); font-size: 15.5px; font-weight: 700; color: var(--text-color); }
+/* A narrow card (content under 300 px): the section pill shrinks to its arrow (the name stays for screen
+   readers and in the tooltip), so the heading keeps its full words. */
+.db-cols.is-grid > .db-card { container-type: inline-size; }
+@container (max-width: 300px) {
+    .db-card-head .db-go { padding: 0 8px; }
+    .db-card-head .db-go-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.db-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a quarter-width card never wraps its heading */
+.db-card-head h2 svg { flex-shrink: 0; color: var(--db-ink-soft); } /* DASH-4 P4: a small muted icon (no tile) */
 /* DASH-2: fold a card to its one-line summary */
 .db-fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 6px; margin: -4px -6px; border: none; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .db-fold:hover { background: var(--tk-hover); }
@@ -199,6 +418,9 @@
 .db-fold-chev { margin-left: auto; flex-shrink: 0; color: var(--db-ink-soft); transition: transform 0.18s ease; }
 .db-fold[aria-expanded='true'] .db-fold-chev { transform: rotate(180deg); }
 .db-card.is-folded { gap: 0; cursor: pointer; }
+/* DASH-4 P5: a folded card is only as tall as its header (its one-line summary), never stretched into an empty
+   box beside an open card; open cards in the row still line up at the bottom. */
+.db-cols.is-grid > .db-card.is-folded { align-self: start; }
 .db-card.is-folded:hover { border-color: var(--db-line-strong); }
 .db-card-head.is-foldable { cursor: pointer; }
 /* Small buttons that take you to a section: a quiet pill with an arrow so they read as buttons */
@@ -283,28 +505,6 @@
 .db-habit-emoji { font-size: 17px; line-height: 1; }
 .db-streak { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--tk-amber, #f0b44c); }
 
-/* Focus progress */
-.db-focus { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); align-items: center; gap: 12px 28px; }
-.db-ring-row { display: flex; align-items: center; gap: 14px; }
-.db-ring { width: 80px; height: 80px; flex-shrink: 0; transform: rotate(-90deg); }
-.db-ring text { transform: rotate(90deg); transform-origin: 46px 46px; text-anchor: middle; }
-.db-ring-bg { fill: none; stroke: var(--tk-track, rgba(255, 255, 255, 0.08)); stroke-width: 8; }
-.db-ring-fg { fill: none; stroke: var(--primary-color); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.6s var(--tk-ease); }
-.db-ring-num { font-family: var(--font-heading); font-size: 16px; font-weight: 700; fill: var(--text-color); }
-.db-ring-sub { font-size: 10px; font-weight: 600; fill: var(--text-muted); }
-.db-focus-text { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
-.db-focus-text strong { font-size: 15px; }
-.db-focus-text > span { font-size: 13px; line-height: 1.5; color: var(--db-ink-soft); }
-.db-focus-text .db-link { margin-top: 4px; }
-.db-goal-edit { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--db-ink-soft); }
-.db-goal-edit input { width: 64px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--db-line-strong); background: transparent; color: var(--text-color); font: inherit; }
-.db-week { display: flex; flex-direction: column; gap: 8px; }
-.db-week-label { font-size: 13px; font-weight: 600; }
-.db-week-days { display: flex; gap: 6px; }
-.db-wd { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 11.5px; font-weight: 700; color: var(--db-ink-soft); background: var(--tk-track, rgba(255, 255, 255, 0.06)); }
-.db-wd.is-on { background: rgba(var(--primary-rgb), 0.2); color: var(--primary-color); }
-.db-wd.is-today { box-shadow: 0 0 0 2px var(--primary-color); }
-.db-wd.is-future { background: transparent; border: 1px dashed var(--db-line-strong); }
 
 /* Goals */
 .db-goals { gap: 14px; }
@@ -324,43 +524,46 @@
 .db-tag.is-ok { color: var(--tk-success, #3ecf8e); }
 .db-quiet { margin: 0; font-size: 12.5px; color: var(--warn, #ef7b72); }
 
-/* Wellness */
-.db-well { display: flex; flex-direction: column; gap: 14px; }
-.db-well-ask { display: flex; flex-direction: column; gap: 8px; }
-.db-choice { display: flex; flex-wrap: wrap; gap: 6px; }
-.db-choice button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--db-line-strong); background: transparent; color: var(--text-color); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.db-choice button:hover { border-color: var(--primary-color); }
-.db-choice button.is-on { background: rgba(var(--primary-rgb), 0.14); border-color: var(--primary-color); color: var(--primary-color); }
-.db-well-result { display: flex; gap: 12px; padding: 12px; border-radius: 14px; background: var(--gl-c-soft); }
-.db-well-emoji { width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--card-bg); font-size: 20px; }
-.db-well-result strong { font-size: 14.5px; }
-.db-well-links { display: inline-flex; align-items: center; gap: 14px; margin-top: 6px; }
-.db-well-links .tk-btn { height: 28px; }
-.db-read-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--db-ink-soft); }
-.db-read { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; margin: 0 -8px; border: none; border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; box-sizing: content-box; }
-.db-read:hover { background: var(--tk-hover); }
-.db-read-cover { position: relative; width: 96px; height: 60px; flex-shrink: 0; border-radius: 10px; overflow: hidden; }
 
-/* Capture */
-.db-capture { display: flex; flex-direction: column; gap: 8px; }
-.db-capture-form { display: flex; align-items: center; gap: 8px; padding: 5px; border-radius: 14px; border: 1px solid var(--db-line-strong); background: var(--tk-hover); }
-.db-capture-form:focus-within { border-color: var(--primary-color); }
-.db-capture-input { flex: 1; min-width: 0; height: 32px; border: none; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; outline: none; }
+/* Quick capture in the hero (DASH-4 P5, HeroCapture): one minimal 40 px field on the ground band, left of
+   the stats. A soft fill a step off the ground, a thin line, 12 px corners; the Task / Note switch inside on
+   the left, a found date as a small chip, a round add button on the right. The accent only on focus. */
+.db-capture {
+    --db-ground-mixed: color-mix(in srgb, var(--text-color) 5%, var(--db-ground, var(--card-bg)));
+    flex: 1 1 280px;
+    min-width: min(280px, 100%);
+    max-width: 520px;
+    box-sizing: border-box;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 4px 0 5px;
+    border-radius: 12px;
+    border: 1px solid var(--db-line-strong);
+    background: var(--db-ground-mixed);
+    transition: border-color 140ms ease;
+}
+.db-capture:focus-within { border-color: var(--primary-color); }
+.db-capture:has(.db-capture-input:disabled) { opacity: 0.55; } /* while customizing */
+.db-capture-input { flex: 1; min-width: 0; height: 100%; padding: 0 4px; border: none; background: transparent; color: var(--text-color); font: inherit; font-size: 14px; outline: none; }
 .db-capture-input:focus, .db-capture-input:focus-visible { outline: none; box-shadow: none; border-color: transparent; } /* index.css ring off: the wrapper is the field */
-.db-capture-input::placeholder { color: var(--text-muted); opacity: 0.7; }
-.db-seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--tk-track, rgba(255, 255, 255, 0.07)); flex-shrink: 0; }
-.db-seg button { height: 28px; padding: 0 10px; border: none; border-radius: 7px; background: transparent; color: var(--db-ink-soft); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.db-capture-input::placeholder { color: var(--db-ink-soft); opacity: 0.85; }
+.db-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--text-color) 7%, transparent); flex-shrink: 0; }
+.db-seg button { height: 26px; padding: 0 8px; border: none; border-radius: 6px; background: transparent; color: var(--db-ink-soft); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .db-seg button.is-on { background: var(--card-bg); color: var(--text-color); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
-.db-capture-hint { margin: 0 0 6px 4px; min-height: 18px; font-size: 12.5px; color: var(--db-ink-soft); }
-.db-notes-head { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--db-line); }
-.db-note { width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 8px; margin: 0 -8px; border: none; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; box-sizing: content-box; }
-.db-note > svg { flex-shrink: 0; margin-top: 3px; color: var(--db-ink-soft); }
-.db-note:hover { background: var(--tk-hover); }
-.db-note .db-task-meta { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-seg button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.db-seg button:disabled { cursor: default; }
+.db-capture-when { flex-shrink: 1; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgba(var(--primary-rgb), 0.12); color: var(--primary-color); font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-capture-when svg { flex-shrink: 0; }
+.db-capture-add { flex-shrink: 0; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 9px; background: var(--primary-color); color: #fff; cursor: pointer; transition: opacity 140ms ease, filter 140ms ease; }
+.db-capture-add:hover:not(:disabled) { filter: brightness(1.08); }
+.db-capture-add:disabled { opacity: 0.35; cursor: default; }
+.db-capture-add:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 
 /* Soon */
 .db-soon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.db-soon-item { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 16px; border: 1px dashed var(--db-line-strong); color: var(--db-ink-soft); font-size: 13px; line-height: 1.45; }
+.db-soon-item { display: flex; align-items: center; gap: 12px; min-height: 76px; box-sizing: border-box; padding: 14px 16px; border-radius: 18px; border: 1px dashed var(--db-line-strong); color: var(--db-ink-soft); font-size: 13px; line-height: 1.45; }
 .db-soon-item svg { flex-shrink: 0; }
 .db-soon-item span { flex: 1; }
 .db-soon-item strong { display: block; color: var(--text-color); font-size: 13.5px; }
@@ -403,30 +606,38 @@
 
 /* ---------- Light theme ---------- */
 
-[data-theme='light'] .db-moon { fill: #5b4fc4; }
-[data-theme='light'] .db-now.is-evening .db-hello-line svg { color: var(--db-dusk); }
 [data-theme='light'] .db-sheet-back { background: rgba(30, 30, 60, 0.35); }
 
 /* ---------- Responsive + motion ---------- */
 
 @media (max-width: 900px) {
-    .db-cols { display: flex; flex-direction: column; gap: var(--db-gap); }
-    .db-col { display: contents; }
-    .db-now { order: 0; }
-    .db-right > .db-card { order: 1; }
-    .db-left > .db-card { order: 2; }
+    /* The focus stat (with its week) on top across the width; tasks and habits share the second row. */
+    .db-glance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; margin: 0 -10px; }
+    .db-glance > * { max-width: none; }
+    .db-glance > * + *::before { display: none; }
+    .db-glance > .db-stat-wrap.is-focus { grid-column: 1 / -1; }
     .db-soon { grid-template-columns: 1fr; }
-    .db-sunpath { width: 140px; height: 54px; }
+    /* DASH-4: the hero shrinks; the copy keeps a third of the width free for the arc. */
+    .db-hero-sky { min-height: 260px; }
+    .db-hero-copy { max-width: 100%; padding-right: 34%; box-sizing: border-box; }
 }
 @media (max-width: 560px) {
-    .db-now { grid-template-rows: minmax(70px, auto) 186px auto; }
-    .db-sunpath { display: none; }
-    .db-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .db-sum span { padding: 10px 6px; }
+    /* DASH-4: the arc track hides, the sun shrinks into the corner; the copy takes the full width
+       and clears the whole land (the hills are wider than the copy here). */
+    .db-now { --db-land-h: 84px; }
+    .db-hero-copy { padding-right: 0; padding-bottom: calc(var(--db-land-h) * 0.82 + 8px); }
+    .db-hello-line, .db-date { padding-right: 96px; }
+    .db-mission { font-size: 15px; line-height: 22px; } /* the title (24 px here) stays the strongest line */ /* the greeting row clears the sun; the why below takes the full width */
+    .db-sum { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+    .db-stat-value { font-size: 17px; }
+    .db-glance { gap: 2px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .db-habit.is-pop, .db-habit.is-pop .db-habit-check, .db-habit.is-pop .db-habit-check::after, .db-habit.is-pop .db-habit-check svg *, .db-fold-chev, .db-task, .db-ring-fg, .db-sheet, .db-sheet-back { transition: none; animation: none; }
+    .db-habit.is-pop, .db-habit.is-pop .db-habit-check, .db-habit.is-pop .db-habit-check::after, .db-habit.is-pop .db-habit-check svg *, .db-fold-chev, .db-task, .db-sheet, .db-sheet-back, .db-stat, .db-stat * { transition: none; animation: none; }
     .db-habit.is-pop .db-habit-check svg * { stroke-dashoffset: 0; } /* keep the tick visible when motion is off */
+    .db-hero-copy, .db-why { animation: none; }
 }
 
 /* Close your day: tidy alignment inside the card (tiles centred, rows aligned, buttons that never overflow). */
@@ -458,8 +669,229 @@
 .db-three-meter em { margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .db-done-toggle { align-self: flex-start; font-size: 12.5px; }
 
-/* DASH-4: the "no set time" rows under the timeline. A label, then a few short chips. */
+/* DASH-3 follow-up: the "no set time" rows under the timeline. A label, then a few short chips. */
 .db-strip-chips { flex-direction: column; gap: 8px; }
 .db-chiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .db-chiplabel { font-size: 12px; font-weight: 600; color: var(--db-ink-soft); white-space: nowrap; }
 .db-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+
+/* DASH-4: Living sky. Brief: docs/phase-one/briefs/dashboard-living-sky.md (4.3, 4.4).
+   The only new colours. Each phase block sets the generic --db-sky-* variables on the hero;
+   the scene (SkyScene.jsx) and the hero copy only read the generic ones. The accent is never
+   used for sky or hills: only the arc's done stroke and the sprout. Dark theme is the default. */
+.db-hero.is-sky-dawn {
+    --db-sky-top: #26304c; --db-sky-mid: #4f4560; --db-sky-low: #a8775e;
+    --db-hill-far: #3a3a4e; --db-hill-mid: #2f3d3c; --db-hill-near: #263430;
+    --db-ink: #f3efe8; --db-ink-soft: #d6ccd0;
+    --db-sun: #ffc27a; --db-cloud: #ffd9c2; --db-cloud-alpha: 0.22;
+    --db-chip: rgba(0, 0, 0, 0.22);
+}
+.db-hero.is-sky-day {
+    --db-sky-top: #1f3a56; --db-sky-mid: #2c5070; --db-sky-low: #5f86a0;
+    --db-hill-far: #2d4a4a; --db-hill-mid: #24403c; --db-hill-near: #1c3430;
+    --db-ink: #eef5fb; --db-ink-soft: #c3d4e2;
+    --db-sun: #ffd98a; --db-cloud: #cfe0ee; --db-cloud-alpha: 0.18;
+    --db-chip: rgba(0, 0, 0, 0.22);
+}
+.db-hero.is-sky-dusk {
+    --db-sky-top: #2a2748; --db-sky-mid: #5b3f5c; --db-sky-low: #b8705a;
+    --db-hill-far: #3b3350; --db-hill-mid: #2e2a44; --db-hill-near: #242238;
+    --db-ink: #f7eee8; --db-ink-soft: #dcc9cf;
+    --db-sun: #ff9e6b; --db-cloud: #f2b9a0; --db-cloud-alpha: 0.18;
+    --db-chip: rgba(0, 0, 0, 0.22);
+}
+.db-hero.is-sky-night {
+    --db-sky-top: #0c1222; --db-sky-mid: #18223a; --db-sky-low: #2c3a58;
+    --db-hill-far: #18223a; --db-hill-mid: #131c30; --db-hill-near: #0f1626;
+    --db-ink: #e8ecf7; --db-ink-soft: #b9c2d8;
+    --db-sun: #f4efd8; --db-cloud: #46526e; --db-cloud-alpha: 0.25;
+    --db-chip: rgba(0, 0, 0, 0.22);
+}
+[data-theme='light'] .db-hero.is-sky-dawn {
+    --db-sky-top: #f6dcc8; --db-sky-mid: #f9e8dc; --db-sky-low: #fbd2ae;
+    --db-hill-far: #c9c0c8; --db-hill-mid: #a7b49d; --db-hill-near: #85a383;
+    --db-ink: #2a2233; --db-ink-soft: #4a4052;
+    --db-sun: #f0a060; --db-cloud: #ffffff; --db-cloud-alpha: 0.75;
+    --db-chip: rgba(255, 255, 255, 0.55);
+}
+[data-theme='light'] .db-hero.is-sky-day {
+    --db-sky-top: #cfe5f6; --db-sky-mid: #e6f2fa; --db-sky-low: #fbf4e4;
+    --db-hill-far: #b9d3c4; --db-hill-mid: #93bfa4; --db-hill-near: #6fa585;
+    --db-ink: #10243a; --db-ink-soft: #3d4f63;
+    --db-sun: #f6c453; --db-cloud: #ffffff; --db-cloud-alpha: 0.85;
+    --db-chip: rgba(255, 255, 255, 0.55);
+}
+[data-theme='light'] .db-hero.is-sky-dusk {
+    --db-sky-top: #c9c2e6; --db-sky-mid: #f1cdb8; --db-sky-low: #f7b98f;
+    --db-hill-far: #b8a3b8; --db-hill-mid: #8f7f9c; --db-hill-near: #6b6a86;
+    --db-ink: #2a1f3d; --db-ink-soft: #4d3f5c;
+    --db-sun: #f0885a; --db-cloud: #fff1e8; --db-cloud-alpha: 0.7;
+    --db-chip: rgba(255, 255, 255, 0.55);
+}
+/* Night stays dark in the light theme on purpose; the cards below stay light. */
+[data-theme='light'] .db-hero.is-sky-night {
+    --db-sky-top: #24304f; --db-sky-mid: #3a4668; --db-sky-low: #56628a;
+    --db-hill-far: #2f3d5c; --db-hill-mid: #273450; --db-hill-near: #1e2a42;
+    --db-ink: #f4f1ff; --db-ink-soft: #cfd3ea;
+    --db-sun: #f4efd8; --db-cloud: #6a7698; --db-cloud-alpha: 0.3;
+    --db-chip: rgba(0, 0, 0, 0.22);
+}
+.db-hero {
+    --db-star: #ffffff;
+    --db-sun-glow: color-mix(in srgb, var(--db-sun) 42%, transparent);
+    --db-scrim: color-mix(in srgb, var(--db-sky-top) 70%, transparent);
+}
+.db-hero.is-sky-night { --db-sun-glow: color-mix(in srgb, var(--db-sun) 22%, transparent); }
+
+/* The scene: absolute behind the hero copy, never takes pointer events. */
+.db-sky { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.db-sky > * { position: absolute; }
+.db-sky svg { display: block; overflow: visible; }
+.db-sky-grad {
+    inset: 0;
+    background:
+        radial-gradient(90% 120% at 0% 20%, var(--db-scrim) 0%, transparent 65%),
+        /* DASH-4 P2: mid held to 64% and low at the bottom, so the copy (down to about 73%) stays
+           on top/mid colours at 4.5:1; the warm low colour shows above and behind the hills. */
+        linear-gradient(180deg, var(--db-sky-top) 0%, var(--db-sky-mid) 64%, var(--db-sky-low) 100%);
+}
+
+/* Stars (night only): three sets twinkling out of step. Set c only on a closed day. */
+.db-stars { inset: 0 0 40% 40%; } /* DASH-4 P2: right side only, never behind the copy */
+.db-stars > span { position: absolute; inset: 0; opacity: 0.6; will-change: opacity; animation: db-twinkle 7s ease-in-out infinite alternate; }
+.db-stars i { position: absolute; display: block; border-radius: 50%; background: var(--db-star); transform: translate(-50%, -50%); }
+.db-stars > .db-stars-b { animation-duration: 9s; animation-delay: -3s; }
+.db-stars > .db-stars-c { animation-duration: 11s; animation-delay: -6s; }
+
+/* Clouds: upper right 60% only, never under the greeting. */
+.db-clouds { top: 0; right: 0; width: 60%; height: 55%; }
+.db-cloud { position: absolute; display: block; opacity: var(--db-cloud-alpha); will-change: transform; animation: db-drift 110s ease-in-out infinite alternate; }
+.db-cloud svg { width: 100%; height: auto; }
+.db-cloud ellipse { fill: var(--db-cloud); }
+.db-cloud.is-1 { top: 14%; left: 34%; width: 150px; } /* DASH-4 P2: clear of a long why at 1440 */
+.db-cloud.is-2 { top: 42%; left: 46%; width: 110px; animation-duration: 140s; animation-delay: -40s; }
+.db-cloud.is-3 { top: 6%; left: 72%; width: 90px; animation-duration: 170s; animation-delay: -90s; }
+.db-sky.is-sky-night .db-cloud.is-1 { top: 3%; left: auto; right: 2%; width: 120px; } /* DASH-4 P4: top-right corner, off the moon's path */
+
+/* The arc: the working-hours track with the sun or moon on it. */
+.db-arc { right: 4%; top: 7%; width: min(42%, 500px); aspect-ratio: 520 / 190; } /* DASH-4 P4: a little higher and smaller, so its feet clear the right-hand hills */
+.db-arc svg { width: 100%; height: 100%; }
+.db-arc-track { fill: none; stroke: var(--db-ink-soft); stroke-opacity: 0.45; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.1 9; }
+.db-arc-done { fill: none; stroke: var(--primary-color); stroke-opacity: 0.55; stroke-width: 2.5; stroke-linecap: round; }
+.db-arc-label { position: absolute; z-index: 2; top: 100%; margin-top: -4px; font-size: 12px; font-weight: 600; line-height: 1; color: var(--db-ink-soft); white-space: nowrap; text-shadow: 0 0 4px var(--db-scrim), 0 0 1px var(--db-scrim); }
+/* DASH-4 P4: z-index 2 keeps the work start / end labels above the hills (the end label sat behind the far hill). */
+.db-arc-label.is-start { left: 3.8%; transform: translateX(-50%); }
+.db-arc-label.is-end { right: 3.8%; transform: translateX(50%); }
+.db-body {
+    position: absolute; display: block; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--db-sun);
+    box-shadow: 0 0 40px 12px var(--db-sun-glow);
+    transform: translate(-50%, -50%);
+    transition: left 1.5s ease-out, top 1.5s ease-out;
+}
+.db-body.is-moon { width: 28px; height: 28px; overflow: hidden; }
+.db-body.is-moon::after {
+    content: ''; position: absolute; width: 100%; height: 100%; border-radius: 50%;
+    top: -14%; left: 32%; background: var(--db-sky-mid);
+}
+
+/* Land: three soft hills, static. */
+.db-land { left: 0; right: 0; bottom: 0; width: 100%; height: var(--db-land-h, 46%); } /* DASH-4 P2: fixed height, so a long why grows the sky, not the hills */
+.db-hill.is-far { fill: var(--db-hill-far); }
+.db-hill.is-mid { fill: var(--db-hill-mid); }
+.db-hill.is-near { fill: var(--db-hill-near); }
+
+/* The near hill's front edge flowing into the ground band, with one small accent sprout. */
+.db-ground-edge { left: 0; right: 0; bottom: 0; height: 22px; }
+.db-ground-lip { width: 100%; height: 100%; }
+.db-ground-lip path { fill: var(--db-ground, var(--card-bg)); }
+.db-sprout-mark { position: absolute; left: 70%; bottom: 8px; width: 20px; height: 20px; }
+.db-sprout path { fill: color-mix(in srgb, var(--primary-color) 35%, transparent); stroke: var(--primary-color); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* DASH-4 P4: the halo (ground colour, wider) keeps the accent sprout readable on light dusk and night hills. */
+.db-sprout-halo path { fill: none; stroke: var(--db-ground, var(--card-bg)); stroke-opacity: 0.9; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
+@keyframes db-drift { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+@keyframes db-twinkle { from { opacity: 0.35; } to { opacity: 0.9; } }
+
+/* Hold still while the window is hidden, a focus session runs, or motion is reduced. */
+.db-sky.is-still * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+    .db-sky * { animation: none !important; transition: none !important; }
+}
+
+/* DASH-4 P2: the scene in smaller windows (after the scene rules so these win). */
+@media (max-width: 900px) {
+    .db-arc { width: 36%; }
+    /* The copy now takes 66% of the width: sky details stay in the free third. */
+    .db-clouds { width: 34%; }
+    .db-stars { left: 66%; }
+    .db-cloud.is-1 { left: 10%; width: 120px; }
+    .db-cloud.is-2 { left: 30%; }
+    .db-cloud.is-3 { display: none; }
+}
+@media (max-width: 560px) {
+    .db-arc { width: 110px; top: 12px; right: 12px; }
+    .db-arc svg, .db-arc-label { display: none; }
+    .db-body { width: 24px; height: 24px; box-shadow: 0 0 24px 8px var(--db-sun-glow); }
+    .db-body.is-moon { width: 20px; height: 20px; }
+    /* Copy is full width here: one small cloud and a few stars stay in the top-right corner beside the sun. */
+    .db-clouds { width: 104px; height: 56px; }
+    .db-cloud.is-1 { top: 22px; left: 0; width: 64px; }
+    .db-cloud.is-2 { display: none; }
+    .db-stars { inset: 0 0 auto auto; width: 120px; height: 72px; left: auto; }
+    .db-sky.is-sky-night .db-cloud.is-1 { top: 22px; left: 0; right: auto; width: 64px; }
+}
+
+/* ---------- DASH-4 P4: Customize in the hero, and the hero fits the window ---------- */
+
+.db-page.is-editing { padding-top: clamp(4px, 1.5vh, 12px); }
+.db-hero-tools { position: absolute; z-index: 2; top: 14px; right: 16px; }
+.db-hero-customize {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--db-ink) 20%, transparent);
+    background: var(--db-chip);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    color: var(--db-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+.db-hero-customize:hover { border-color: color-mix(in srgb, var(--db-ink) 40%, transparent); background: color-mix(in srgb, var(--db-chip) 60%, color-mix(in srgb, var(--db-ink) 12%, transparent)); }
+@media (max-width: 560px) {
+    .db-hero-tools { top: 12px; right: 12px; }
+    /* The sun steps left of the Customize button; the greeting row clears both. */
+    .db-arc { width: 60px; top: 20px; right: 128px; }
+    .db-hello-line, .db-date { padding-right: 196px; }
+    .db-clouds { right: 116px; }
+}
+
+/* Short windows: the whole hero (sky, timeline, stats) stays in view. */
+@media (max-height: 860px) {
+    .db-now { --db-land-h: clamp(92px, 8.5vw, 118px); }
+    .db-now-title { font-size: clamp(22px, 2.2vw, 28px); line-height: 34px; }
+    .db-mission { font-size: 15.5px; line-height: 22px; }
+    .db-strip { padding-bottom: 12px; }
+    .db-legend { margin-top: 6px; }
+    .db-ground-row { padding-bottom: 10px; }
+    .db-strip + .db-ground-row { padding-top: 7px; }
+    .db-hero-sky { min-height: 220px; }
+}
+@media (max-height: 720px) {
+    .db-now { --db-land-h: 78px; }
+    .db-hero-sky { min-height: 196px; padding-top: 16px; }
+    .db-now-title { font-size: 22px; line-height: 30px; }
+    .db-now-detail { margin-bottom: 8px; }
+    .db-legend { display: none; } /* every block keeps its own title tooltip */
+    .db-stat { padding: 5px 10px; }
+}
+/* Short and narrowish (e.g. 800 x 600): tighter stats so the hero fits (focus on top, tasks + habits below).
+   DASH-4 P5: the capture field stacks above the stats here, so the suggestion chip drops its meta line and
+   the field and row gaps get a little smaller. */
+@media (max-height: 720px) and (min-width: 640px) and (max-width: 900px) {
+    .db-glance { gap: 0 6px; }
+    .db-stat { gap: 8px; padding: 5px 6px; }
+    .db-stat-value { font-size: 17px; }
+    .db-tip-meta { display: none; }
+    .db-tip { padding-top: 6px; padding-bottom: 6px; }
+    .db-ground-row { gap: 6px; padding-top: 8px; padding-bottom: 6px; }
+    .db-capture { height: 36px; }
+}

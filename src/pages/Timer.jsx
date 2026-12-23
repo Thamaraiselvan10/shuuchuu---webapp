@@ -280,7 +280,7 @@ const FocusTime = () => {
     const goTasks = !active && mode !== 'completed';
 
     return (
-        <div className={`fx-page type-${sessionType} mode-${mode}`}>
+        <div className={`fx-page type-${sessionType} mode-${mode} ${cycle.on ? 'is-pomodoro' : ''}`}>
             {settings.focusMeteors !== false && <FocusMeteors />}
             <header className="fx-header">
                 <h1 className="fx-title is-sr">Focus Time</h1>
@@ -296,7 +296,7 @@ const FocusTime = () => {
                             type="button"
                             role="tab"
                             aria-selected={tab === id}
-                            className={`fx-type t-${id === 'breaks' ? 'shortBreak' : 'focus'} ${tab === id ? 'is-active' : ''}`}
+                            className={`fx-type t-${id === 'breaks' ? 'shortBreak' : id === 'pomodoro' ? 'pomodoro' : 'focus'} ${tab === id ? 'is-active' : ''}`}
                             onClick={() => chooseTab(id)}
                         >
                             <Icon size={14} /> {label}

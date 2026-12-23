@@ -21,6 +21,10 @@
 }
 .fx-page.type-shortBreak { --fx-accent: #34c77b; --fx-accent-2: #9be3b8; }
 .fx-page.type-longBreak { --fx-accent: #9b7cf2; --fx-accent-2: #d1b8ff; }
+/* FOCUS-20: Pomodoro rounds are a warm terracotta (a quiet nod to the tomato, beside the amber sand);
+   its breaks keep the break green, so work and rest always look different. */
+.fx-page.is-pomodoro.type-focus { --fx-accent: #e0775c; --fx-accent-2: #f2b48a; }
+[data-theme='light'] .fx-page.is-pomodoro.type-focus { --fx-accent: #cf5f43; --fx-accent-2: #e8925f; }
 [data-theme='light'] .fx-page {
     --fx-sand-1: #eab95c;
     --fx-sand-2: #c27f23;
@@ -76,6 +80,8 @@
 .fx-type:hover { color: var(--text-color); }
 .fx-type.is-active { background: var(--card-bg); color: var(--text-color); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .fx-type.is-active.t-focus { color: var(--primary-color); }
+.fx-type.is-active.t-pomodoro { color: #e0775c; }
+[data-theme='light'] .fx-type.is-active.t-pomodoro { color: #cf5f43; }
 .fx-type.is-active.t-shortBreak { color: #34c77b; }
 .fx-type.is-active.t-longBreak { color: #9b7cf2; }
 .fx-type:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }

@@ -1,5 +1,5 @@
 // WEB-ONLY. All the state and handlers of the Today (Dashboard) page, for the phone card stack.
-// MIRRORS src/pages/Dashboard.jsx @ 0f89363
+// MIRRORS src/pages/Dashboard.jsx @ 72fca9c
 // Same contexts, services and keys as the desktop page (wellness_checkin, dashboardWidgets, dashboardOrder, day_closed...).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -16,9 +16,11 @@ import { calendarService } from '../../../../services/calendarService';
 import { readPref, writePref } from '../../../../services/syncedStore';
 import { CLOSED_KEY, markDayClosed, moveFocusToTomorrow } from '../../../../services/dayRitual';
 import { useSendStepToTasks } from '../../../../components/goals/useSendStepToTasks';
+import { dayArc, skyPhase } from '../../../../utils/daySky';
+import useAmbientMotion from '../../../../hooks/useAmbientMotion';
 import { articles } from '../../../../data/articles';
 import { getFocusProgress, completionsOnDay } from '../../../../utils/taskInsights';
-import { applyCalendarPrefs, expandEvents, taskBlock } from '../../../../utils/calendarInsights';
+import { applyCalendarPrefs, expandEvents, taskBlock, PREFS } from '../../../../utils/calendarInsights';
 import { goalStatus, isQuiet, daysSinceActivity, nextStepByGoal } from '../../../../utils/goalInsights';
 import {
     CARDS, buildDayStrip, dayKey, dayPhase, focusSuggestions, greetingFor, habitsDueNow, habitsForToday,
@@ -93,7 +95,7 @@ export default function useTodayData() {
     useEffect(() => { loadDay(); }, [loadDay, today]);
 
     /* ---------- Derived ---------- */
-    const phase = dayPhase({ now, workEnd: cal.workEnd });
+    const phase = dayPhase({ now, workEnd: cal.workEnd, workStart: cal.workStart });
     const closedToday = closedDay === today;
     const focus = useMemo(() => getFocusProgress({ tasks, completions, now }), [tasks, completions, now]);
     const suggestions = useMemo(() => focusSuggestions(tasks, now), [tasks, now]);
@@ -135,6 +137,9 @@ export default function useTodayData() {
         });
     }, [goals, openSteps, tasks, now, today]);
 
+    const sky = skyPhase(now);
+    const arc = useMemo(() => dayArc({ now, workStart: cal.workStart, workEnd: cal.workEnd, hour12: PREFS.hour12 }), [now, cal.workStart, cal.workEnd, PREFS.hour12]);
+    const still = useAmbientMotion({ focusRunning: isActive }); // DASH-4: clouds and stars hold still during a session
     const article = articles.length ? articles[getDayOfYear(now) % articles.length] : null;
 
     /* ---------- Actions ---------- */
@@ -224,6 +229,6 @@ export default function useTodayData() {
         dailyGoalHours, setDailyGoalHours, doneToday: completionsOnDay(completions, now), habits, greeting: greetingFor(now),
         date: format(now, 'EEEE, MMMM d'),
         startFocus, checkHabit, pick, completeTask, removeFromToday, onNowAction, doStepToday, addFromCapture, addNote, setCheckin,
-        moveToTomorrow, finishDay, toggleCard, move, setOrder, refresh,
+        moveToTomorrow, finishDay, still, sky, arc, toggleCard, move, setOrder, refresh,
     };
 }

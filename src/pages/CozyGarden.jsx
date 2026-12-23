@@ -200,7 +200,7 @@ const CozyGarden = () => {
     const badges = useMemo(() => fieldBadges({ fields, plants: data.plants, tiles: data.tiles, level: data.level, now }), [fields, data.plants, data.tiles, data.level, now]);
     const lockedIds = useMemo(() => new Set(Object.values(badges).filter(b => b.locked).map(b => b.id)), [badges]);
     const fieldRows = useMemo(() => allFields().map(f => ({ ...f, b: badges[f.id] })), [badges]);
-    const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd });
+    const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd, workStart: settings.calendar?.workStart });
     const skyId = (isTestRun() && window.localStorage.getItem('garden_test_sky')) || gardenSkyId(phase, now); // the test can pin a sky (evening light shots)
     // Which plant covers which tile ("x,z" -> plant row), per field (a tree covers four tiles)
     const cover = useMemo(() => {

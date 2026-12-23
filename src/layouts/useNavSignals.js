@@ -88,7 +88,7 @@ const useNavSignals = () => {
         return () => { alive = false; };
     }, [rewards.enabled, rewards.version, slowTick]);
 
-    const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd });
+    const phase = dayPhase({ now, workEnd: settings.calendar?.workEnd, workStart: settings.calendar?.workStart });
     const focusSession = mode === 'running' && sessionType === 'focus';
     const quietNow = isQuietNow(settings.notifications?.quiet, now);
     const soonEvents = useMemo(() => expandEvents(events, now, new Date(now.getTime() + 31 * 60 * 1000)), [events, now]);

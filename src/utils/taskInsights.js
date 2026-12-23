@@ -8,19 +8,20 @@
 import { format, startOfWeek, addDays, subDays, isSameDay } from 'date-fns';
 
 /** Nudges treat 10 PM as the end of the planning day. */
+import { hmToMin, workEndMinutes } from './workHours';
+
 export const PLANNING_DAY_END_HOUR = 22;
 
 /**
- * TASK-23: the end of the planning day. Uses the working hours end from Settings > Calendar
- * ("HH:MM"; "00:00" means midnight); without one it falls back to 22:00.
+ * TASK-23/24: the end of the planning day: the working hours end from Settings > Calendar
+ * ("HH:MM"). An end at or before the start runs past midnight (tomorrow at that time); "00:00" is
+ * midnight. Without one it falls back to 22:00.
  */
-export const planningDayEnd = (now = new Date(), dayEnd) => {
+export const planningDayEnd = (now = new Date(), dayEnd, dayStart = '09:00') => {
     const end = new Date(now);
-    const m = /^(\d{1,2}):(\d{2})$/.exec(String(dayEnd || ''));
-    if (!m) { end.setHours(PLANNING_DAY_END_HOUR, 0, 0, 0); return end; }
-    const h = Number(m[1]), min = Number(m[2]);
-    if (h === 0 && min === 0) { end.setHours(24, 0, 0, 0); return end; }
-    end.setHours(Math.min(h, 23), Math.min(min, 59), 0, 0);
+    end.setHours(0, 0, 0, 0);
+    if (hmToMin(dayEnd) == null) { end.setHours(PLANNING_DAY_END_HOUR, 0, 0, 0); return end; }
+    end.setMinutes(workEndMinutes(dayEnd, dayStart));
     return end;
 };
 /** Above this many open focus tasks, the "full day" nudge may appear. */
@@ -118,9 +119,9 @@ export const getFocusProgress = ({ tasks, completions, now = new Date() }) => {
  *   tone:   'urgent' | 'amber' | 'info' | 'calm'
  *   action: 'focus' (start a focus session on taskId) | 'reschedule' | undefined
  */
-export const buildNudges = ({ focusTasks, now = new Date(), dismissedIds = [], dayEnd }) => {
+export const buildNudges = ({ focusTasks, now = new Date(), dismissedIds = [], dayEnd, dayStart }) => {
     const nudges = [];
-    const endOfDay = planningDayEnd(now, dayEnd);
+    const endOfDay = planningDayEnd(now, dayEnd, dayStart);
     const minutesLeft = Math.max(0, (endOfDay - now) / 60000);
 
     for (const t of focusTasks) {
@@ -209,9 +210,9 @@ export const buildNudges = ({ focusTasks, now = new Date(), dismissedIds = [], d
 };
 
 /** Nudge for the picker: how full today's list would become. */
-export const pickerLoadMessage = ({ openFocusCount, selectedTasks, now = new Date(), dayEnd }) => {
+export const pickerLoadMessage = ({ openFocusCount, selectedTasks, now = new Date(), dayEnd, dayStart }) => {
     const nextCount = openFocusCount + selectedTasks.length;
-    const endOfDay = planningDayEnd(now, dayEnd);
+    const endOfDay = planningDayEnd(now, dayEnd, dayStart);
     const minutesLeft = Math.max(0, (endOfDay - now) / 60000);
     const selectedMinutes = selectedTasks.reduce((s, t) => s + (Number(t.estimated_minutes) || 0), 0);
 

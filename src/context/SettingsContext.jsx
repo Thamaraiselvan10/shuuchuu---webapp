@@ -9,6 +9,9 @@ const SettingsContext = createContext();
 
 export const useSettings = () => useContext(SettingsContext);
 
+/** DASH-4 P4: bump when the Today default layout changes in a way saved settings should take once. */
+export const DASHBOARD_LAYOUT_V = 7;
+
 /*
  * Defaults for every setting. Exported so the Settings page can show which values
  * were changed and reset them (brief: docs/phase-one/briefs/profile-settings.md).
@@ -50,10 +53,15 @@ export const DEFAULT_SETTINGS = {
     },
     // Dashboard Widget Configuration
     // Dashboard (DASH-1): which cards show, and their order (ids from utils/dashboardInsights CARDS)
-    dashboardWidgets: { dayStrip: true, dailyProgress: true, dailyArticle: true, goals: true, tasks: true, habits: true, notes: true },
-    dashboardOrder: ['tasks', 'habits', 'goals', 'dailyArticle', 'notes', 'dailyProgress'],
+    // DASH-4: Today shows the hero (with today's Wellness suggestion on the sky: key dailyArticle; the quick
+    // capture field and the three stats on its ground band), then three cards in one row (What matters today,
+    // Habits due today, Goal next steps). The Soon row starts hidden. The Focus progress card and the Quick
+    // capture and notes card are gone (the focus goal is in the hero's focus stat, capture is in the hero).
+    dashboardWidgets: { dayStrip: true, glance: true, dailyArticle: true, goals: true, tasks: true, habits: true, soon: false },
+    dashboardLayoutV: DASHBOARD_LAYOUT_V,
+    dashboardOrder: ['tasks', 'habits', 'goals'],
     // DASH-2: cards that start folded to their one-line summary (true = folded)
-    dashboardCollapsed: { goals: true, dailyArticle: true },
+    dashboardCollapsed: { tasks: false, habits: false, goals: false }, // DASH-4 P5: all three cards start open
     // Sidebar (NAV-1, brief: docs/phase-one/briefs/sidebar.md). mode: 'rail' | 'expanded' | 'auto'.
     // pinned keeps the rail open (and pushes the page); showCounts swaps the soft dots for numbers.
     // showExtensions: the Extensions page (EXT-1), shown by default.
@@ -114,6 +122,44 @@ const normalizeSidebar = (sb) => ({
     showExtensions: sb.showExtensions !== false,
 });
 
+/** DASH-4 v7: the three Today cards, in their order. */
+const THREE_CARDS = ['tasks', 'habits', 'goals'];
+
+/**
+ * DASH-4 P4: once per person, the new four-card Today. Saved settings from before (no dashboardLayoutV, or
+ * an older one) take it one time; after that their own choices are respected.
+ * v4: everything but tasks and habits hidden. v5: Goal next steps back on, and open.
+ * v6: Quick capture on, the order is notes, tasks, habits, goals (the retired dailyProgress and dailyArticle cards
+ * drop out; normalizeOrder drops them from any other saved order too), and the Wellness suggestion (dailyArticle) on in the hero.
+ * v7 (DASH-4 P5): the Quick capture and notes card is gone (its field lives in the hero, always on): the notes key
+ * drops out of widgets, folds and order, the order is tasks, habits, goals, and the three cards are opened once
+ * (folded cards used to stretch into empty boxes beside an open one). Runs once: the saved v7 stops it, so a card
+ * folded after that stays folded.
+ */
+export const migrateDashboardLayout = (s, { localFolds = null } = {}) => {
+    const v = s ? Number(s.dashboardLayoutV) || 0 : DASHBOARD_LAYOUT_V;
+    if (!s || v >= DASHBOARD_LAYOUT_V) return s;
+    let widgets = { ...s.dashboardWidgets };
+    if (v < 4) widgets = { ...widgets, notes: false, soon: false };
+    if (v < 5) widgets = { ...widgets, goals: true };
+    const collapsed = { ...s.dashboardCollapsed, ...(v < 5 ? { goals: false } : {}), notes: false };
+    delete widgets.dailyProgress; // the Focus progress card is gone (v6)
+    delete collapsed.dailyProgress;
+    delete collapsed.dailyArticle; // no longer a card
+    if (v < 6) widgets = { ...widgets, dailyArticle: true };
+    delete widgets.notes; // v7: the Quick capture and notes card is gone (capture is in the hero)
+    delete collapsed.notes;
+    // Settings from an older build on another device: this PC already migrated, so its own folds stand.
+    THREE_CARDS.forEach(id => { collapsed[id] = localFolds ? localFolds[id] === true : false; });
+    return {
+        ...s,
+        dashboardLayoutV: DASHBOARD_LAYOUT_V,
+        dashboardWidgets: widgets,
+        dashboardCollapsed: collapsed,
+        dashboardOrder: [...THREE_CARDS], // the only three cards left
+    };
+};
+
 /** Saved settings merged over the defaults, so keys added later always exist. */
 const load = () => {
     const d = clone(DEFAULT_SETTINGS);
@@ -162,7 +208,7 @@ const load = () => {
                 if (music.currentTrack?.id === 'builtin:rain') music.currentTrack = defaultTrackRef();
             }
         } catch { /* storage unavailable */ }
-        return { ...merged, ...music };
+        return migrateDashboardLayout({ ...merged, ...music });
     } catch (e) {
         console.error('Failed to parse settings', e);
         return d;
@@ -206,7 +252,8 @@ export const SettingsProvider = ({ children }) => {
             if (p.updatedAt <= mine) return;
             localStorage.setItem('app-settings-at', p.updatedAt);
             fromCloud.current = true;
-            setSettings(prev => mergeRemoteSettings(prev, p.data));
+            setSettings(prev => migrateDashboardLayout(mergeRemoteSettings(prev, p.data),
+                { localFolds: Number(prev.dashboardLayoutV) >= DASHBOARD_LAYOUT_V ? prev.dashboardCollapsed : null }));
         };
         sync.getSettings().then(apply);
         const offSettings = onSyncSettings(apply);

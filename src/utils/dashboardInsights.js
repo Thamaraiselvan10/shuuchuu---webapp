@@ -5,6 +5,8 @@ import { addDays, differenceInMinutes, format, startOfDay, startOfWeek } from 'd
  * Brief: docs/phase-one/briefs/dashboard.md
  */
 
+import { workEndMinutes } from './workHours';
+
 export const dayKey = (d = new Date()) => format(d, 'yyyy-MM-dd');
 const hm = (s, fallback) => {
     const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
@@ -16,15 +18,18 @@ const minutesOf = (d) => d.getHours() * 60 + d.getMinutes();
 export const CARDS = [
     { id: 'tasks', label: "What matters today" },
     { id: 'habits', label: 'Habits due today' },
-    { id: 'dailyProgress', label: 'Focus progress' },
     { id: 'goals', label: 'Goal next steps' },
-    { id: 'dailyArticle', label: 'Wellness' },
-    { id: 'notes', label: 'Quick capture and notes' },
 ];
-export const DEFAULT_ORDER = ['tasks', 'habits', 'goals', 'dailyArticle', 'notes', 'dailyProgress'];
-/** DASH-3: two independent columns. Right = what you do (and Wellness); left = the Now card, then capture and progress. */
-export const SIDE_CARDS = ['tasks', 'habits', 'goals', 'dailyArticle'];
+/**
+ * DASH-4 P4: one wrapping grid in this order (the old DASH-3 two-column split is gone). The Focus progress
+ * card was removed (its goal lives in the hero's focus stat) and Wellness became the hero's suggestion chip
+ * (widget key dailyArticle, not a card), so saved orders simply drop those two ids.
+ * DASH-4 P5: the Quick capture and notes card is gone too (the capture field lives in the hero's ground
+ * band, always on), so `notes` drops out of saved orders the same way. Three cards in one row.
+ */
+export const DEFAULT_ORDER = ['tasks', 'habits', 'goals'];
 const OLD_DEFAULT_ORDERS = [
+    ['tasks', 'habits', 'goals', 'dailyArticle', 'notes', 'dailyProgress'],
     ['tasks', 'habits', 'dailyProgress', 'goals', 'dailyArticle', 'notes'],
     ['tasks', 'habits', 'goals', 'notes', 'dailyProgress', 'dailyArticle'],
 ].map(o => o.join());
@@ -35,8 +40,8 @@ const OLD_DEFAULT_ORDERS = [
  */
 export const PRESETS = [
     { id: 'essentials', label: 'Essentials', hint: 'Today\'s three and habits only', show: ['tasks', 'habits'], open: ['tasks', 'habits'] },
-    { id: 'balanced', label: 'Balanced', hint: 'Plus focus progress and goals, folded', show: ['tasks', 'habits', 'dailyProgress', 'goals'], open: ['tasks', 'habits', 'dailyProgress'] },
-    { id: 'everything', label: 'Everything', hint: 'All cards', show: DEFAULT_ORDER, open: ['tasks', 'habits', 'dailyProgress', 'notes'] },
+    { id: 'balanced', label: 'Balanced', hint: 'Plus goals, folded', show: ['tasks', 'habits', 'goals'], open: ['tasks', 'habits'] },
+    { id: 'everything', label: 'Everything', hint: 'All three cards', show: DEFAULT_ORDER, open: DEFAULT_ORDER },
 ];
 export const presetSettings = (preset) => ({
     dashboardOrder: [...DEFAULT_ORDER],
@@ -65,12 +70,15 @@ export const moveCard = (order, id, dir) => {
 
 /**
  * Part of the day: 'morning' (before noon), 'day', or 'evening'.
- * Evening starts at 18:00,
- * or at the end of working hours if that is later than 18:00.
+ * Evening starts at 18:00, or at the end of working hours if that is later than 18:00.
+ * TASK-24: an end at or before the start runs past midnight (09:00 to 01:00): no evening before
+ * midnight, and the small hours count as the work day until the end time.
  */
-export const dayPhase = ({ now = new Date(), workEnd = '18:00' } = {}) => {
+export const dayPhase = ({ now = new Date(), workEnd = '18:00', workStart = '09:00' } = {}) => {
     const t = minutesOf(now);
-    let evening = Math.max(18 * 60, hm(workEnd, 18 * 60));
+    const end = workEndMinutes(workEnd, workStart);
+    const evening = Math.max(18 * 60, end);
+    if (end > 1440 && t < end - 1440) return 'day'; // still inside a work day that runs past midnight
     if (t < 4 * 60) return 'evening'; // after midnight still counts as the end of the day
     if (t < 12 * 60) return 'morning';
     if (t >= evening) return 'evening';
@@ -203,8 +211,8 @@ export const buildDayStrip = ({ now = new Date(), events = [], taskBlocks = [], 
     ].filter(i => i.end > day && i.start < addDays(day, 1));
 
     let from = hm(workStart, 9 * 60);
-    let to = hm(workEnd, 18 * 60);
-    if (to <= from) to = from + 8 * 60;
+    const endMin = Math.min(1440, workEndMinutes(workEnd, workStart)); // TASK-24: past midnight shows up to midnight
+    let to = endMin;
     for (const i of timed) {
         from = Math.min(from, Math.max(0, differenceInMinutes(i.start, day)));
         to = Math.max(to, Math.min(1440, differenceInMinutes(i.end, day)));
@@ -229,7 +237,7 @@ export const buildDayStrip = ({ now = new Date(), events = [], taskBlocks = [], 
         .sort((a, b) => a[0] - b[0]);
     const free = [];
     let t = Math.max(from, hm(workStart, 9 * 60), Math.ceil(n / 15) * 15);
-    const workEndMin = Math.min(to, hm(workEnd, 18 * 60));
+    const workEndMin = Math.min(to, endMin);
     for (const [s, e] of busy) {
         if (e <= t) continue;
         if (s - t >= 30 && t < workEndMin) free.push([t, Math.min(s, workEndMin)]);
@@ -322,17 +330,6 @@ export const rowGoalProgress = (g) => {
     if (ts > 0) return (Number(g.done_steps) || 0) / ts;
     if (tp > 0) return (Number(g.completed_phases) || 0) / tp;
     return 0;
-};
-
-/** Plain text from note content (TipTap HTML or old plain text). */
-export const plainText = (html, max = 90) => {
-    const s = String(html || '')
-        .replace(/<(br|\/p|\/li|\/h\d)>/gi, ' ')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-        .replace(/\s+/g, ' ')
-        .trim();
-    return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
 };
 
 /** Short "1h 20m" style text. */

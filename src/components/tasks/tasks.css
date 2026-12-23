@@ -1801,6 +1801,13 @@
 .tk-li-bitem.is-done .tk-li-btitle { text-decoration: line-through; opacity: 0.7; }
 .tk-li-bmore { border: none; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; }
 .tk-li-bmore:hover { color: var(--primary-color); }
+/* TASK-25: "N more" opens the rest of the subtasks in place */
+.tk-li-bmore { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; margin-left: -8px; border-radius: 999px; }
+.tk-li-bmore:hover { background: var(--tk-hover); }
+.tk-li-bmore:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+.tk-li-bmore svg { transition: transform 0.18s ease; }
+.tk-li-bmore.is-open svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .tk-li-bmore svg { transition: none; } }
 
 /* TASK-15: the add-subtask field is a full box, not an underline */
 .tk-dt .tk-branch-add { position: relative; padding: 0; }

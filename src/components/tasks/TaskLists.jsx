@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState } from 'react';
 import {
-    CalendarClock, Check, Clock, Flag, ListChecks, Sun, Hourglass, Layers, MoreHorizontal, PartyPopper, Pin, Play, Plus, RotateCcw, Sunrise, Target, X, Zap,
+    CalendarClock, Check, ChevronDown, Clock, Flag, ListChecks, Sun, Hourglass, Layers, MoreHorizontal, PartyPopper, Pin, Play, Plus, RotateCcw, Sunrise, Target, X, Zap,
 } from '../icons';
 import CategoryIcon from '../CategoryIcon';
 import TaskNoteBadge from './TaskNoteBadge';
@@ -16,6 +16,10 @@ import { describeDue, formatClock, formatMinutes } from '../../utils/taskInsight
  */
 
 const SHOWN = 8;
+const SUBS_SHOWN = 5; // TASK-25: subtasks shown under a row before "N more"
+
+/** TASK-25: open subtasks first (in their own order), finished ones below. */
+const openFirst = (items) => [...items.filter(s => !Number(s.is_done)), ...items.filter(s => Number(s.is_done))];
 
 /** TASK-16: the chosen sort order, read by every group so each section follows it. */
 export const SortContext = createContext('due');
@@ -23,6 +27,9 @@ export const SortContext = createContext('due');
 export const TaskRow = ({ task, category, now, onComplete, onToday, onPlan, onMore, onFocus, onOpen, showToday = true }) => {
     const due = describeDue(task, now);
     const subs = useSubtaskCount(task.id);
+    const [subsOpen, setSubsOpen] = useState(false);
+    const subItems = subs ? openFirst(subs.items) : [];
+    const hiddenSubs = Math.max(0, subItems.length - SUBS_SHOWN);
     const p = Number(task.priority) || 0;
     return (
         <li
@@ -73,9 +80,9 @@ export const TaskRow = ({ task, category, now, onComplete, onToday, onPlan, onMo
                     <MoreHorizontal size={16} />
                 </button>
             </span>
-            {subs && subs.items.length > 0 && (
-                <ul className="tk-li-branch" aria-label={`Subtasks of ${task.title}`}>
-                    {subs.items.slice(0, 5).map((s) => (
+            {subItems.length > 0 && (
+                <ul className="tk-li-branch" id={`tk-subs-${task.id}`} aria-label={`Subtasks of ${task.title}`}>
+                    {(subsOpen ? subItems : subItems.slice(0, SUBS_SHOWN)).map((s) => (
                         <li key={s.id} className={`tk-li-bitem ${Number(s.is_done) ? 'is-done' : ''}`}>
                             <button
                                 type="button" className={`tk-check is-small ${Number(s.is_done) ? 'is-on' : ''}`} aria-pressed={Boolean(Number(s.is_done))}
@@ -85,8 +92,15 @@ export const TaskRow = ({ task, category, now, onComplete, onToday, onPlan, onMo
                             <span className="tk-li-btitle">{s.title}</span>
                         </li>
                     ))}
-                    {subs.items.length > 5 && (
-                        <li className="tk-li-bitem"><button type="button" className="tk-li-bmore" onClick={() => onOpen?.(task)}>+{subs.items.length - 5} more</button></li>
+                    {hiddenSubs > 0 && (
+                        <li className="tk-li-bitem">
+                            <button
+                                type="button" className={`tk-li-bmore ${subsOpen ? 'is-open' : ''}`} aria-expanded={subsOpen} aria-controls={`tk-subs-${task.id}`}
+                                onClick={() => setSubsOpen(o => !o)}
+                            >
+                                {subsOpen ? 'Show fewer' : `${hiddenSubs} more`} <ChevronDown size={13} strokeWidth={2.5} />
+                            </button>
+                        </li>
                     )}
                 </ul>
             )}

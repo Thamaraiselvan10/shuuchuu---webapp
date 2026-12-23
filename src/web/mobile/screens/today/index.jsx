@@ -1,15 +1,16 @@
 // WEB-ONLY. Today (the Dashboard) for phones: a vertical card stack built from the desktop DashboardParts.
 // State and handlers: useTodayData.js (mirror of src/pages/Dashboard.jsx). Customize replaces the desktop edit mode.
 import React, { useMemo } from 'react';
-import { CheckCircle, Leaf, Repeat, Settings2, StickyNote, Target, Timer } from '../../../../components/icons';
+import { CheckCircle, Repeat, Settings2, Target } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import CoinChip from '../../components/CoinChip';
 import { useBellAction } from '../../hooks/useShell';
 import { useSheet } from '../../components/Sheet';
 import { useLayer } from '../../hooks/useBackStack';
 import {
-    Card, CloseDay, DayStrip, FocusProgress, GoalSteps, HabitsToday, NowCard, QuickCapture, SoonRow, WellnessCorner,
+    Card, CloseDay, DayStrip, GoalSteps, HabitsToday, HeroCapture, NowCard, SoonRow, TodaySuggestion,
 } from '../../../../components/dashboard/DashboardParts';
+import { TodayGlance } from '../../../../components/dashboard/TodayGlance';
 import '../../../../components/tasks/tasks.css';
 import '../../../../components/goals/goals.css';
 import '../../../../components/dashboard/dashboard.css';
@@ -53,33 +54,11 @@ export default function TodayScreen() {
                         <HabitsToday habits={d.todaysHabits} onCheck={d.checkHabit} onOpen={() => navigate('/habits')} />
                     </Card>
                 );
-            case 'dailyProgress':
-                return (
-                    <Card key={id} {...common} title={label} icon={Timer}>
-                        <FocusProgress minutes={d.minutes} goalHours={d.dailyGoalHours} onSetGoal={d.setDailyGoalHours} week={d.week} />
-                    </Card>
-                );
             case 'goals':
                 return (
                     <Card key={id} {...common} title={label} icon={Target}
                         action={<button type="button" className="db-link" onClick={() => navigate('/goals')}>Goals</button>}>
                         <GoalSteps goals={d.goalRows} busyId={d.busyStep} onDoToday={d.doStepToday} onOpen={(g) => navigate(`/goals/${g.id}`)} onOpenAll={() => navigate('/goals')} />
-                    </Card>
-                );
-            case 'dailyArticle':
-                return (
-                    <Card key={id} {...common} title={label} icon={Leaf}
-                        action={<button type="button" className="db-link" onClick={() => navigate('/wellness')}>Wellness</button>}>
-                        <WellnessCorner checkin={d.checkin} onCheckin={d.setCheckin} article={d.article}
-                            onOpenArticle={() => navigate(`/wellness?articleId=${d.article.id}`)}
-                            onOpenWellness={(q) => navigate(`/wellness${q ? `?${q}` : ''}`)} />
-                    </Card>
-                );
-            case 'notes':
-                return (
-                    <Card key={id} {...common} title={label} icon={StickyNote}>
-                        <QuickCapture notes={d.notes} onAddTask={d.addFromCapture} onAddNote={async (t) => { await d.addNote(t); }}
-                            onOpenNotes={(n) => navigate(n?.id ? `/notes?note=${n.id}` : '/notes')} />
                     </Card>
                 );
             default:
@@ -92,7 +71,16 @@ export default function TodayScreen() {
             <div className={`db-page mx-today is-${phase}`}>
                 <NowCard phase={phase} greeting={d.greeting} name={name} mission={d.profile.mission} date={d.date}
                     candidates={d.candidates} index={d.nowIndex} onNext={() => d.setNowIndex((i) => i + 1)} onAction={d.onNowAction}
-                    strip={d.strip} editing={false}>
+                    strip={d.strip} editing={false} sky={d.sky} arc={d.arc} still={d.still} closed={d.closedToday}
+                    suggestion={widgets.dailyArticle !== false && d.article ? (
+                        <TodaySuggestion article={d.article} onOpen={() => navigate(`/wellness?articleId=${d.article.id}`)} />
+                    ) : null}
+                    capture={<HeroCapture onAddTask={d.addFromCapture} onAddNote={async (t) => { await d.addNote(t); }} />}
+                    glance={widgets.glance !== false ? (
+                        <TodayGlance minutes={d.minutes} goalHours={d.dailyGoalHours} onSetGoal={d.setDailyGoalHours} editing={false}
+                            focus={d.focus} habits={d.todaysHabits} week={d.week} still={d.still}
+                            onOpen={(id) => navigate(id === 'focus' ? '/focus' : id === 'tasks' ? '/tasks?focus=true' : '/habits')} />
+                    ) : null}>
                     {widgets.dayStrip !== false && (
                         <DayStrip strip={d.strip} allDay={d.todayEvents.filter((e) => e.allDay)} dueToday={d.dueToday}
                             onFree={() => d.startFocus(null)} onOpenCalendar={() => navigate(`/calendar?day=${d.today}`)} />
