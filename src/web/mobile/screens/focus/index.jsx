@@ -1,7 +1,7 @@
 // WEB-ONLY. Phone Focus (WP-2): setup (type, dial, presets, task, today, music, parked thoughts), running (full screen, tab bar hidden,
 // wake lock, park-a-thought) and the session-end card inline. All state lives in TimerContext; this file only renders it.
 import React, { useState } from 'react';
-import { Check, ChevronRight, Coffee, Hourglass, ListTodo, Music, Pause, Play, Plus, Repeat, Square, StickyNote, Target, Volume2, VolumeX, X, ArrowRight } from '../../../../components/icons';
+import { Check, ChevronRight, Coffee, Timer as TimerIcon, Hourglass, ListTodo, Music, Pause, Play, Plus, Repeat, Square, StickyNote, Target, Volume2, VolumeX, X, ArrowRight } from '../../../../components/icons';
 import Screen from '../../components/Screen';
 import Segmented from '../../components/Segmented';
 import { IconButton } from '../../components/AppBar';
@@ -24,7 +24,17 @@ import '../../../../components/focus/focus.css';
 import './focus.css';
 import { Emoji } from '../../../../components/icons/Emoji';
 
-const TYPE_OPTIONS = Object.entries(SESSION_TYPES).map(([value, t]) => ({ value, label: t.label }));
+// FOCUS-11: Focus / Pomodoro / Breaks, like the desktop page.
+const TAB_OPTIONS = [
+    { value: 'focus', label: 'Focus' },
+    { value: 'pomodoro', label: 'Pomodoro' },
+    { value: 'breaks', label: 'Breaks' },
+];
+const TAB_ICON = { focus: Target, pomodoro: TimerIcon, breaks: Coffee };
+const BREAK_OPTIONS = [
+    { value: 'shortBreak', label: SESSION_TYPES.shortBreak.label },
+    { value: 'longBreak', label: SESSION_TYPES.longBreak.label },
+];
 
 function ParkingLot({ f, parkText, setParkText }) {
     const { parked, active, removeParked, restoreParked } = f;
@@ -80,23 +90,23 @@ export default function FocusScreen() {
     const nav = useMobileNav();
     const [pickerOpen, setPickerOpen] = useState(false);
     const [parkText, setParkText] = useState('');
-    const { mode, active, isFocus, task, est, duration, sessionType, parked } = f;
+    const { mode, active, isFocus, task, est, duration, sessionType, parked, tab, cycle, POMODORO } = f;
 
     useWakeLock(mode === 'running');
 
-    const requestType = async (type) => {
-        if (type === sessionType) return;
-        if (!active) { f.chooseType(type); return; }
+    const requestTab = async (next) => {
+        if (next === tab) return;
+        if (!active) { f.chooseTab(next); return; }
         await choose({
             title: 'End this session?',
-            message: `Switching to ${SESSION_TYPES[type].label.toLowerCase()} ends the current session. Minutes so far are still saved.`,
+            message: `Switching to ${next} ends the current session. Minutes so far are still saved.`,
             cancelLabel: 'Keep going',
-            actions: [{ label: 'End and switch', danger: true, onSelect: () => f.confirmSwitch(type) }],
+            actions: [{ label: 'End and switch', danger: true, onSelect: () => f.confirmSwitch(next) }],
         });
     };
     const switchType = () => choose({
         title: 'Session type',
-        actions: TYPE_OPTIONS.map((o) => ({ label: o.label, icon: o.value === sessionType ? <Check size={20} /> : (o.value === 'focus' ? <Target size={20} /> : <Coffee size={20} />), onSelect: () => setTimeout(() => requestType(o.value), 360) })), // chained sheet: let the first one's history pop settle
+        actions: TAB_OPTIONS.map((o) => { const I = TAB_ICON[o.value]; return { label: o.label, icon: o.value === tab ? <Check size={20} /> : <I size={20} />, onSelect: () => setTimeout(() => requestTab(o.value), 360) }; }), // chained sheet: let the first one's history pop settle
     });
     const endSession = () => choose({
         title: 'End this session now?',
@@ -143,17 +153,20 @@ export default function FocusScreen() {
             actions={actions}
             bottomBar={bottomBar}
         >
-            <div className={`fx-page mx-fx type-${sessionType} mode-${mode}`}>
+            <div className={`fx-page mx-fx type-${sessionType} mode-${mode}${cycle.on ? ' is-pomodoro' : ''}`}>
                 {!active && (
                     <div className="mx-fx-top">
-                        <Segmented value={sessionType} options={TYPE_OPTIONS} onChange={requestType} aria-label="Session type" />
+                        <Segmented value={tab} options={TAB_OPTIONS} onChange={requestTab} className={`mx-fx-tabs is-${tab}`} aria-label="Session type" />
+                        {tab === 'breaks' && mode === 'setup' && (
+                            <Segmented value={sessionType} options={BREAK_OPTIONS} onChange={f.chooseBreak} className="mx-seg-inline mx-fx-breaks" aria-label="Choose a break" />
+                        )}
                     </div>
                 )}
 
                 {mode !== 'completed' && (
                     <section className={`mx-fx-stage${f.flash ? ' is-flash' : ''}`} aria-label="Timer">
                         <div className="mx-fx-dialwrap">
-                            <FocusDial mode={mode} durationMinutes={duration} remaining={f.remaining} onChangeMinutes={f.setDuration} />
+                            <FocusDial mode={mode} durationMinutes={duration} remaining={f.remaining} onChangeMinutes={tab === 'pomodoro' ? undefined : f.setDuration} />
                         </div>
                         <div className="mx-fx-info">
                             <div className="mx-fx-readout" aria-live="polite">
@@ -169,7 +182,17 @@ export default function FocusScreen() {
                                     taskTitle={task?.title || ''} seed={f.lineSeed} lastParkedAt={f.lastParkedAt}
                                 />
                             </div>
-                            {mode === 'setup' && (
+                            {tab === 'pomodoro' && mode !== 'completed' && (
+                                <div className="fx-cycle mx-fx-cycle">
+                                    <ol className="fx-cycle-dots" aria-label={`Round ${cycle.round} of ${POMODORO.rounds}`}>
+                                        {Array.from({ length: POMODORO.rounds }).map((_, i) => (
+                                            <li key={i} className={i + 1 < cycle.round ? 'is-done' : i + 1 === cycle.round ? 'is-now' : ''} />
+                                        ))}
+                                    </ol>
+                                    {mode === 'setup' && <p className="fx-cycle-text">{POMODORO.focus} min focus, {POMODORO.short} min break. A {POMODORO.long} min break after round {POMODORO.rounds}. Each phase starts by itself.</p>}
+                                </div>
+                            )}
+                            {mode === 'setup' && tab !== 'pomodoro' && (
                                 <div className="mx-fx-presets" role="group" aria-label="Quick durations">
                                     {(isFocus ? PRESETS : BREAK_PRESETS).map((m) => (
                                         <Chip key={m} active={duration === m} onClick={() => f.setDuration(m)}>{m >= 60 ? formatMinutes(m) : `${m}m`}</Chip>

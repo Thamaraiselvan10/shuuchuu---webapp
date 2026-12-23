@@ -2,7 +2,11 @@
    this file only lays them out for a phone. */
 
 .mx-fx.fx-page { min-height: 0; padding: 4px 0 24px; gap: 14px; }
-.mx-fx-top { padding: 0; }
+.mx-fx-top { padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.mx-fx-tabs.is-pomodoro .mx-seg-btn.is-on { color: #e0775c; } /* mirrors .fx-type.is-active.t-pomodoro */
+[data-theme='light'] .mx-fx-tabs.is-pomodoro .mx-seg-btn.is-on { color: #cf5f43; }
+.mx-fx-cycle { max-width: 100%; gap: 8px; }
+.mx-fx-cycle .fx-cycle-text { font-size: 13px; padding: 0 8px; }
 .mx-fx-top .mx-seg-btn::before { content: ''; position: absolute; inset: -3px 0; }
 
 /* ---------- Stage ---------- */

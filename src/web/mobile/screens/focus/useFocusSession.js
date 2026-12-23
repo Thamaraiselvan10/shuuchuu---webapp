@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { startOfDay } from 'date-fns';
 import { useSettings } from '../../../../context/SettingsContext';
-import { useTimerContext, SESSION_TYPES } from '../../../../context/TimerContext';
+import { useTimerContext, SESSION_TYPES, POMODORO } from '../../../../context/TimerContext';
 import { useTasks } from '../../../../context/TasksContext';
 import { useToast } from '../../../../context/ToastContext';
 import { sessionService } from '../../../../services/sessionService';
@@ -61,7 +61,7 @@ export function useFocusSession() {
         duration, timeLeft, mode, startTimer, stopTimer, setDuration, setMode,
         sessionType, setSessionType, linkedTask, setLinkedTask,
         parked, addParked, removeParked, clearParked, lastSession,
-        getTodayMinutes, dailyGoalHours, getStreak,
+        getTodayMinutes, dailyGoalHours, getStreak, cycle, startPomodoro, endPomodoro,
     } = timer;
     const { tasks, addTask } = useTasks();
     const { settings, updateSettings } = useSettings();
@@ -81,6 +81,8 @@ export function useFocusSession() {
     const handledNav = useRef(null);
 
     const isFocus = sessionType === 'focus';
+    // FOCUS-11: the three tabs, same rule as the desktop page.
+    const tab = cycle.on ? 'pomodoro' : isFocus ? 'focus' : 'breaks';
     const active = mode === 'running' || mode === 'paused';
 
     const task = useMemo(() => {
@@ -121,6 +123,7 @@ export function useFocusSession() {
             if (t) linkTask(t);
             else if (st.taskTitle) setLinkedTask({ id: st.taskId, title: st.taskTitle });
         }
+        endPomodoro();
         setSessionType('focus');
         if (mode === 'completed') setMode('setup');
         setShowRules(true);
@@ -128,15 +131,27 @@ export function useFocusSession() {
 
     /* ---------- Session type ---------- */
 
-    /** Idle: switch at once. Running: the screen asks first, then calls confirmSwitch(type). */
-    const chooseType = (type) => {
-        if (type === sessionType) return;
-        setSessionType(type);
-        setDuration(type === 'focus' && task ? durationForTask(task, 25) : SESSION_TYPES[type].defaultMinutes);
+    /** Idle: switch at once. Running: the screen asks first, then calls confirmSwitch(tab). Same steps as Timer.jsx applyTab. */
+    const applyTab = (next) => {
+        if (next === 'pomodoro') { startPomodoro(); return; }
+        endPomodoro();
+        if (next === 'focus') {
+            setSessionType('focus');
+            setDuration(task ? durationForTask(task, 25) : SESSION_TYPES.focus.defaultMinutes);
+        } else {
+            setSessionType('shortBreak');
+            setDuration(SESSION_TYPES.shortBreak.defaultMinutes);
+        }
         if (mode !== 'setup') setMode('setup');
     };
-    const confirmSwitch = (type) => {
+    const chooseTab = (next) => { if (next !== tab) applyTab(next); };
+    const confirmSwitch = (next) => {
         stopTimer();
+        applyTab(next);
+    };
+    /** Breaks tab: short or long (idle only). */
+    const chooseBreak = (type) => {
+        if (type === sessionType || active) return;
         setSessionType(type);
         setDuration(SESSION_TYPES[type].defaultMinutes);
     };
@@ -199,8 +214,8 @@ export function useFocusSession() {
     const est = Number(task?.estimated_minutes) || 0;
     const completedFocus = mode === 'completed' && (lastSession?.type || sessionType) === 'focus';
     const statusText = {
-        setup: isFocus ? 'Drag the ring to set your time' : 'Set your break',
-        running: isFocus ? 'Focusing' : 'On a break',
+        setup: tab === 'pomodoro' ? `Round ${cycle.round} of ${POMODORO.rounds}` : isFocus ? 'Drag the ring to set your time' : 'Set your break',
+        running: tab === 'pomodoro' ? (isFocus ? `Focusing, round ${cycle.round} of ${POMODORO.rounds}` : 'On a break') : isFocus ? 'Focusing' : 'On a break',
         paused: 'Paused',
         completed: !completedFocus ? 'Break over' : lastSession?.interrupted ? 'Session ended' : 'Session complete',
     }[mode];
@@ -212,7 +227,7 @@ export function useFocusSession() {
         ...timer, tasks, settings, isMusicEnabled, playlist, currentTrack,
         music, track, groups, tracks, musicVolume, musicNow, setMusicVolume, DEFAULT_TRACK_ID,
         showRules, setShowRules, taskMinutes, sessionsToday, flash,
-        isFocus, active, task, linkTask, chooseType, confirmSwitch, confirmStart,
+        isFocus, active, task, linkTask, tab, chooseTab, chooseBreak, confirmSwitch, POMODORO, confirmStart,
         parkToTask, parkAllToNotes, addParked, toggleMusic, changeTrack,
         remaining, clock, todayMinutes, goalMinutes, goalPct, streak, est, completedFocus, statusText, rules, lineSeed, lastParkedAt,
         setDuration: (m) => setDuration(clamp(m, DIAL_MIN, DIAL_MAX)),
