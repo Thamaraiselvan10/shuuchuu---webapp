@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Diary.jsx @ 0f89363
+// MIRRORS src/pages/Diary.jsx @ 3ddd965
 // Phone/tablet data layer for the Diary. Same services (diaryService, diaryVault, calendarService), same storage keys
 // (diary_protect_hidden), same rules as the desktop page:
 //  - entries are only ever loaded while the vault is unlocked; locking clears every plaintext copy held in memory

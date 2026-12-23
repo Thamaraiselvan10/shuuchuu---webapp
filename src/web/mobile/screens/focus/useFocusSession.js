@@ -1,4 +1,4 @@
-// MIRRORS src/pages/Timer.jsx @ 6ef8270
+// MIRRORS src/pages/Timer.jsx @ 3ddd965
 // WEB-ONLY. The Focus page's state and handlers without its markup: link a task, session type, rules before start, deep-link autoStart
 // (location.state { autoStart, taskId, taskTitle, timestamp }), parking lot, music, today stats. The timer itself stays in TimerContext
 // (so it survives navigation). Same services, no new storage keys.
