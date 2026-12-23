@@ -918,9 +918,10 @@
    and the cards start level with the top of the dial (below the Focus / Pomodoro / Breaks tabs). */
 @media (min-width: 1181px) {
     .fx-layout {
-        grid-template-columns: minmax(0, 460px) minmax(280px, 340px);
+        /* FOCUS-19: the column hugs the dial and presets (317 px), so the cards sit right beside the clock */
+        grid-template-columns: minmax(0, 392px) minmax(280px, 340px);
         justify-content: center;
-        column-gap: clamp(32px, 4vw, 56px);
+        column-gap: 28px;
         align-items: start;
         /* A fixed top, not centred: centring re-centred the whole pair whenever the timer column changed height
            ("Before you start", session end), so the tabs and cards jumped. */
