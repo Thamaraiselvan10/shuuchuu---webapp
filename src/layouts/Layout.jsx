@@ -10,6 +10,7 @@ import { useArrivalOpen } from '../hooks/useArrivalOpen';
 import { useOnboardingOpen } from '../hooks/useOnboardingOpen';
 import { useSyncBridge } from '../hooks/useSyncBridge';
 import { useSocialBridge } from '../hooks/useSocialBridge';
+import { useHydrationReminder } from '../hooks/useHydrationReminder';
 import { play as playSound, musicPlay, musicPause, musicStop, musicSetVolume } from '../services/sound';
 import { resolveTrack, userTracks, nextUserTrack, trackRef, rollShuffle, SHUFFLE_ID } from '../utils/focusMusic';
 
@@ -193,6 +194,7 @@ const Layout = () => {
     const onFocusPage = location.pathname === '/focus';
     const arrivalOpen = useArrivalOpen();
     const onboardingOpen = useOnboardingOpen();
+    useHydrationReminder(); // FOCUS-18: a water-drops reminder after every N minutes of focus (off by default)
     useSocialBridge(); // SOC-10: one-time notices about shared goals (removed, stopped sharing, new owner)
     const syncVersion = useSyncBridge(); // SYNC-1: reload after the cloud changed data, ask the first-sync question
     const [endView, setEndView] = useState(() => {

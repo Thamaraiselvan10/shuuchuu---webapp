@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { format } from 'date-fns';
+import { format, addDays } from 'date-fns';
 import {
     Plus, Play, Pin, PinOff, CheckCircle2, Circle, CalendarPlus, CalendarClock, Trash2, FolderOpen, Inbox, CalendarDays, ArrowDownUp,
+    Sunrise, Sun, Sunset, Clock, SlidersHorizontal, ChevronDown,
 } from '../components/icons';
 import { useTasks } from '../context/TasksContext';
 import { useToast } from '../context/ToastContext';
@@ -19,10 +20,14 @@ import { DEFAULT_CATEGORY_ICON, iconForName } from '../data/categoryIcons';
 import ProgressPanel from '../components/tasks/ProgressPanel';
 import TaskDetail from '../components/tasks/TaskDetail';
 import RescheduleModal from '../components/tasks/RescheduleModal';
-import { TaskGroup, TabEmpty, TodayList, SortContext } from '../components/tasks/TaskLists';
+import { TaskGroup, TodayList, SortContext, InboxClear } from '../components/tasks/TaskLists';
 import { TasksNav, CategoryFilter } from '../components/tasks/TasksNav';
 import TaskComposer from '../components/tasks/TaskComposer';
-import { splitTasks, SORT_OPTIONS } from '../utils/taskPlan';
+import { splitTasks, SORT_OPTIONS, PLAN_TIMES, atMinutes, timeStillAhead, planPatch, planSnapshot } from '../utils/taskPlan';
+import PlanModal from '../components/tasks/PlanModal';
+import PlannedBoard from '../components/tasks/PlannedBoard';
+import { useSettings } from '../context/SettingsContext';
+import { fmtTime } from '../utils/calendarInsights';
 import NewTaskModal from '../components/tasks/NewTaskModal';
 import TaskDock from '../components/tasks/TaskDock';
 import QuickCapture from '../components/tasks/QuickCapture';
@@ -72,6 +77,7 @@ const Tasks = () => {
     const confirm = useConfirm();
     const timer = useTimerContext();
     const navigate = useNavigate();
+    const { settings } = useSettings();
 
     // Categories with icons
     const [categories, setCategories] = useState(() => {
@@ -124,6 +130,7 @@ const Tasks = () => {
     const [isNewCategoryModalOpen, setIsNewCategoryModalOpen] = useState(false);
     const [sortBy, setSortBy] = useState(() => (['due', 'priority', 'newest', 'oldest'].includes(localStorage.getItem('tasks_sort')) ? localStorage.getItem('tasks_sort') : 'due')); // TASK-16
     const [sortMenu, setSortMenu] = useState(null);
+    const [catMenu, setCatMenu] = useState(null); // TASK-20: the category filter menu on Planned later
     const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
     // One task sent to the reschedule dialog from its menu (UI-2). Null means the overdue list.
     const [rescheduleOne, setRescheduleOne] = useState(null);
@@ -172,6 +179,7 @@ const Tasks = () => {
 
     // Context menu
     const [contextMenu, setContextMenu] = useState(null);
+    const [planPick, setPlanPick] = useState(null); // TASK-19: { task, day?, minutes? } for the Plan dialog
 
     // Refs
     const containerRef = useRef(null);
@@ -505,15 +513,40 @@ const Tasks = () => {
         await setTodayFocus([task.id], true);
         showToast(`Added to today: ${truncate(task.title, 32)}`, 'success', { action: { label: 'Undo', onClick: () => setTodayFocus([task.id], false) } });
     };
-    // TASK-13: give a task a day. Today = Today's tasks; the others set the due day (reversible with Undo).
-    const handlePlanTask = async (task, kind) => {
-        if (kind === 'today') return handleAddToToday(task);
-        const prev = { due_at: task.due_at || null, planned_start: task.planned_start || null, planned_minutes: task.planned_minutes || null, focus_date: task.focus_date || null };
-        const patch = kind === 'none'
-            ? { due_at: null, planned_start: null, planned_minutes: null }
-            : { due_at: rescheduleDueDate(kind, task, now), planned_start: null, planned_minutes: null, focus_date: null };
+    // TASK-13 / TASK-19: give a task a day, then a time or "no time" (planPatch in utils/taskPlan.js). Undo restores it.
+    const handlePlanTask = async (task, day, minutes) => {
+        const prev = planSnapshot(task);
+        const patch = day === null
+            ? { due_at: null, planned_start: null, planned_minutes: null, focus_date: null, is_today_focus: 0 }
+            : planPatch(task, day, minutes, new Date());
         await updateTask(task.id, patch);
-        showToast(kind === 'none' ? 'Back in your Inbox' : `Planned: ${truncate(task.title, 32)}`, 'success', { action: { label: 'Undo', onClick: () => updateTask(task.id, prev) } });
+        setPlanPick(null);
+        let msg = 'Back in your Inbox';
+        if (day !== null) {
+            const when = day === dayKey(now) ? 'today' : format(new Date(`${day}T12:00:00`), 'EEE d MMM');
+            msg = minutes == null
+                ? (day === dayKey(now) ? `Added to today: ${truncate(task.title, 28)}` : `Planned for ${when}: ${truncate(task.title, 28)}`)
+                : `Planned for ${when} at ${fmtTime(atMinutes(day, minutes))}. It's on your Calendar too.`;
+        }
+        showToast(msg, 'success', { action: { label: 'Undo', onClick: () => updateTask(task.id, prev) } });
+    };
+
+    // TASK-20: the day columns in Planned later. Add straight into a day (no time); drag a card to move it, keeping its time.
+    const handleAddToDay = async (title, day) => {
+        try {
+            const created = await addTask({ title, category: catFilter && catFilter !== '__none' ? catFilter : '', focus_date: day, is_today_focus: 0 });
+            showToast(`Planned for ${format(new Date(`${day}T12:00:00`), 'EEE d MMM')}: ${truncate(title, 28)}`, 'success', { action: { label: 'Undo', onClick: () => deleteTask(created.id) } });
+        } catch {
+            showToast('Could not save the task. Restart the app if this keeps happening.', 'error');
+        }
+    };
+    const handleMoveToDay = async (id, day) => {
+        const task = tasks.find(t => t.id === id);
+        if (!task) return;
+        const at = task.planned_start ? new Date(task.planned_start) : null;
+        if (!at && task.focus_date === day) return;
+        if (at && dayKey(at) === day) return;
+        await handlePlanTask(task, day, at ? at.getHours() * 60 + at.getMinutes() : null);
     };
 
     const handleCompleteFocusTask = async (task) => {
@@ -727,6 +760,7 @@ const Tasks = () => {
             done
                 ? { label: 'Mark not done', icon: <Circle size={15} />, onSelect: () => updateTaskStatus(task.id, 'pending') }
                 : { label: 'Mark complete', icon: <CheckCircle2 size={15} />, onSelect: () => updateTaskStatus(task.id, 'completed') },
+            { label: 'Plan…', icon: <CalendarClock size={15} />, hidden: done, onSelect: () => { const anchor = contextMenu?.anchor; setContextMenu({ type: 'plan', data: task, anchor }); } },
             { label: 'Move to tomorrow', icon: <CalendarPlus size={15} />, hidden: done || !hasDate, onSelect: () => handleMoveToTomorrow(task) },
             { label: 'Reschedule…', icon: <CalendarClock size={15} />, hidden: done || !task.due_at, onSelect: () => { setRescheduleOne(task); setIsRescheduleOpen(true); } },
             'divider',
@@ -734,13 +768,34 @@ const Tasks = () => {
         ];
     };
 
-    const planMenuItems = (task) => [
-        { label: 'Today', icon: <Pin size={15} />, onSelect: () => handlePlanTask(task, 'today'), hidden: isInTodayFocus(task, now) },
-        { label: 'Tomorrow', icon: <CalendarPlus size={15} />, onSelect: () => handlePlanTask(task, 'tomorrow') },
-        { label: 'Next week', icon: <CalendarClock size={15} />, onSelect: () => handlePlanTask(task, 'next-week') },
-        { label: 'Pick a date…', icon: <CalendarDays size={15} />, onSelect: () => { setRescheduleOne(task); setIsRescheduleOpen(true); } },
-        ...((task.due_at || task.planned_start) ? ['divider', { label: 'Remove the date (back to Inbox)', icon: <Inbox size={15} />, onSelect: () => handlePlanTask(task, 'none') }] : []),
+    // TASK-19: step 1 picks the day, step 2 (same spot) asks for a time or "no time".
+    const openTimeStep = (task, day) => { const anchor = contextMenu?.anchor; setContextMenu({ type: 'plan-time', data: { task, day }, anchor }); };
+    const planMenuItems = (task) => {
+        const today = dayKey(now);
+        const hasPlan = task.due_at || task.planned_start || (task.focus_date && task.focus_date >= today);
+        return [
+            { label: 'Today', icon: <Pin size={15} />, onSelect: () => openTimeStep(task, today) },
+            { label: 'Tomorrow', icon: <CalendarPlus size={15} />, hint: format(addDays(now, 1), 'EEE'), onSelect: () => openTimeStep(task, dayKey(addDays(now, 1))) },
+            { label: 'Next week', icon: <CalendarClock size={15} />, hint: format(addDays(now, 7), 'EEE d'), onSelect: () => openTimeStep(task, dayKey(addDays(now, 7))) },
+            { label: 'Pick a date…', icon: <CalendarDays size={15} />, onSelect: () => setPlanPick({ task }) },
+            ...(hasPlan ? ['divider', { label: 'Remove the date (back to Inbox)', icon: <Inbox size={15} />, onSelect: () => handlePlanTask(task, null) }] : []),
+        ];
+    };
+    const TIME_ICONS = { morning: Sunrise, afternoon: Sun, evening: Sunset };
+    const timeMenuItems = ({ task, day }) => [
+        { label: 'No time, just the day', icon: <CalendarDays size={15} />, onSelect: () => handlePlanTask(task, day, null) },
+        'divider',
+        ...PLAN_TIMES.map(t => {
+            const Icon = TIME_ICONS[t.id];
+            return {
+                label: t.label, icon: <Icon size={15} />, hint: fmtTime(atMinutes(day, t.minutes)),
+                hidden: !timeStillAhead(day, t.minutes, new Date()),
+                onSelect: () => handlePlanTask(task, day, t.minutes),
+            };
+        }),
+        { label: 'Pick a time…', icon: <Clock size={15} />, onSelect: () => setPlanPick({ task, day }) },
     ];
+    const timeCaption = (day) => `${day === dayKey(now) ? 'Today' : format(new Date(`${day}T12:00:00`), 'EEE d MMM')} · what time?`;
 
     const categoryMenuItems = (category) => [
         { label: 'Open', icon: <FolderOpen size={15} />, onSelect: () => openCategoryWindow(category) },
@@ -748,6 +803,9 @@ const Tasks = () => {
         'divider',
         { label: 'Delete category', icon: <Trash2 size={15} />, danger: true, onSelect: () => handleDeleteCategory(category) },
     ];
+
+    // TASK-21: the empty Inbox. Its add box floats over the empty state (nothing moves); the first task added ends it.
+    const inboxClear = tab === 'inbox' && split.inbox.length === 0;
 
     const rowProps = { onOpen: (t) => setDetailId(t.id), onComplete: handleCompleteRow, onToday: handleAddToToday, onPlan: handlePlanMenu, onMore: handleTaskContextMenu };
 
@@ -772,6 +830,18 @@ const Tasks = () => {
 
                 <div className="tk-navrow">
                     <TasksNav tab={tab} onChange={setTab} counts={tabCounts} />
+                    {tab === 'planned' && categories.length > 0 && (() => {
+                        const current = catFilter === '__none' ? 'No category' : catFilter || 'All categories';
+                        return (
+                            <button
+                                type="button" className={`tk-sort tk-catfilter ${catFilter ? 'is-on' : ''}`} aria-haspopup="menu"
+                                aria-label={`Filter by category: ${current}`}
+                                onClick={(e) => setCatMenu({ rect: e.currentTarget.getBoundingClientRect() })}
+                            >
+                                <SlidersHorizontal size={14} /> <span className="tk-catfilter-name">{current}</span> <ChevronDown size={13} />
+                            </button>
+                        );
+                    })()}
                     <button
                         type="button" className="tk-sort" aria-haspopup="menu" aria-label={`Sort tasks: ${SORT_OPTIONS.find(o => o.id === sortBy)?.label}`}
                         onClick={(e) => setSortMenu({ rect: e.currentTarget.getBoundingClientRect() })}
@@ -779,6 +849,21 @@ const Tasks = () => {
                         <ArrowDownUp size={14} /> {SORT_OPTIONS.find(o => o.id === sortBy)?.label}
                     </button>
                 </div>
+                {catMenu && (() => {
+                    const planned = [...allSplit.overdue, ...allSplit.days.flatMap(d => d.tasks)];
+                    const count = (k) => planned.filter(t => (k === '__none' ? !t.category : t.category === k)).length;
+                    return (
+                        <ActionMenu
+                            anchor={{ rect: catMenu.rect }} caption="Show tasks from" label="Filter by category" onClose={() => setCatMenu(null)}
+                            items={[
+                                { label: 'All categories', checked: !catFilter, hint: String(planned.length), onSelect: () => setCatFilter('') },
+                                'divider',
+                                ...categories.map(c => ({ label: c.name, icon: <CategoryIcon value={c.icon} category={c} size={15} />, checked: catFilter === c.name, hint: String(count(c.name)), onSelect: () => setCatFilter(c.name) })),
+                                ...(hasUncategorised ? [{ label: 'No category', checked: catFilter === '__none', hint: String(count('__none')), onSelect: () => setCatFilter('__none') }] : []),
+                            ]}
+                        />
+                    );
+                })()}
                 {sortMenu && (
                     <ActionMenu
                         anchor={{ rect: sortMenu.rect }} caption="Sort each list by" onClose={() => setSortMenu(null)}
@@ -786,7 +871,7 @@ const Tasks = () => {
                     />
                 )}
 
-                {tab !== 'today' && categories.length > 0 && (
+                {tab === 'inbox' && categories.length > 0 && (
                     <CategoryFilter
                         counts={(() => {
                             const list = tab === 'inbox' ? allSplit.inbox : [...allSplit.overdue, ...allSplit.days.flatMap(d => d.tasks)];
@@ -805,9 +890,9 @@ const Tasks = () => {
                 )}
 
                 <SortContext.Provider value={sortBy}>
-                <div className="tk-top is-wide">
+                <div className={`tk-top is-wide ${tab === 'planned' ? 'is-board' : ''} ${inboxClear ? 'is-clear' : ''} ${inboxClear && composer ? 'has-float' : ''}`}>
                     <div className="tk-main" role="tabpanel" id="tk-tabpanel" aria-labelledby={`tk-tab-${tab}`}>
-                        {composer ? (
+                        {tab === 'planned' || (inboxClear && !composer) ? null : composer ? (
                             <TaskComposer
                                 key={composer.key}
                                 defaults={composer}
@@ -824,11 +909,7 @@ const Tasks = () => {
                         {tab === 'inbox' && (
                             <>
                                 {split.inbox.length === 0 ? (
-                                    <TabEmpty
-                                        icon={Inbox}
-                                        title={catFilter ? 'Nothing in the Inbox for this category' : 'Your Inbox is clear'}
-                                        text="Capture anything above, right now. When you know when to do it, tap Plan to give it a day."
-                                    />
+                                    <InboxClear filtered={Boolean(catFilter)} onCapture={() => openNewTaskModal()} />
                                 ) : (
                                     <TaskGroup tasks={split.inbox} categoriesByName={categoriesByName} now={now} rowProps={rowProps} />
                                 )}
@@ -865,17 +946,17 @@ const Tasks = () => {
                                     title="Needs a new date" hint="Plans change. Pick a realistic day." tone="warn"
                                     tasks={split.overdue} categoriesByName={categoriesByName} now={now} rowProps={rowProps}
                                 />
-                                {split.days.map(day => (
-                                    <TaskGroup key={day.key} title={day.label} tasks={day.tasks} categoriesByName={categoriesByName} now={now} rowProps={rowProps} />
-                                ))}
-                                {split.plannedCount === 0 && (
-                                    <TabEmpty
-                                        icon={CalendarDays}
-                                        title="Nothing planned for later"
-                                        text="Open your Inbox and tap Plan on a task to give it a day. It will show up here, in order."
-                                        action={<button type="button" className="tk-btn tk-btn-soft" onClick={() => setTab('inbox')}>Go to Inbox</button>}
-                                    />
-                                )}
+                                <PlannedBoard
+                                    days={split.days}
+                                    now={now}
+                                    categoriesByName={categoriesByName}
+                                    rowProps={rowProps}
+                                    workStart={settings.calendar?.workStart}
+                                    workEnd={settings.calendar?.workEnd}
+                                    onAdd={handleAddToDay}
+                                    onMove={handleMoveToDay}
+                                    onViewSchedule={() => navigate('/calendar')}
+                                />
                             </>
                         )}
 
@@ -955,11 +1036,20 @@ const Tasks = () => {
                 <ActionMenu
                     anchor={contextMenu.anchor}
                     onClose={() => setContextMenu(null)}
-                    label={contextMenu.type === 'category' ? `Actions for ${contextMenu.data.name}` : contextMenu.type === 'plan' ? `Plan ${contextMenu.data.title}` : `Actions for ${contextMenu.data.title}`}
-                    caption={contextMenu.type === 'plan' ? 'Plan for' : contextMenu.anchor.rect ? undefined : truncate(contextMenu.type === 'category' ? contextMenu.data.name : contextMenu.data.title, 36)}
-                    items={contextMenu.type === 'category' ? categoryMenuItems(contextMenu.data) : contextMenu.type === 'plan' ? planMenuItems(contextMenu.data) : taskMenuItems(contextMenu.data)}
+                    key={contextMenu.type}
+                    label={contextMenu.type === 'category' ? `Actions for ${contextMenu.data.name}` : contextMenu.type === 'plan' ? `Plan ${contextMenu.data.title}` : contextMenu.type === 'plan-time' ? `Time for ${contextMenu.data.task.title}` : `Actions for ${contextMenu.data.title}`}
+                    caption={contextMenu.type === 'plan' ? 'Plan for' : contextMenu.type === 'plan-time' ? timeCaption(contextMenu.data.day) : contextMenu.anchor.rect ? undefined : truncate(contextMenu.type === 'category' ? contextMenu.data.name : contextMenu.data.title, 36)}
+                    items={contextMenu.type === 'category' ? categoryMenuItems(contextMenu.data) : contextMenu.type === 'plan' ? planMenuItems(contextMenu.data) : contextMenu.type === 'plan-time' ? timeMenuItems(contextMenu.data) : taskMenuItems(contextMenu.data)}
                 />
             )}
+
+            {/* TASK-19: Plan, pick a date and/or a time */}
+            <PlanModal
+                task={planPick?.task || null}
+                initialDay={planPick?.day}
+                onClose={() => setPlanPick(null)}
+                onPlan={(day, minutes) => handlePlanTask(planPick.task, day, minutes)}
+            />
 
             {/* Needs a new date */}
             <RescheduleModal

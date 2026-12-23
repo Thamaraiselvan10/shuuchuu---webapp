@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Lightbulb, ShieldCheck, Trash2 } from '../components/icons';
+import { Lightbulb, ShieldCheck, Sparkles, Trash2 } from '../components/icons';
 import { EXTENSIONS, EXTENSIONS_BY_ID, SHELVES } from '../data/extensions';
 import { extensionService } from '../services/appMetaService';
 import ExtensionCard from '../components/extensions/ExtensionCard';
@@ -17,6 +17,18 @@ import '../components/extensions/extensions.css';
 
 const MAX_SUGGESTIONS = 20;
 
+/* EXT-3: three soft puzzle pieces fitting together, in the accent. Code-drawn, no image files. */
+const PuzzleArt = () => (
+    <svg className="ex-hero-art" width="96" height="96" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+        <circle className="ex-art-glow" cx="48" cy="48" r="44" />
+        <path className="ex-art-a" d="M18 22 H40 V30 a6 6 0 1 1 0 12 V50 H18 Z" />
+        <path className="ex-art-b" d="M44 22 H70 V48 H62 a6 6 0 1 0 -12 0 H44 V40 a6 6 0 1 0 0 -12 Z" />
+        <path className="ex-art-c" d="M26 56 H50 a6 6 0 1 0 12 0 H70 V78 H26 Z" transform="translate(0 2)" />
+        <circle className="ex-art-spark" cx="78" cy="18" r="3" />
+        <circle className="ex-art-spark is-b" cx="14" cy="70" r="2" />
+    </svg>
+);
+
 const Extensions = () => {
     const [interest, setInterest] = useState({});
     const [suggestions, setSuggestions] = useState([]);
@@ -24,6 +36,7 @@ const Extensions = () => {
     const [openId, setOpenId] = useState(null);
     const [error, setError] = useState('');
     const [ready, setReady] = useState(false);
+    const [shelf, setShelf] = useState('all'); // EXT-3: All | body | mind | life
     const ideasRef = useRef(suggestions);
     ideasRef.current = suggestions;
 
@@ -71,39 +84,55 @@ const Extensions = () => {
     });
 
     const count = EXTENSIONS.filter(x => interest[x.id]).length;
+    const shown = shelf === 'all' ? EXTENSIONS : EXTENSIONS.filter(x => x.shelf === shelf);
+    const shelfLabel = (id) => SHELVES.find(s => s.id === id)?.label;
+    const blurb = shelf === 'all' ? 'Every tool, in one place.' : SHELVES.find(s => s.id === shelf)?.blurb;
 
     return (
         <div className="ex-page">
+            {/* EXT-3: hero with a code-drawn puzzle, one honest "Coming soon" for the whole page */}
             <header className="ex-hero">
-                <div>
+                <PuzzleArt />
+                <div className="ex-hero-text">
                     <h1 className="ex-hero-title">Extensions</h1>
-                    <p className="ex-hero-lede">Add the tools your life needs, and nothing else. They are coming soon.</p>
+                    <p className="ex-hero-lede">Make Shuuchuu yours. Add only the tools your life needs, and nothing else.</p>
+                    <span className="ex-hero-soon"><Sparkles size={13} /> Coming soon. Nothing installs yet; tell us what you'd use.</span>
                 </div>
-                {count > 0 && <span className="ex-hero-count" aria-live="polite">You'd use {count} of {EXTENSIONS.length}</span>}
             </header>
 
-            {SHELVES.map(shelf => (
-                <section key={shelf.id} className="ex-shelf" aria-labelledby={`ex-shelf-${shelf.id}`}>
-                    <div className="ex-shelf-head">
-                        <h2 id={`ex-shelf-${shelf.id}`}>{shelf.label}</h2>
-                        <span>{shelf.blurb}</span>
-                    </div>
-                    <ul className="ex-grid">
-                        {EXTENSIONS.filter(x => x.shelf === shelf.id).map(ext => (
-                            <ExtensionCard key={ext.id} ext={ext} interested={Boolean(interest[ext.id])} onToggle={toggle} onOpen={(x) => setOpenId(x.id)} />
-                        ))}
-                    </ul>
-                </section>
-            ))}
+            <div className="ex-bar">
+                <div className="ex-filter" role="radiogroup" aria-label="Show extensions for">
+                    {[{ id: 'all', label: 'All' }, ...SHELVES].map(o => {
+                        const n = o.id === 'all' ? EXTENSIONS.length : EXTENSIONS.filter(x => x.shelf === o.id).length;
+                        return (
+                            <button key={o.id} type="button" role="radio" aria-checked={shelf === o.id} className={shelf === o.id ? 'is-on' : ''} onClick={() => setShelf(o.id)}>
+                                {o.label} <span>{n}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+                <span className={`ex-count ${count ? 'is-on' : ''}`} aria-live="polite">{count ? `You'd use ${count} of ${EXTENSIONS.length}` : 'Tap "I\'d use this" on the ones you want'}</span>
+            </div>
+            <p className="ex-blurb">{blurb}</p>
+
+            <ul className="ex-tiles">
+                {shown.map(ext => (
+                    <ExtensionCard key={ext.id} ext={ext} shelfLabel={shelf === 'all' ? shelfLabel(ext.shelf) : null} interested={Boolean(interest[ext.id])} onToggle={toggle} onOpen={(x) => setOpenId(x.id)} />
+                ))}
+            </ul>
 
             <section className="ex-ask" aria-labelledby="ex-ask-title">
-                <h2 id="ex-ask-title"><Lightbulb size={17} /> Something else?</h2>
-                <p>What tool would you add?</p>
+                <div className="ex-ask-head">
+                    <span className="ex-ask-icon" aria-hidden="true"><Lightbulb size={17} /></span>
+                    <div>
+                        <h2 id="ex-ask-title">Something else?</h2>
+                        <p>What tool would you add? Saved on this computer and in your backups. Nothing is sent anywhere.</p>
+                    </div>
+                </div>
                 <form onSubmit={saveIdea} className="ex-ask-form">
                     <input value={draft} maxLength={300} onChange={(e) => setDraft(e.target.value)} placeholder="For example: a plant care log" aria-label="What tool would you add?" />
                     <button type="submit" className="tk-btn tk-btn-primary" disabled={!draft.trim()}>Save my idea</button>
                 </form>
-                <p className="ex-fine">Saved on this computer and included in your backups. Nothing is sent anywhere.</p>
                 {error && <p className="ex-error" role="alert">{error}</p>}
                 {suggestions.length > 0 && (
                     <ul className="ex-ideas">

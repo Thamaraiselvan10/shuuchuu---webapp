@@ -183,6 +183,15 @@ export const SOUNDS = {
     ] },
 
     // ----- Notifications -----
+    // FOCUS-18: hydration reminder. Three big, round water drops (low "bloop" glides) with a soft splash ring after each.
+    waterDrops: { cat: 'focus', pri: 2, len: 1.6, wet: 0.45, events: [
+        { sweep: [240, 640], t: 0, d: 0.2, v: 0.85, shape: 'pop' },
+        { n: 'G5', t: 0.05, d: 0.35, v: 0.16, voice: 'kalimba' },
+        { sweep: [200, 560], t: 0.46, d: 0.22, v: 0.8, shape: 'pop' },
+        { n: 'E5', t: 0.51, d: 0.35, v: 0.14, voice: 'kalimba' },
+        { sweep: [280, 760], t: 0.9, d: 0.24, v: 0.9, shape: 'pop' },
+        { n: 'C6', t: 0.95, d: 0.5, v: 0.16, voice: 'kalimba' },
+    ] },
     notify: { cat: 'notifications', pri: 2, len: 1.1, wet: 0.3, events: [
         { n: 'E5', t: 0, d: 0.7, v: 0.8, voice: 'bell' },
         { n: 'B5', t: 0.2, d: 0.8, v: 0.7, voice: 'bell' },

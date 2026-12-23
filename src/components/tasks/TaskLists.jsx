@@ -131,6 +131,37 @@ export const TabEmpty = ({ icon: Icon, title, text, action }) => (
     </div>
 );
 
+/**
+ * TASK-21: the empty Inbox, "Clear mind". A code-drawn empty tray with a leaf growing out of it
+ * (the leaf takes the accent, like the wordmark's leaf, D-29), one heading, one line, one button.
+ */
+const InboxClearArt = () => (
+    <svg className="tk-clear-art" width="168" height="118" viewBox="0 0 168 118" aria-hidden="true" focusable="false">
+        <circle className="tk-clear-glow" cx="84" cy="58" r="44" />
+        <g className="tk-clear-sprout">
+            <path className="tk-clear-stem" d="M84 74 C84 62 83 52 85 40" />
+            <path className="tk-clear-leaf" d="M84.5 52 C74 52 67 45 66 35 C77 35 84 42 84.5 52 Z" />
+            <path className="tk-clear-leaf is-b" d="M85 44 C86 33 94 26 105 26 C104 37 96 44 85 44 Z" />
+        </g>
+        <path className="tk-clear-tray" d="M38 72 H62 L68 82 H100 L106 72 H130 L124 98 C123.4 100.4 121.3 102 118.8 102 H49.2 C46.7 102 44.6 100.4 44 98 Z" />
+        <path className="tk-clear-line" d="M30 108 H138" />
+        <path className="tk-clear-line is-short" d="M52 114 H78 M90 114 H116" />
+    </svg>
+);
+
+export const InboxClear = ({ filtered, onCapture }) => (
+    <div className="tk-tab-empty tk-clear">
+        <InboxClearArt />
+        <h3>{filtered ? 'Nothing in the Inbox for this category' : 'Your mind is clear'}</h3>
+        <p>{filtered
+            ? 'Nothing here is waiting to be sorted. Catch a new thought, and give it this category.'
+            : 'Nothing waiting to be sorted. When something pops into your head, catch it here before it slips away.'}</p>
+        <button type="button" className="tk-btn tk-btn-primary tk-clear-btn" onClick={onCapture}>
+            <Plus size={15} strokeWidth={2.5} /> Capture a thought
+        </button>
+    </div>
+);
+
 /* ---------- Today ---------- */
 
 const NUDGE_ICON = { 'start-now': Zap, 'start-by': Clock, 'due-soon': Clock, 'was-due': CalendarClock, 'over-budget': Hourglass, 'energy-first': Sunrise, 'full-day': Layers };

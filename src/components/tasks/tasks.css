@@ -1863,3 +1863,136 @@
 }
 .tk-branch-ghost:focus, .tk-branch-ghost:focus-visible { border-color: var(--primary-color); background: var(--card-bg); }
 .tk-branch-ghost::placeholder { color: var(--text-muted); opacity: 0.8; }
+
+/* TASK-19: Plan it (a day, then a time or "No time") */
+.tk-plan { display: flex; flex-direction: column; gap: 16px; }
+.tk-plan-task { margin: 0; font-weight: 600; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.tk-plan-field { display: flex; flex-direction: column; gap: 6px; }
+.tk-plan-label { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-muted); }
+.tk-plan-time { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tk-plan-hint { font-size: 12.5px; color: var(--text-muted); }
+.tk-plan-problem { margin: 0; font-size: 13px; color: var(--tk-amber); }
+.tk-plan-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+/* TASK-20: Planned later as day columns (a planner week). Scrolls sideways inside the reading column. */
+.tk-board-wrap { margin-top: 18px; }
+.tk-board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.tk-board-head .tk-group-head { margin: 0; }
+.tk-board-link { display: inline-flex; align-items: center; gap: 5px; margin-left: 0; }
+.tk-board-link svg { transition: transform 0.18s var(--tk-ease); }
+.tk-board-link:hover svg { transform: translateX(2px); }
+.tk-board-link:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.tk-board {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(204px, 1fr);
+    overflow-x: auto;
+    padding-bottom: 10px;
+    border-top: 1px solid var(--tk-line-strong);
+}
+.tk-pcol {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 300px;
+    padding: 14px 10px 12px;
+    border-right: 1px solid color-mix(in srgb, var(--border-color) 80%, var(--tk-line-strong));
+    transition: background 0.15s ease;
+}
+.tk-pcol:last-child { border-right: none; }
+.tk-pcol.is-over { background: var(--tk-info-soft); border-radius: 12px; }
+.tk-pcol-head { display: flex; flex-direction: column; gap: 4px; padding: 0 4px 6px; }
+.tk-pcol-day { display: flex; align-items: baseline; gap: 6px; }
+.tk-pcol-dow { font-family: var(--font-heading); font-size: 15px; font-weight: 700; color: var(--text-color); }
+.tk-pcol:first-child .tk-pcol-dow { color: var(--primary-color); }
+.tk-pcol-date { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tk-pcol-load { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tk-pcol-load.is-full { color: var(--tk-amber); }
+.tk-pcol-bar { height: 3px; border-radius: 3px; background: var(--tk-track); overflow: hidden; }
+.tk-pcol-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--primary-color); transition: width 0.3s var(--tk-ease); }
+.tk-pcol-load.is-full + .tk-pcol-bar > span { background: var(--tk-amber); }
+.tk-pcol-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tk-pcol-empty { margin: 4px 4px 0; font-size: 12.5px; color: var(--text-muted); }
+.tk-pcol-add {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+    height: 30px; padding: 0 8px; border: none; border-radius: 8px; background: transparent;
+    color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.tk-pcol-add:hover { color: var(--primary-color); background: var(--tk-hover); }
+.tk-pcol-add:focus-visible, .tk-pc-title:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.tk-pcol-input {
+    width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px;
+    border: 1px solid var(--primary-color); border-radius: 9px; background: var(--card-bg);
+    color: var(--text-color); font: inherit; font-size: 13px; outline: none;
+}
+
+/* A task card inside a day column */
+.tk-pc {
+    position: relative;
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 9px 8px 9px 9px;
+    border: 1px solid var(--tk-line-strong); border-radius: 11px;
+    background: var(--card-bg); box-shadow: var(--tk-shadow);
+    cursor: grab;
+    transition: border-color 0.15s ease, transform 0.15s var(--tk-ease);
+}
+.tk-pc:hover { border-color: color-mix(in srgb, var(--primary-color) 40%, var(--tk-line-strong)); }
+.tk-pc:active { cursor: grabbing; }
+.tk-pc-check { width: 18px; height: 18px; margin-top: 1px; }
+.tk-pc-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.tk-pc-title {
+    padding: 0; border: none; background: none; text-align: left; cursor: pointer;
+    color: var(--text-color); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.35;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.tk-pc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; color: var(--text-muted); }
+.tk-pc-meta > span { display: inline-flex; align-items: center; gap: 3px; }
+.tk-pc-time { color: var(--primary-color); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tk-pc-high { color: var(--warn); font-weight: 600; }
+.tk-pc-cat { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-pc-more { width: 24px; height: 24px; margin: -2px -2px 0 0; opacity: 0; flex-shrink: 0; }
+.tk-pc:hover .tk-pc-more, .tk-pc:focus-within .tk-pc-more { opacity: 1; }
+@media (hover: none) { .tk-pc-more { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tk-pc, .tk-pcol-bar > span, .tk-board-link svg { transition: none; } }
+
+/* TASK-21: the empty Inbox, "Clear mind" (code-drawn tray + accent leaf) */
+.tk-clear { padding: 40px 20px 48px; gap: 10px; }
+.tk-clear h3 { font-size: 20px; margin-top: 6px; }
+.tk-clear p { max-width: 400px; font-size: 14px; }
+.tk-clear-btn { margin-top: 6px; height: 40px; padding: 0 18px; gap: 8px; }
+.tk-clear-art { display: block; margin-bottom: 4px; }
+.tk-clear-glow { fill: rgba(var(--primary-rgb), 0.10); }
+.tk-clear-tray { fill: color-mix(in srgb, var(--card-bg) 70%, transparent); stroke: color-mix(in srgb, var(--text-muted) 70%, transparent); stroke-width: 2.25; stroke-linejoin: round; }
+.tk-clear-line { fill: none; stroke: rgba(var(--primary-rgb), 0.55); stroke-width: 2.25; stroke-linecap: round; }
+.tk-clear-line.is-short { stroke: rgba(var(--primary-rgb), 0.3); }
+.tk-clear-stem { fill: none; stroke: var(--primary-color); stroke-width: 2.5; stroke-linecap: round; }
+.tk-clear-leaf { fill: rgba(var(--primary-rgb), 0.28); stroke: var(--primary-color); stroke-width: 2.25; stroke-linejoin: round; }
+.tk-clear-leaf.is-b { fill: rgba(var(--primary-rgb), 0.42); }
+.tk-clear-sprout { transform-origin: 84px 74px; transform-box: view-box; animation: tk-clear-sway 5.5s ease-in-out infinite; }
+@keyframes tk-clear-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+[data-win-hidden] .tk-clear-sprout { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .tk-clear-sprout { animation: none; } }
+
+/* TASK-20: category filter on Planned later, a quiet menu button beside the sort (replaces the chip row there) */
+.tk-catfilter { margin-left: auto; }
+.tk-catfilter + .tk-sort { margin-left: -10px; }
+.tk-catfilter-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.tk-catfilter.is-on { color: var(--primary-color); background: var(--tk-info-soft); }
+.tk-catfilter.is-on:hover { color: var(--primary-color); }
+.tk-catfilter svg:last-child { opacity: 0.7; }
+
+/* Spacing under the tabs (8-pt rhythm): 16 px from the tab line to the first thing on Planned later and the clear Inbox,
+   instead of the page gap (26 px) plus extra margins. */
+.tk-top.is-board, .tk-top.is-clear { margin-top: -10px; }
+.tk-top.is-board .tk-board-wrap { margin-top: 0; }
+.tk-top.is-clear .tk-clear { padding-top: 16px; }
+
+/* TASK-21: on the clear Inbox the add box floats over the top of the empty state, so "Your mind is clear" never moves */
+.tk-top.has-float .tk-main { position: relative; }
+.tk-top.has-float .tk-comp {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55), var(--tk-shadow);
+    animation: tk-float-in 0.18s var(--tk-ease);
+}
+@keyframes tk-float-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tk-top.has-float .tk-comp { animation: none; } }

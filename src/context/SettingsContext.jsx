@@ -66,6 +66,8 @@ export const DEFAULT_SETTINGS = {
     focusLines: true,
     // Meteor shower behind the Focus page (FOCUS-16)
     focusMeteors: true,
+    // FOCUS-18: hydration reminders. Off by default; a big water-drops sound after every `everyMin` minutes of focus.
+    hydration: { enabled: false, everyMin: 30 },
     // Motivational Notifications
     motivationalNotificationsEnabled: true,
     motivationalNotificationInterval: 60, // minutes
@@ -136,6 +138,7 @@ const load = () => {
             dashboardWidgets: { ...d.dashboardWidgets, ...p.dashboardWidgets },
             dashboardCollapsed: { ...d.dashboardCollapsed, ...p.dashboardCollapsed },
             momentum: { ...d.momentum, ...p.momentum },
+            hydration: { ...d.hydration, ...p.hydration },
             grove: { ...d.grove, ...p.grove, visibility: { ...d.grove.visibility, ...p.grove?.visibility } },
             soundCategories: { ...d.soundCategories, ...p.soundCategories },
             notes: { ...d.notes, ...p.notes },

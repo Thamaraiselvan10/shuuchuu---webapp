@@ -18,6 +18,7 @@ import {
 import { play as playSound } from '../../services/sound';
 import { SOUND_CATEGORIES, DEFAULT_SOUND_CATEGORIES } from '../../data/soundKit';
 import { trackRef } from '../../utils/focusMusic';
+import { HYDRATION_INTERVALS } from '../../utils/hydration';
 import { DEFAULT_GROVE, VISIBILITY_ITEMS } from '../../utils/groveRules';
 import { BlockedList } from '../grove/GroveParts';
 
@@ -31,7 +32,7 @@ export const GROUPS = [
     { id: 'sound', label: 'Sound', icon: Volume2, blurb: 'Soft, playful sounds made in the app. Quiet in quiet hours, and during a focus session only the timer sounds play.', resetKeys: ['soundEnabled', 'soundVolume', 'soundCategories'] },
     { id: 'account', label: 'Account & sync', icon: Cloud, blurb: 'An optional account, to keep your devices in step. Everything stays on this PC unless you sync.', resetKeys: [] },
     { id: 'grove', label: 'Grove', icon: Trees, blurb: 'Grow alongside a few friends. Optional, private by default, and it needs a free account.', resetKeys: ['grove'] },
-    { id: 'focus', label: 'Focus & breaks', icon: Timer, blurb: 'Timer lengths, music, and reminders to rest.', resetKeys: ['timer', 'isMusicEnabled', 'musicVolume', 'focusLines', 'focusMeteors', 'wellness'] },
+    { id: 'focus', label: 'Focus & breaks', icon: Timer, blurb: 'Timer lengths, music, and reminders to rest.', resetKeys: ['timer', 'isMusicEnabled', 'musicVolume', 'focusLines', 'focusMeteors', 'wellness', 'hydration'] },
     { id: 'notifications', label: 'Notifications', icon: Bell, blurb: 'What may interrupt you, and when it may not.', resetKeys: ['notificationsEnabled', 'taskNotificationMinutes', 'motivationalNotificationsEnabled', 'motivationalNotificationInterval', 'notifyAboutHabits', 'notifyAboutFocusTasks', 'notifyAboutGoals', 'notifications'] },
     { id: 'sections', label: 'Sections', icon: LayoutGrid, blurb: 'Options for Tasks, Calendar, Dashboard and more.', resetKeys: ['autoDeleteDoneTasks', 'autoDeleteDoneTasksHours', 'calendar', 'dashboardWidgets', 'dashboardOrder', 'dashboardCollapsed', 'momentum', 'sidebar'] },
     { id: 'keyboard', label: 'Keyboard', icon: Keyboard, blurb: 'Shortcuts, all of them yours to change.', resetKeys: ['shortcuts', 'notes'] },
@@ -371,6 +372,12 @@ export const buildRows = (c) => {
         { id: 'breaks-every', group: 'focus', title: 'Remind me after', desc: 'Time you are active in the app before a break reminder.', keywords: 'break interval minutes reminder every',
             control: <Segmented value={s.wellness.breaks.everyMin} disabled={!s.wellness.breaks.enabled} onChange={(v) => setNested('wellness', { breaks: { ...s.wellness.breaks, everyMin: v } })} label="Break interval" options={[20, 30, 50, 90].map(m => ({ value: m, label: `${m} min` }))} />,
             changed: s.wellness.breaks.everyMin !== D.wellness.breaks.everyMin },
+        { id: 'hydration', group: 'focus', title: 'Hydration reminders', desc: 'A soft water-drops sound and a small note to take a sip, after every stretch of focus. It never pauses your session.', keywords: 'hydration water drink sip reminder drops health focus',
+            control: <Switch checked={!!s.hydration?.enabled} onChange={(v) => { setNested('hydration', { enabled: v }); if (v) playSound('waterDrops', { sample: true }); }} label="Hydration reminders" />,
+            changed: !!s.hydration?.enabled !== D.hydration.enabled },
+        { id: 'hydration-every', group: 'focus', title: 'Remind me to sip every', desc: 'Minutes of focus between water reminders. Only focus time counts.', keywords: 'hydration water interval minutes every sip',
+            control: <Segmented value={s.hydration?.everyMin ?? D.hydration.everyMin} disabled={!s.hydration?.enabled} onChange={(v) => setNested('hydration', { everyMin: v })} label="Hydration interval" options={HYDRATION_INTERVALS.map(m => ({ value: m, label: `${m} min` }))} />,
+            changed: (s.hydration?.everyMin ?? D.hydration.everyMin) !== D.hydration.everyMin },
         { id: 'read-voice', group: 'focus', title: 'Read-aloud voice', desc: 'Natural plays recorded narration of the articles. System uses your Windows voice. Both work offline.', keywords: 'read aloud voice narration articles speech tts wellness natural system',
             control: <Segmented value={s.wellness.voice} onChange={(v) => setNested('wellness', { voice: v })} label="Read-aloud voice" options={[{ value: 'natural', label: 'Natural' }, { value: 'system', label: 'System' }]} />,
             changed: s.wellness.voice !== D.wellness.voice },
@@ -493,6 +500,8 @@ export const buildRows = (c) => {
         'music-on': top('isMusicEnabled'),
         breaks: wellness('breaks', 'enabled'),
         'breaks-every': wellness('breaks', 'everyMin'),
+        hydration: nest('hydration', 'enabled'),
+        'hydration-every': nest('hydration', 'everyMin'),
         notif: top('notificationsEnabled'),
         'task-lead': top('taskNotificationMinutes'),
         motivate: top('motivationalNotificationsEnabled'),

@@ -202,9 +202,16 @@ const Diary = () => {
         };
     }, [vault, unlocked, lockNow]);
 
-    const unlock = async (pin) => {
+    // DIARY-10: onVerified lets the lock screen play its "clasp opens" moment before the diary appears.
+    const unlock = async (pin, onVerified) => {
         const ok = await vaultApi.unlockWithPin(vault, pin);
-        if (ok) { setLockNotice(''); setUnlocked(true); await load(); }
+        if (ok) {
+            setLockNotice('');
+            const wait = onVerified?.() || 0;
+            if (wait) await new Promise(r => setTimeout(r, wait));
+            setUnlocked(true);
+            await load();
+        }
         return ok;
     };
     const recover = async (code, newPin) => {

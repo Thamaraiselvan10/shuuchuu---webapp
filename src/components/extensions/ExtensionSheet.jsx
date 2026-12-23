@@ -8,7 +8,7 @@ const ExtensionSheet = ({ ext, interested, onToggle, onClose }) => {
     const Icon = ext.icon;
     return (
         <Modal isOpen onClose={onClose} title={ext.name} maxWidth="560px">
-            <div className="ex-sheet">
+            <div className="ex-sheet" style={{ "--ex-hue": ext.hue }}>
                 <p className="ex-sheet-lede"><span className="ex-icon" aria-hidden="true"><Icon size={18} /></span>{ext.promise}</p>
                 <p className="ex-sheet-detail">{ext.detail}</p>
 

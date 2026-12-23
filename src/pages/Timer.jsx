@@ -14,6 +14,7 @@ import { useToast } from '../context/ToastContext';
 import Modal from '../components/Modal';
 import FocusLine from '../components/focus/FocusLine';
 import FocusMeteors from '../components/focus/FocusMeteors';
+import FocusHydration from '../components/focus/FocusHydration';
 import FocusDial from '../components/focus/FocusDial';
 import FocusTaskPicker from '../components/focus/FocusTaskPicker';
 import SessionEnd from '../components/focus/SessionEnd';
@@ -533,6 +534,7 @@ const FocusTime = () => {
                             <span title="Days in a row you reached your daily focus goal"><strong>{streak}</strong> day streak</span>
                         </div>
                     </section>
+                    <FocusHydration active={active} />
                     <section className="fx-panel fx-music" aria-label="Focus music" data-music-state={music.state}>
                         <div className="fx-music-head">
                             <button type="button" className={`fx-music-toggle ${isMusicEnabled ? 'is-on' : ''}`} onClick={toggleMusic} aria-pressed={isMusicEnabled}>

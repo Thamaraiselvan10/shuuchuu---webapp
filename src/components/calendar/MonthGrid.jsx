@@ -4,7 +4,6 @@ import { CheckCircle2, Moon, PartyPopper, Sparkles } from '../icons';
 import { WEEK, dayKey, fmtTime } from '../../utils/calendarInsights';
 import ItemGlyph from './ItemGlyph';
 import MorePopover from './MorePopover';
-import SproutIcon from '../SproutIcon';
 
 const MAX_ITEMS = 3;
 const DOW_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -12,7 +11,7 @@ const dowLabels = () => (WEEK.weekStartsOn === 0 ? ['Sun', ...DOW_MON.slice(0, 6
 
 /**
  * Month overview. Each cell: date, a quiet holiday / fresh-start mark, up to 3 items
- * (habits are one chip with the sprout and "done/total"), "+N more", and a thin load bar.
+ * (no habits here: week and day views show them), "+N more", and a thin load bar.
  * Click a day to open it; drop a task on a day to plan it into that day's first free slot.
  */
 const MonthGrid = ({ days, anchor, timedByDay, allDayByDay, loadByDay, holidaysByDay, freshByDay, restByDay, onPickDay, onItemClick, onDropExternal }) => {
@@ -24,8 +23,7 @@ const MonthGrid = ({ days, anchor, timedByDay, allDayByDay, loadByDay, holidaysB
                 {days.map(d => {
                     const k = dayKey(d);
                     const all = [...(allDayByDay.get(k) || []), ...(timedByDay.get(k) || [])];
-                    // The habits chip is a small badge in the day's top right corner, not a row among the items.
-                    const habit = all.find(i => i.kind === 'habits');
+                    // Habits are not shown in the month view (user, 2026-12-23); week and day views still show them.
                     const items = all.filter(i => i.kind !== 'habits');
                     const taskItems = items.filter(i => i.kind === 'task' || i.kind === 'due');
                     // Show 3, or all 4 when only one would be hidden (a "+1 more" row saves nothing).
@@ -57,7 +55,7 @@ const MonthGrid = ({ days, anchor, timedByDay, allDayByDay, loadByDay, holidaysB
                                 {holiday ? <span className="cl-mcell-mark" title={holiday}><PartyPopper size={10} /> {holiday}</span>
                                     : rest ? <span className="cl-mcell-mark"><Moon size={10} /> Rest</span>
                                         : fresh ? <span className="cl-mcell-mark is-fresh" title={fresh}><Sparkles size={10} /> {fresh}</span> : null}
-                                {(habit || taskItems.length > 0) && (
+                                {taskItems.length > 0 && (
                                     <span className="cl-mbadges">
                                         {taskItems.length > 0 && (
                                             <button
@@ -66,15 +64,6 @@ const MonthGrid = ({ days, anchor, timedByDay, allDayByDay, loadByDay, holidaysB
                                                 title={`${taskItems.length} ${taskItems.length === 1 ? 'task' : 'tasks'}`} aria-label={`${taskItems.length} tasks`}
                                             >
                                                 <CheckCircle2 size={11} /> {taskItems.length}
-                                            </button>
-                                        )}
-                                        {habit && (
-                                            <button
-                                                type="button" className={`cl-mhabit gl-c-${habit.color || 'teal'}`}
-                                                onClick={(e) => { e.stopPropagation(); onItemClick(habit, e.currentTarget.getBoundingClientRect()); }}
-                                                title={habit.tooltip || `Habits done / scheduled: ${habit.short}`} aria-label={`Habits ${habit.short}`}
-                                            >
-                                                <SproutIcon size={11} /> {habit.short}
                                             </button>
                                         )}
                                     </span>
@@ -114,7 +103,6 @@ const MonthGrid = ({ days, anchor, timedByDay, allDayByDay, loadByDay, holidaysB
                 })}
             </div>
             <div className="cl-month-legend" aria-label="Legend">
-                <span><SproutIcon size={13} /> Habits done / scheduled</span>
                 <span className="is-due"><ItemGlyph item={{ kind: 'due' }} size={13} /> Task due</span>
                 <span><i className="cl-lg-dot" /> Timed event or task</span>
                 <span><i className="cl-lg-bar" /> Day load</span>

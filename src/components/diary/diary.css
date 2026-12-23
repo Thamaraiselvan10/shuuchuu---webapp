@@ -551,3 +551,101 @@
     .dy-formats { grid-template-columns: 1fr; }
     .dy-format-card:last-child:nth-child(odd) { grid-column: auto; }
 }
+
+/* ==========================================================================
+   DIARY-10: the lock as a journal cover. A code-drawn closed diary (ribbon, clasp), warm paper card,
+   round keys, the Open key inside the pad. Right PIN: the clasp springs open. Wrong PIN: a gentle shake.
+   ========================================================================== */
+.dy-lock-card {
+    width: 360px; max-width: 100%; box-sizing: border-box;
+    gap: 8px; padding: 30px 28px 22px; border-radius: 26px;
+    background:
+        radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--dy-accent) 10%, transparent), transparent 70%),
+        var(--card-bg);
+    border: 1px solid color-mix(in srgb, var(--dy-accent) 18%, var(--gl-line));
+    box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.55), var(--gl-shadow);
+}
+.dy-lock-card h2 { margin: 6px 0 0; font-size: 22px; }
+.dy-lock-card > p { max-width: 260px; line-height: 1.5; }
+
+/* The cover */
+.dy-cover { display: block; margin-bottom: 2px; overflow: visible; }
+.dy-cover-shadow { fill: rgba(0, 0, 0, 0.22); }
+.dy-cover-pages { fill: var(--dy-paper); stroke: color-mix(in srgb, var(--dy-accent) 35%, transparent); stroke-width: 1.5; }
+.dy-cover-pageline { fill: none; stroke: color-mix(in srgb, var(--dy-accent) 25%, transparent); stroke-width: 1.2; }
+.dy-cover-face { fill: color-mix(in srgb, var(--dy-accent) 30%, var(--card-bg)); stroke: var(--dy-accent); stroke-width: 2; }
+.dy-cover-spine { fill: color-mix(in srgb, var(--dy-accent) 55%, var(--card-bg)); stroke: var(--dy-accent); stroke-width: 2; stroke-linejoin: round; }
+.dy-cover-stitch { fill: none; stroke: color-mix(in srgb, var(--dy-ink) 35%, transparent); stroke-width: 1.4; stroke-dasharray: 3 4; stroke-linecap: round; }
+.dy-cover-label { fill: var(--dy-paper); stroke: color-mix(in srgb, var(--dy-accent) 60%, transparent); stroke-width: 1.5; }
+.dy-cover-labelline { fill: none; stroke: color-mix(in srgb, var(--dy-accent) 55%, transparent); stroke-width: 2; stroke-linecap: round; }
+.dy-cover-ribbon { fill: color-mix(in srgb, #d9628f 70%, var(--dy-accent)); stroke: none; transform-origin: 70px 102px; transform-box: view-box; animation: dy-ribbon 6s ease-in-out infinite; }
+.dy-cover-band { fill: color-mix(in srgb, var(--dy-accent) 45%, var(--card-bg)); stroke: var(--dy-accent); stroke-width: 2; }
+.dy-cover-clasp { fill: var(--dy-accent); }
+.dy-cover-hole { fill: none; stroke: var(--card-bg); stroke-width: 2; stroke-linecap: round; }
+.dy-cover-strap { transform-origin: 128px 63px; transform-box: view-box; transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.3s ease 0.2s; }
+.dy-cover.is-open .dy-cover-strap { transform: translateX(14px) rotate(-38deg); opacity: 0; }
+.dy-cover.is-open .dy-cover-face { animation: dy-cover-lift 0.5s ease-out both; }
+.dy-cover.is-wrong { animation: dy-shake 0.42s ease-in-out; }
+@keyframes dy-ribbon { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes dy-cover-lift { to { transform: translateY(-2px); } }
+@keyframes dy-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+
+/* PIN slots: small pills, the next one quietly marked */
+.dy-pin-slots { display: flex; gap: 10px; margin: 10px 0 0; min-height: 14px; }
+.dy-pin-slots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--gl-line-strong); transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease; }
+.dy-pin-slots span.is-on { background: var(--dy-accent); border-color: var(--dy-accent); transform: scale(1.05); }
+.dy-pin-slots span.is-next { border-color: color-mix(in srgb, var(--dy-accent) 60%, var(--gl-line-strong)); }
+.dy-pin-slots.is-wrong { animation: dy-shake 0.42s ease-in-out; }
+.dy-pin-slots.is-wrong span { border-color: var(--warn); }
+.dy-lock-card .dy-lock-error { min-height: 18px; margin: 2px 0 0; }
+
+/* Round keys */
+.dy-pad { grid-template-columns: repeat(3, 62px); gap: 12px 18px; margin-top: 2px; }
+.dy-pad button {
+    width: 62px; height: 62px; border-radius: 50%;
+    background: color-mix(in srgb, var(--text-color) 5%, transparent);
+    border: 1px solid var(--gl-line);
+    font-family: var(--font-heading); font-size: 22px; font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.12s ease, transform 0.12s ease, border-color 0.12s ease;
+}
+.dy-pad button:hover:not(:disabled) { background: color-mix(in srgb, var(--dy-accent) 12%, transparent); border-color: color-mix(in srgb, var(--dy-accent) 35%, var(--gl-line)); }
+.dy-pad button:active:not(:disabled), .dy-pad button.is-pressed { transform: scale(0.94); background: color-mix(in srgb, var(--dy-accent) 20%, transparent); }
+.dy-pad button:focus-visible { outline: 2px solid var(--dy-accent); outline-offset: 2px; }
+.dy-pad button.is-quiet { background: transparent; border-color: transparent; color: var(--text-muted); }
+.dy-pad button.is-quiet:disabled { opacity: 0.35; cursor: default; }
+.dy-pad button.is-go { background: color-mix(in srgb, var(--dy-accent) 18%, transparent); border-color: transparent; color: var(--dy-accent); font-size: 14px; }
+.dy-pad button.is-go.is-ready { background: var(--dy-accent); color: #1f1a15; box-shadow: 0 8px 20px -10px var(--dy-accent); }
+.dy-pad button.is-go:disabled { opacity: 1; cursor: default; }
+.dy-pad button.is-go:disabled:not(.is-ready) { opacity: 0.55; }
+.dy-go-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: dy-spin 0.7s linear infinite; }
+@keyframes dy-spin { to { transform: rotate(360deg); } }
+
+.dy-lock-hint { margin: 8px 0 0 !important; font-size: 12px !important; color: var(--text-muted); opacity: 0.85; }
+.dy-lock-card .dy-link { margin-top: 2px; }
+.dy-lock-card.is-recover { width: 420px; }
+.dy-lock-card.is-recover .dy-cover { transform: scale(0.8); margin: -8px 0 -10px; }
+
+[data-win-hidden] .dy-cover-ribbon { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+    .dy-cover-ribbon, .dy-cover.is-wrong, .dy-pin-slots.is-wrong, .dy-cover.is-open .dy-cover-face { animation: none; }
+    .dy-cover-strap, .dy-pad button, .dy-pin-slots span { transition: none; }
+}
+
+/* DIARY-10b: compact lock. About half the height: smaller cover, one line of text (the error takes its place),
+   no separate hint, 54 px keys on a tighter grid. 8-pt spacing: 8 inside groups, 16 between them. */
+.dy-lock-card { width: 312px; gap: 0; padding: 24px 24px 16px; border-radius: 22px; }
+.dy-lock-card .dy-cover { margin: 0 0 10px; }
+.dy-lock-card h2 { margin: 0; font-size: 19px; }
+.dy-lock-card .dy-lock-sub, .dy-lock-card .dy-lock-error { margin: 4px 0 0; min-height: 0; font-size: 13px; line-height: 1.4; }
+.dy-lock-card .dy-lock-sub { color: var(--text-muted); }
+.dy-lock-card .dy-lock-notice { margin: 6px 0 0; }
+.dy-pin-slots { margin: 14px 0 16px; gap: 9px; }
+.dy-pin-slots span { width: 11px; height: 11px; }
+.dy-pad { grid-template-columns: repeat(3, 54px); gap: 10px 16px; margin: 0; }
+.dy-pad button { width: 54px; height: 54px; font-size: 19px; }
+.dy-lock-card .dy-link { margin-top: 14px; font-size: 12px; }
+/* Light theme: lighter keys, the edge does the work */
+[data-theme='light'] .dy-pad button:not(.is-go):not(.is-quiet) { background: #fff; border-color: rgba(120, 90, 50, 0.16); box-shadow: 0 1px 2px rgba(60, 40, 20, 0.05); }
+[data-theme='light'] .dy-pad button:hover:not(:disabled):not(.is-go) { background: var(--dy-accent-soft); }
+.dy-lock-card > p.dy-lock-error { color: var(--warn); }
