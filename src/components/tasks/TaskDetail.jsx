@@ -209,15 +209,15 @@ const TaskDetail = ({ taskId, categories = [], onClose }) => {
                         {(() => {
                             const c = categories.find((x) => x.name === task.category);
                             return (
-                                <button type="button" className="tk-dt-menu" aria-haspopup="menu" onClick={openMenu('category')}>
+                                <button type="button" className="tk-dt-menu" aria-haspopup="menu" onClick={openMenu('category')} title={c ? c.name : undefined}>
                                     {c ? <CategoryIcon value={c.icon} category={c} size={15} /> : null}
-                                    {c ? c.name : 'No category'} <ChevronDown size={14} />
+                                    <span className="tk-dt-menu-label">{c ? c.name : 'No category'}</span> <ChevronDown size={14} />
                                 </button>
                             );
                         })()}
                         <span className="tk-dt-sub"><Bell size={13} /> Reminder</span>
                         <button type="button" className="tk-dt-menu" aria-haspopup="menu" onClick={openMenu('reminder')}>
-                            {reminderLabel(task.remind_before)} <ChevronDown size={14} />
+                            <span className="tk-dt-menu-label">{reminderLabel(task.remind_before)}</span> <ChevronDown size={14} />
                         </button>
                     </dd>
                 </dl>

@@ -928,7 +928,8 @@
         align-content: start;
         padding-top: clamp(8px, 6vh, 64px);
     }
-    .fx-rail { align-self: start; margin-top: var(--fx-tabs-offset, 60px); }
+    /* FOCUS-19: the cards start level with the Focus / Pomodoro / Breaks tabs */
+    .fx-rail { align-self: start; margin-top: 0; }
 }
 
 /* FOCUS-18: hydration reminders card (rail) */

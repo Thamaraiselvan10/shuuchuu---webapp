@@ -9,6 +9,20 @@ import { format, startOfWeek, addDays, subDays, isSameDay } from 'date-fns';
 
 /** Nudges treat 10 PM as the end of the planning day. */
 export const PLANNING_DAY_END_HOUR = 22;
+
+/**
+ * TASK-23: the end of the planning day. Uses the working hours end from Settings > Calendar
+ * ("HH:MM"; "00:00" means midnight); without one it falls back to 22:00.
+ */
+export const planningDayEnd = (now = new Date(), dayEnd) => {
+    const end = new Date(now);
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(dayEnd || ''));
+    if (!m) { end.setHours(PLANNING_DAY_END_HOUR, 0, 0, 0); return end; }
+    const h = Number(m[1]), min = Number(m[2]);
+    if (h === 0 && min === 0) { end.setHours(24, 0, 0, 0); return end; }
+    end.setHours(Math.min(h, 23), Math.min(min, 59), 0, 0);
+    return end;
+};
 /** Above this many open focus tasks, the "full day" nudge may appear. */
 export const FOCUS_SOFT_LIMIT = 5;
 /** At most this many nudges are shown at once. */
@@ -104,10 +118,9 @@ export const getFocusProgress = ({ tasks, completions, now = new Date() }) => {
  *   tone:   'urgent' | 'amber' | 'info' | 'calm'
  *   action: 'focus' (start a focus session on taskId) | 'reschedule' | undefined
  */
-export const buildNudges = ({ focusTasks, now = new Date(), dismissedIds = [] }) => {
+export const buildNudges = ({ focusTasks, now = new Date(), dismissedIds = [], dayEnd }) => {
     const nudges = [];
-    const endOfDay = new Date(now);
-    endOfDay.setHours(PLANNING_DAY_END_HOUR, 0, 0, 0);
+    const endOfDay = planningDayEnd(now, dayEnd);
     const minutesLeft = Math.max(0, (endOfDay - now) / 60000);
 
     for (const t of focusTasks) {
@@ -196,10 +209,9 @@ export const buildNudges = ({ focusTasks, now = new Date(), dismissedIds = [] })
 };
 
 /** Nudge for the picker: how full today's list would become. */
-export const pickerLoadMessage = ({ openFocusCount, selectedTasks, now = new Date() }) => {
+export const pickerLoadMessage = ({ openFocusCount, selectedTasks, now = new Date(), dayEnd }) => {
     const nextCount = openFocusCount + selectedTasks.length;
-    const endOfDay = new Date(now);
-    endOfDay.setHours(PLANNING_DAY_END_HOUR, 0, 0, 0);
+    const endOfDay = planningDayEnd(now, dayEnd);
     const minutesLeft = Math.max(0, (endOfDay - now) / 60000);
     const selectedMinutes = selectedTasks.reduce((s, t) => s + (Number(t.estimated_minutes) || 0), 0);
 

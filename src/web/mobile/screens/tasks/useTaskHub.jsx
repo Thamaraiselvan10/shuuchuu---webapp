@@ -9,6 +9,7 @@ import { useTasks } from '../../../../context/TasksContext';
 import { useToast } from '../../../../context/ToastContext';
 import { useConfirm } from '../../../../context/ConfirmContext';
 import { useTimerContext } from '../../../../context/TimerContext';
+import { useSettings } from '../../../../context/SettingsContext';
 import { deleteWithUndo } from '../../../../utils/undo';
 import { moveFocusToTomorrow } from '../../../../services/dayRitual';
 import { syncedStore } from '../../../../services/syncedStore';
@@ -447,9 +448,10 @@ export function useFocusPane(hub) {
     useEffect(() => { writeStore('tasks_nudges_dismissed', { day: today, ids: dismissedNudges }); }, [dismissedNudges, today]);
 
     const focusProgress = useMemo(() => getFocusProgress({ tasks, completions, now }), [tasks, completions, now]);
+    const workEnd = useSettings().settings.calendar?.workEnd; // TASK-23: time left today ends at the working hours end
     const nudges = useMemo(
-        () => buildNudges({ focusTasks: focusProgress.open, now, dismissedIds: dismissedNudges }).slice(0, MAX_VISIBLE_NUDGES),
-        [focusProgress.open, now, dismissedNudges],
+        () => buildNudges({ focusTasks: focusProgress.open, now, dismissedIds: dismissedNudges, dayEnd: workEnd }).slice(0, MAX_VISIBLE_NUDGES),
+        [focusProgress.open, now, dismissedNudges, workEnd],
     );
     const carryOverAll = useMemo(() => getCarryOverCandidates(tasks, now), [tasks, now]);
     const carryOver = carryDismissedDay === today ? [] : carryOverAll;

@@ -1852,6 +1852,11 @@
 .tk-dt-pair { flex-wrap: nowrap !important; }
 .tk-dt-pair .dtp-trigger { min-height: 30px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
 .tk-dt-pair .dtp-trigger > svg { display: none; }
+/* TASK-22: a narrow panel shrinks the Category and Reminder buttons; keep each label on one line,
+   left-aligned, and cut a long name with an ellipsis (the full name is in the tooltip) */
+.tk-dt-pair .tk-dt-menu { min-width: 0; flex: 0 1 auto; white-space: nowrap; text-align: left; }
+.tk-dt-pair .tk-dt-menu > svg { flex-shrink: 0; }
+.tk-dt-menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Subtasks as a branch with empty slots: the empty inputs are nodes on the tree, so it is obvious what they are for. */
 .tk-branch-item.is-ghost { min-height: 40px; }

@@ -295,8 +295,8 @@ const Tasks = () => {
         [tasks, completions, now]
     );
     const nudges = useMemo(
-        () => buildNudges({ focusTasks: focusProgress.open, now, dismissedIds: dismissedNudges }).slice(0, MAX_VISIBLE_NUDGES),
-        [focusProgress.open, now, dismissedNudges]
+        () => buildNudges({ focusTasks: focusProgress.open, now, dismissedIds: dismissedNudges, dayEnd: settings.calendar?.workEnd }).slice(0, MAX_VISIBLE_NUDGES),
+        [focusProgress.open, now, dismissedNudges, settings.calendar?.workEnd]
     );
     const carryOverAll = useMemo(() => getCarryOverCandidates(tasks, now), [tasks, now]);
     const carryOver = carryDismissedDay === today ? [] : carryOverAll;

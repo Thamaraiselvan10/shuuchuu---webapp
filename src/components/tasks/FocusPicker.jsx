@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Search, Check, Hourglass, Clock, Layers, Plus } from '../icons';
 import Modal from '../Modal';
 import CategoryIcon from '../CategoryIcon';
+import { useSettings } from '../../context/SettingsContext';
 import {
     describeDue, formatMinutes, isCompleted, isInTodayFocus, pickerLoadMessage, sortFocusTasks,
 } from '../../utils/taskInsights';
@@ -14,6 +15,7 @@ import {
 const FocusPicker = ({ isOpen, onClose, tasks, categories, carryOverIds, openFocusCount, now, onConfirm, onCreateTask }) => {
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState([]);
+    const { settings } = useSettings();
 
     useEffect(() => {
         if (isOpen) {
@@ -42,7 +44,7 @@ const FocusPicker = ({ isOpen, onClose, tasks, categories, carryOverIds, openFoc
 
     const selectedTasks = available.filter((t) => selected.includes(t.id));
     const selectedMinutes = selectedTasks.reduce((s, t) => s + (Number(t.estimated_minutes) || 0), 0);
-    const loadMessage = pickerLoadMessage({ openFocusCount, selectedTasks, now });
+    const loadMessage = pickerLoadMessage({ openFocusCount, selectedTasks, now, dayEnd: settings.calendar?.workEnd });
 
     const toggle = (id) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
